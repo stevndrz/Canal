@@ -36,6 +36,24 @@ Si un refactor exige cambiar lo que la app hace, va a su dueño.
 Lo más reciente arriba. Una entrada por PR, y solo lo que le sirva a quien venga
 después: qué cambió, por qué, y qué me sorprendió.
 
+### 2026-11-28 — README para desarrolladores
+
+- README de 328 a ~115 líneas: qué es, stack, estructura, desarrollo, todas las
+  variables (las 16 que leen `config.ts` y `config.server.ts`), despliegue y
+  enlaces. Lo que era detalle pasó a `ARQUITECTURA.md` (localStorage, rutas de
+  `api/`, reproducción, mando, campo de `Channel`, Stremio). La tabla de
+  variables de ARQUITECTURA, incompleta (le faltaban Pusher, Vimeus y R2), se
+  sustituyó por un enlace al README: una sola tabla.
+- Despliegue comprobado contra el proyecto de Vercel (`canal`, Node 24.x,
+  producción desde `main`, vistas previas con sesión de Vercel).
+- **Lo que el README viejo decía mal:** que `←` `→` zapean en pantalla
+  completa (mueven el foco por la barra), que `Retroceso` vuelve atrás
+  (`use-spatial-nav.ts` no lo mira) y los colores de la tabla de tokens
+  (`shell.css` ya los define como alias). La tabla de tokens no se movió: es
+  de `diseno` y vive en `shell.css`.
+- En este PC faltaba el Chromium de Playwright: `npx playwright install
+  chromium` antes del primer `npm run e2e`. Ahora lo dice el README.
+
 ### 2026-11-22 — Limpieza general: borrar antes que simplificar
 
 Recorrido de todo el repo con capturas en PC, iPhone y tele (UA de Tizen).
