@@ -21,6 +21,9 @@ dueño.
 - Tamaño de los archivos grandes hoy (2026-11-28): `native-player.tsx` 1.341
   líneas, `stream-player.tsx` 915, `dashboard.tsx` 748,
   `fullscreen-player.tsx` 519, `epg.ts` 447, `m3u.ts` 404.
+- **README** (2026-11-28) para desarrolladores: tiene la única tabla de
+  variables (las que leen `config.ts` y `config.server.ts`); el detalle está en
+  `ARQUITECTURA.md`. Si añades una variable, va ahí.
 - Última limpieza grande de código muerto: 2026-11-22 (`lib/telemetria.ts`,
   funciones sin llamador, ~270 líneas de CSS sin clase viva).
 
@@ -62,6 +65,8 @@ dueño.
 - **Los `.cmd` de Windows** (`scripts/peliculas/sincronizar/cmd.test.mjs`):
   ninguno lanza `node` a secas (usan `buscar-node.cmd`), todos en CRLF y solo
   ASCII. Aquí no hay `cmd.exe`: lo demás queda sin probar.
+- **En un PC nuevo falta el Chromium de Playwright**: `npx playwright install
+  chromium` antes del primer `npm run e2e` (lo dice el README).
 - **WebKit no es un iPhone**: mismo motor de pintado, sin iOS. Quedan fuera
   el bloqueo de sonido, la barra de Safari y la zona segura real.
 - **Hay un token viejo de TMDB en el historial de Git.** Ya se rotó

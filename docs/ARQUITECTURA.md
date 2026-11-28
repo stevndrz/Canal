@@ -201,21 +201,114 @@ Si da 0: matar el servidor, `rm -rf .next` y volver a arrancar.
 
 ---
 
+## Qué guarda cada aparato
+
+No hay base de datos: el estado de la familia vive en `localStorage`, por
+aparato. Las claves empiezan por `canalcasa:`. Las principales:
+
+| Clave | Qué guarda |
+|---|---|
+| `canalcasa:ajustes` | Ajustes de reproducción |
+| `canalcasa:ultimo` | Último canal visto, con su nombre para verificarlo |
+| `canalcasa:caidos` | Canales que dejaron de responder (`canales-caidos.ts`) |
+| `canalcasa:favoritos` · `canalcasa:recientes` · `canalcasa:fuentes` | Favoritos, historial y «Mi enlace». `canalcasa:favorites` y `canalcasa:recents` se conservan como copia (`use-canales-guardados.ts`) |
+| `canalcasa:progreso` · `canalcasa:continuar` · `canalcasa:episodios-vistos` | Por dónde iba cada título |
+| `canalcasa:juntos-*` · `canalcasa:ver-juntos` | Perfil, historial y última sala de «Ver juntos» |
+
+Los favoritos se identifican por nombre normalizado + país (`canal7.gt`), no
+por posición ni por URL, para sobrevivir a que la lista se reordene
+(`claves-canal.ts`). Lo que debe verse igual en todos los aparatos no va aquí:
+va por configuración (`NEXT_PUBLIC_CANALES_CASA`).
+
+---
+
+## Rutas de `api/`
+
+| Ruta | Para qué |
+|---|---|
+| `/api/canales` | La lista completa. El HTML de la portada solo lleva ~200 canales; el resto llega por aquí con `s-maxage=300` en el borde. El `id` de cada canal no cambia (ver `canales-empaquetados.ts`) |
+| `/api/guia` | La programación de los canales en pantalla, para la parrilla: no puede viajar en `Channel` |
+| `/api/buscar` · `/api/stream` | Búsqueda en TMDB y servidores de un título, sin sacar la credencial al navegador |
+| `/api/pusher/auth` | Firma la entrada a una sala de «Ver juntos» con `PUSHER_SECRET` |
+| `/api/salud?url=` | Puntuación 0–100 de una emisión (`sonda-salud.ts`) |
+
+---
+
+## Reproducción de canales
+
+`stream-player.tsx` reproduce las URLs del M3U directamente, sin proxy:
+
+- HLS (`.m3u8` o sin extensión) → hls.js; en Safari, reproducción nativa.
+- MPEG-TS / FLV (`.ts`, `.flv`) → mpegts.js.
+- `.mp4`, `.webm`, `.mkv`, `.mov` → `<video>` nativo.
+
+Si un canal concreto no carga, lo normal es que la fuente no permita CORS.
+
+### Mando en pantalla completa (`fullscreen-player.tsx`)
+
+| Tecla | Acción |
+|---|---|
+| `↑` `↓` y los botones de canal | Canal anterior / siguiente |
+| `←` `→` | Mover el foco por la barra de controles |
+| `Enter` / OK | Abrir o cerrar la guía (salvo sobre un botón enfocado) |
+| `Espacio` / `K`, reproducir, parar | Play / pausa |
+| `M` | Silenciar |
+| Info | Rótulo del canal; segunda pulsación, la guía |
+| Cualquier otra | Despertar los controles |
+
+Las teclas del mando que llegan sin nombre (Tizen 4 y 5) se traducen en
+`teclas-mando.ts`. Fuera del reproductor manda `use-spatial-nav.ts`: las
+flechas mueven el foco y `Escape`, `GoBack`, `BrowserBack` o los códigos 10009
+(Tizen) y 461 (webOS) vuelven atrás.
+
+Para un atajo nuevo, un `case` en el `switch (event.key)` de `onKeyDown` que
+termine en `return`: el `default` del segundo `switch` llama a `wake()`.
+
+---
+
+## Añadir un campo a `Channel`
+
+Mejor no (regla de `AGENTS.md`): la lista se serializa en el HTML y un campo de
+treinta caracteres son cientos de KB más que descargar e interpretar en un
+televisor barato. Ya se retiraron cuatro (`description`, `logoText`,
+`isFavorite`, `isLive`). Si es inevitable:
+
+1. Añádelo en `src/lib/types.ts` (`ParsedChannel` se deriva solo).
+2. Rellénalo en `parseM3uChannels` (`src/lib/m3u.ts`).
+3. Si puede faltar, opcional y **omitiendo la clave**: React serializa
+   `undefined` como el texto `"$undefined"`.
+
+---
+
+## Enlaces directos sin anuncios (`STREMIO_MANIFESTS`)
+
+Los servidores de la ficha son iframes de terceros: su reproductor y sus
+anuncios, intocables desde fuera. Un addon de Stremio, dada una película por su
+id de IMDB, responde con enlaces en JSON; si alguno es `.mp4`/`.m3u8` directo,
+se reproduce en nuestro `<video>` y aparece en la ficha como «Directo · …».
+
+```bash
+STREMIO_MANIFESTS="https://addon-uno.example,https://addon-dos.example"
+```
+
+La URL es la base del addon (la que lleva `/manifest.json` detrás, con su
+configuración). La app pide `{base}/stream/movie/tt….json` desde el servidor
+(`/api/stream`), así que los addons que bloquean IPs de centro de datos fallan
+también en Vercel. `src/lib/resolvers/stremio.ts` descarta todo lo que no sea
+http(s) directo, y la mayoría de addons devuelven torrents: sin un *debrid*
+configurado en la URL, la lista llega vacía sin avisar. Para comprobarlo con
+los mismos filtros que la app:
+
+```bash
+npm run addon -- https://tu-addon.example/con-su-configuracion
+```
+
+---
+
 ## Configuración
 
-Todo opcional: la aplicación arranca recién clonada sin preparar nada.
-
-| Variable | Para qué | Por defecto |
-|---|---|---|
-| `M3U_URL` | Lista de canales | Un gist público |
-| `EPG_URL` | Guías XMLTV, separadas por comas; `no` la apaga | La diaria propia (rama `guia`) + la de la lista + las de respaldo (`fuentes-guia.ts`) |
-| `TMDB_API_KEY` | Catálogo de películas | **Ninguno.** Sin ella, Cine y series lo dice en pantalla |
-| `TMDB_API_BASE` | Espejo o simulador de TMDB, para pruebas | La API pública |
-| `STREMIO_MANIFESTS` | Addons que sirven enlaces directos, sin anuncios | Ninguno |
-| `NEXT_PUBLIC_CANAL_INICIAL` | Canal de arranque | `Canal 7` |
-| `NEXT_PUBLIC_CANALES_CASA` | Los canales de la casa, separados por comas | `Canal 3, Canal 7, TN23, Guatevision` |
-| `NEXT_PUBLIC_EMBED_PROVIDER_MOVIE` / `_TV` | Servidor propio de reproducción | Ninguno |
-| `CANALES_EN_HTML=todos` | Marcha atrás: manda los 7.822 canales en el HTML | Recortado a ~200 |
+Todas las variables, con para qué y dónde se leen, están en el
+[README](../README.md#variables-de-entorno).
 
 > ✅ **El token de TMDB que hubo escrito en el código estuvo comprometido y ya
 > se rotó** (31-ago-2026): regenerado en themoviedb.org y cargado en Vercel
