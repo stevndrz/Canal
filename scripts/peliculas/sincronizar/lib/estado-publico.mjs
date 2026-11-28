@@ -2,18 +2,8 @@ import { ESTADO } from "./nube.mjs";
 import { crearLectorDeProgreso } from "./progreso.mjs";
 
 /**
- * El estado del PC, a la vista desde el teléfono.
- *
- * Mientras sincroniza, el PC deja en el bucket un `peliculas/estado.json`
- * pequeño —qué está convirtiendo o subiendo y su porcentaje, cuánto ocupa la
- * nube, cuándo fue la última vuelta— y la app lo lee igual que lee el
- * catálogo. Así se sabe sin ir al PC si la película ya casi está.
- *
- * Dos reglas:
- *   - **Es público** (como el catálogo): solo lleva el título, números y
- *     horas. Nunca rutas del PC ni el texto de un error.
- *   - **Nunca rompe la sincronización**: si no se pudo escribir, se apunta en
- *     el registro y se sigue. Es un adorno, no un paso.
+ * `peliculas/estado.json` para verlo desde el teléfono. Público: solo título, números y horas,
+ * nunca rutas ni errores. Si falla, se apunta y se sigue: es un adorno.
  */
 
 export { ESTADO };

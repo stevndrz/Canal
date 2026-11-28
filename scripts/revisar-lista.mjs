@@ -1,21 +1,10 @@
 #!/usr/bin/env node
 /**
- * Revisión de la lista M3U entera (el gist): qué canales responden y cuáles no.
+ * Qué canales de la M3U responden. Deja en `revision-lista/` el informe, una lista sin los caídos
+ * dos semanas seguidas (borrador, no se publica) y el historial. Lo bloqueado por país no se quita.
  *
  *   node scripts/revisar-lista.mjs                 → revisa y escribe en ./revision-lista/
  *   LISTA_URL=… LIMITE=200 node scripts/revisar-lista.mjs
- *
- * Deja en `revision-lista/`:
- * - `informe.md`: resumen y caídos, primero los que llevan más semanas.
- * - `lista-limpia.m3u`: la misma lista SIN los caídos dos revisiones seguidas.
- *   No se publica sola: es un borrador para revisarlo y pegarlo en el gist.
- * - `historial.json`: fallos seguidos por URL. El flujo semanal lo guarda en
- *   caché para la semana siguiente; sin él, todo cuenta como primera vez.
- *
- * Por qué dos semanas y no una: un canal puede estar caído un rato, o no emitir
- * a esa hora. Y lo bloqueado por país (403 de CloudFront «from your country»,
- * 451) se cuenta aparte y NUNCA se quita: GitHub revisa desde EE. UU., y desde
- * Guatemala ese canal puede verse perfectamente.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 

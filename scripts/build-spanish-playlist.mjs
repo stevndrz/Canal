@@ -1,20 +1,7 @@
 #!/usr/bin/env node
 /**
- * Indexador de listas iptv-org → playlist curada en español.
- *
- * Pipeline:
- *   1. Descarga la lista del idioma español + las de países LATAM de iptv-org.
- *   2. Fusiona y deduplica (por URL, y por nombre normalizado).
- *   3. VERIFICA cada stream en vivo (GET con timeout): los muertos,
- *      geo-bloqueados o que no responden se descartan.
- *   4. Escribe una lista M3U limpia, agrupada por país, lista para
- *      apuntar `M3U_URL` de CanalCasa.
- *
- * Uso:
- *   node scripts/build-spanish-playlist.mjs [--limit N] [--timeout MS]
- *        [--out RUTA] [--no-check] [--concurrency N]
- *
- * Sin dependencias: solo Node >= 20 (fetch global).
+ * iptv-org (español + LATAM) → M3U curada: fusiona, deduplica, verifica cada stream y agrupa por país.
+ * Uso: node scripts/build-spanish-playlist.mjs [--limit N] [--timeout MS] [--out RUTA] [--no-check] [--concurrency N]
  */
 
 import { writeFile } from "node:fs/promises";

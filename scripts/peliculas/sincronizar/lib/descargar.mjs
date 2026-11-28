@@ -1,20 +1,6 @@
 /**
- * «Descargar desde un enlace»: se pega un enlace DIRECTO a un .mkv o .mp4 y
- * el PC lo baja a la carpeta de películas. Lo demás (convertir, subir) ya lo
- * hace la sincronización de siempre.
- *
- * Las mismas reglas que «Agregar película» (`agregar.mjs`):
- *   - se escribe «nombre.mkv.part» y se renombra al final: a medias, la
- *     sincronización lo ve como descarga sin terminar y no lo sube roto;
- *   - nunca sobrescribe: si ya hay otro archivo con ese nombre, « (2)»;
- *   - se comprueba antes que cabe en el disco.
- *
- * Y lo propio de bajar de internet:
- *   - solo http(s), y solo enlaces directos: si responde una página web se
- *     dice claro. No se resuelven páginas de descarga ni reproductores;
- *   - si se corta, se reintenta siguiendo por donde iba (`Range`), y un
- *     «.part» que quedó de otra vez se aprovecha si es del mismo archivo;
- *   - cancelar borra lo que iba bajado.
+ * Baja un enlace DIRECTO a la carpeta (como `agregar.mjs`: `.part`, sin sobrescribir, con sitio).
+ * Solo http(s) y sin resolver páginas; reanuda con `Range`; cancelar borra lo bajado.
  */
 
 import { createWriteStream } from "node:fs";
@@ -80,10 +66,7 @@ export function nombreDeCabecera(disposicion) {
   return (llano?.[1] ?? llano?.[2] ?? "").trim();
 }
 
-/**
- * Un nombre que Windows acepte, y sin carpetas: lo que mande el servidor no
- * puede escribir fuera de la biblioteca («..\..\Inicio\virus.mkv»).
- */
+/** Sin carpetas: el servidor no puede escribir fuera de la biblioteca («..\..\virus.mkv»). */
 export function nombreSeguro(crudo) {
   let nombre = String(crudo ?? "").replace(/\\/g, "/");
   nombre = nombre.slice(nombre.lastIndexOf("/") + 1);
@@ -97,11 +80,7 @@ export function nombreSeguro(crudo) {
   return nombre;
 }
 
-/**
- * Cómo se va a llamar el archivo: lo que diga el servidor (`Content-Disposition`),
- * o el final de la URL. Tiene que ser un vídeo de los que entiende la
- * biblioteca; si no trae extensión pero el servidor dice que es vídeo, se le pone.
- */
+/** De `Content-Disposition` o la URL; tiene que ser vídeo, y si el tipo lo dice se le pone extensión. */
 export function nombreDeDescarga({ disposicion, urlFinal, tipo }) {
   let deUrl = "";
   try {
@@ -143,12 +122,7 @@ function explicarEstado(estado) {
   return `El servidor contestó con un error (${estado}). Prueba otra vez o con otro enlace.`;
 }
 
-/**
- * Baja `enlace` a `raiz`. Devuelve `{ video, yaEstaba, bytes }`.
- *
- * `senal` cancela (y borra lo bajado); `alAvance({ titulo, porcentaje })` con
- * `porcentaje: null` si el servidor no dice cuánto pesa.
- */
+/** Devuelve `{ video, yaEstaba, bytes }`. `senal` cancela y borra; `porcentaje: null` si no se sabe el peso. */
 export async function descargarALaBiblioteca(enlace, raiz, { alAvance, decir = () => {}, senal, pedir = fetch, reintentos = REINTENTOS, sinDatosMs = SIN_DATOS_MS, espera = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const url = leerEnlace(enlace);
   let destino = null; // { ruta, parcial, info, titulo, total, validador }

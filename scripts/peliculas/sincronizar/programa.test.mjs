@@ -6,12 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ARCHIVO_ESTADO } from "./lib/automatico.mjs";
 
-/**
- * El programa entero en modo automático, como lo lanza la tarea de Windows:
- * `node sincronizar.mjs --automatico`, con ffmpeg de verdad y un rclone falso
- * que apunta todo lo que se le pide. Sin ffmpeg, o en Windows (el rclone
- * falso es un guion con `#!`), se salta.
- */
+/** El programa entero en automático con ffmpeg real y un rclone falso; sin ffmpeg o en Windows, se salta. */
 const aqui = dirname(fileURLToPath(import.meta.url));
 let hayFfmpeg = true;
 try {

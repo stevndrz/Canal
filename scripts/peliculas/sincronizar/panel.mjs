@@ -1,25 +1,8 @@
 #!/usr/bin/env node
 /**
- * El panel de «Nuestras películas»: botones en vez de consola.
- *
- *   Doble clic en «CanalCasa Peliculas.cmd» (en Descargas\Peliculas).
- *
- * Abre en el navegador una página que solo existe en este PC
- * (http://127.0.0.1:<puerto>/?t=<token>) con la lista de películas y cinco
- * cosas: Agregar película (de cualquier carpeta: se copia), Descargar desde
- * un enlace (directo a un .mkv o .mp4), Subir cambios (la sincronización de
- * siempre, con barra de progreso), Borrar (de la app y a la Papelera) y
- * Cambiar carpeta.
- *
- * Por dentro es el mismo motor que «Sincronizar peliculas.cmd»
- * (`lib/sincronizar.mjs`): mismas reglas, mismo candado, mismo registro.
- *
- * Seguridad: escucha solo en 127.0.0.1 (nadie de la red lo ve), cada
- * petición lleva un token aleatorio de esta sesión, y se rechaza cualquier
- * petición con otro Host u Origin (una web cualquiera abierta en el navegador
- * no puede pulsar los botones por ti). Las rutas de los archivos nunca vienen
- * del navegador: se borra o se sube lo que el propio panel encontró en la
- * carpeta.
+ * Panel de «Nuestras películas» (doble clic en «CanalCasa Peliculas.cmd»): el mismo motor que
+ * «Sincronizar peliculas.cmd», con botones. Solo en 127.0.0.1, con token por sesión, Host y
+ * Origin comprobados, y las rutas nunca vienen del navegador.
  */
 
 import { spawn } from "node:child_process";
@@ -56,10 +39,7 @@ import { crearDialogos } from "./lib/windows.mjs";
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const SIN_PESTANA_MS = 10 * 60_000;
 
-/**
- * Todo lo de fuera entra por `deps`, para que una prueba monte el panel con
- * una nube que es una carpeta y diálogos que contestan solos.
- */
+/** Todo lo de fuera por `deps`, para montarlo en pruebas con una nube que es una carpeta. */
 export function crearPanel(deps = {}) {
   const d = {
     registro: deps.registro ?? crearRegistro("── panel"),
@@ -262,10 +242,7 @@ export function crearPanel(deps = {}) {
       });
     },
 
-    /**
-     * Baja un enlace directo a la carpeta. Larga: el avance va por
-     * /api/eventos y al acabar se avisa con un evento «descargada».
-     */
+    /** Larga: el avance va por /api/eventos y al acabar llega «descargada». */
     descargar({ enlace } = {}) {
       return operar("descargando", async () => {
         const control = new AbortController();

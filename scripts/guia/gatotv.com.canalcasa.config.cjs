@@ -1,16 +1,6 @@
 /**
- * El lector de GatoTV de iptv-org/epg, con la hora arreglada.
- *
- * El de iptv-org lee las horas de la página como si fueran de Nueva York
- * (`'EST'`, UTC-5). Pero cada página dice en qué hora las da (`utcOffset: -6`
- * en las de Guatemala), y para Guatemala todo salía una hora antes de lo que
- * se emite. Este envoltorio usa el lector de iptv-org tal cual y corre cada
- * programa lo que haga falta.
- *
- * La tarea diaria (`.github/workflows/guia.yml`) lo copia a
- * `sites/gatotv.com.canalcasa/gatotv.com.canalcasa.config.js` (el nombre que
- * busca iptv-org) dentro del clon de iptv-org/epg; de ahí el
- * `require` relativo. CommonJS, como los demás lectores de iptv-org.
+ * El lector de GatoTV de iptv-org con la hora arreglada: lee como UTC-5 lo que la página da en
+ * su `utcOffset` (-6 en Guatemala). `guia.yml` lo copia al clon de iptv-org/epg; CommonJS como los demás.
  */
 const path = require("path");
 
@@ -22,10 +12,7 @@ function desfaseDeLaPagina(contenido) {
   return match ? Number(match[1]) * 60 * 60 * 1000 : null;
 }
 
-/**
- * Cuánto hay que mover cada programa. Leído como -5 y emitido a -6: una hora
- * más tarde en UTC. Sin dato en la página no se toca nada.
- */
+/** Leído a -5 y emitido a -6: una hora más tarde en UTC. Sin dato en la página no se toca. */
 function correccionMs(contenido) {
   const desfase = desfaseDeLaPagina(contenido);
   return desfase === null ? 0 : ESTE_MS - desfase;
