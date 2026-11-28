@@ -8,13 +8,12 @@ archivo alojado).
 `src/components/views/fuente-view.tsx` y se llega a ella por «Mi enlace» en la
 barra. Este documento sigue siendo el contrato y la lista de lo que falta.
 
-> **Ver juntos** (noviembre de 2026): el Watch Party de agosto, recuperado y
-> rehecho. Dos aparatos con el mismo vídeo de Mi enlace al mismo segundo, por
-> Pusher. Quien crea la sala comparte un código de seis letras; quien entra no
-> necesita el enlace, se lo manda el anfitrión. El porqué de cada decisión está
-> en `src/hooks/use-ver-juntos.ts`. Solo funciona aquí: en Películas el vídeo
-> vive en el iframe del proveedor y no se puede ni leer ni mover (comprobado con
-> los cuatro servidores).
+> **Ver juntos** vive en esta misma pantalla: varios aparatos con el mismo
+> vídeo al mismo segundo, por Pusher, con una sala de código de 4 cifras. Cómo
+> se usa y cómo se suben las películas: `docs/PELICULAS-JUNTOS.md`. El porqué
+> de cada decisión, en `src/hooks/use-ver-juntos.ts`. Solo con un `<video>`
+> nuestro: en Películas el vídeo vive en el iframe del proveedor y no se puede
+> ni leer ni mover (ver `docs/VIMEUS-JUNTOS.md`).
 
 ---
 
@@ -25,7 +24,7 @@ Los tres orígenes de la app no son equivalentes:
 | Origen | Qué es | Reproducción |
 |---|---|---|
 | **Canales** | Lista M3U, señal en directo | Una emisión en vivo no se pausa ni se busca: barra de progreso no tiene sentido |
-| **Películas** | `<iframe>` de un proveedor externo (VidSrc y compañía) | El `<video>` vive en otro dominio: desde aquí no se lee su tiempo ni se controla. No es difícil, es imposible |
+| **Películas** | `<iframe>` de un proveedor externo (Vimeus, Vidzee…) | El `<video>` vive en otro dominio: desde aquí no se lee su tiempo ni se controla. No es difícil, es imposible |
 | **Fuente propia** | Un `<video>` nuestro | Tenemos el elemento, su tiempo y sus controles |
 
 ---
@@ -47,7 +46,7 @@ No reimplementar nada de esto:
 ## Lo que ya está construido
 
 - [x] **Pantalla** `fuente-view.tsx`, con su entrada en `NAV_ITEMS` y su caso en
-  `dashboard.tsx`
+  `vista-activa.tsx`
 - [x] **Alta de un enlace** con validación de protocolo, detección de clase,
   aviso honesto para `.mkv` y nombre derivado del archivo
 - [x] **Lista guardada** en `localStorage` (`src/hooks/use-fuentes.ts`)
@@ -125,5 +124,5 @@ Esta parte del código toca sobre todo archivos nuevos bajo
 existente son pocos y conviene tenerlos localizados para evitar conflictos:
 
 - `src/components/app-nav.tsx` — una entrada más en `NAV_ITEMS`
-- `src/components/dashboard.tsx` — un caso más en el `switch` de vistas
+- `src/components/vista-activa.tsx` — un caso más en el `switch` de vistas
 - `src/lib/types.ts` — `ViewId` gana un valor
