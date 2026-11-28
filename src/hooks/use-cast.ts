@@ -11,10 +11,7 @@ import {
   type EstadoCast,
 } from "@/lib/reproduccion/cast";
 
-/**
- * API privada de WebKit para AirPlay; no existe en lib.dom y solo está en
- * Safari / iOS. Se declara aquí porque este hook es su único consumidor.
- */
+/** API privada de WebKit para AirPlay, que no está en lib.dom. */
 declare global {
   interface Window {
     WebKitPlaybackTargetAvailabilityEvent?: unknown;
@@ -22,16 +19,8 @@ declare global {
 }
 
 /**
- * Transmitir el canal a una TV, por las tres vías que existen en navegadores y
- * en orden de preferencia:
- *
- * 1. **Google Cast** (Chrome, Android): se manda la URL al receptor, así que
- *    va aunque aquí se reproduzca con hls.js/MSE, que no se puede transmitir.
- * 2. **AirPlay** (Safari/iOS): `webkitShowPlaybackTargetPicker`.
- * 3. **Remote Playback API**, donde exista.
- *
- * Sin ninguna, el método queda en `null` y la UI esconde el botón en vez de
- * enseñar algo que no funciona.
+ * Transmitir a una tele: Google Cast (manda la URL, sirve con hls.js), AirPlay o Remote
+ * Playback. Sin ninguna, `null` y el botón no se pinta.
  */
 
 const CAST_SDK_URL = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
@@ -49,13 +38,7 @@ export interface SubtituloCast {
   porDefecto?: boolean;
 }
 
-/**
- * Activa (o apaga con `trackId` nulo) la pista de subtítulos en el receptor.
- *
- * Las pistas se declaran en el `MediaInfo` antes de `loadMedia`, pero es esta
- * llamada —sobre la reproducción ya cargada— la que decide cuál se ve. Fallar
- * aquí no justifica cortar la emisión: solo se apunta en consola.
- */
+/** Declarar las pistas no basta: esto elige cuál se ve. Si falla, no se corta la emisión. */
 function activarSubtituloEnReceptor(
   sesionMedia: CastMediaDelReceptor | null | undefined,
   trackId: number | null,
@@ -178,12 +161,7 @@ function loadCastSdk(): Promise<boolean> {
       return;
     }
 
-    /**
-     * **Chromecast exige un origen seguro**: sin él el SDK carga pero no
-     * descubre nada. Se avisa en consola porque el síntoma desconcierta —va
-     * por `https://` y no por `http://192.168.x.x:3000`—: parece la red y es
-     * el protocolo.
-     */
+    /** Chromecast exige origen seguro; se avisa porque el síntoma parece de red y es el protocolo. */
     if (!window.isSecureContext) {
       console.warn(
         "Chromecast necesita https (o localhost). Abierta por http, esta página no podrá transmitir.",
@@ -211,14 +189,7 @@ function loadCastSdk(): Promise<boolean> {
   return castSdkPromise;
 }
 
-/**
- * Cierra la sesión y la olvida.
- *
- * Es la pieza que faltaba: el SDK deja la sesión viva aunque la carga del medio
- * haya fallado, y mientras exista, `requestSession()` no vuelve a abrir el
- * selector de pantallas. Sin esto, un solo fallo dejaba el botón muerto hasta
- * recargar la página.
- */
+/** Mientras la sesión exista, `requestSession()` no vuelve a abrir el selector: un fallo mataba el botón. */
 function discardSession(context: CastContext): void {
   try {
     context.getCurrentSession()?.endSession(true);
@@ -257,9 +228,7 @@ export function useCast(
     const video = videoRef.current as VideoWithAirplay | null;
     if (!video) return;
 
-    // Señal de que este WebKit sabe de AirPlay: la API de eventos de
-    // disponibilidad y el selector nativo. El botón solo se ofrece si están
-    // las dos; en Chrome ninguna existe y no se pinta nada que no funcione.
+    // Solo con las dos APIs de AirPlay se ofrece el botón; en Chrome no hay ninguna.
     const conoceAirplay =
       typeof window.WebKitPlaybackTargetAvailabilityEvent !== "undefined" &&
       typeof video.webkitShowPlaybackTargetPicker === "function";
@@ -270,12 +239,7 @@ export function useCast(
       setMethod((current) => (available ? "airplay" : current === "airplay" ? null : current));
     };
 
-    /**
-     * Si la imagen va de verdad a un AirPlay. Sin esto `isCasting` solo lo
-     * movía Google Cast y en AirPlay quedaba en `false` para siempre: la
-     * pantalla no cambiaba nada al elegir la tele, ni había cómo cortar. Es lo
-     * reportado como «salen los dispositivos pero no los manda».
-     */
+    /** Si la imagen va de verdad a un AirPlay: sin esto `isCasting` no se movía y no había cómo cortar. */
     const handleWireless = () => setIsCasting(Boolean(video.webkitCurrentPlaybackTargetIsWireless));
 
     video.addEventListener("webkitplaybacktargetavailabilitychanged", handleAvailability);
@@ -368,13 +332,7 @@ export function useCast(
     };
   }, [videoRef, streamUrl]);
 
-  /**
-   * Devuelve el sonido al teléfono al dejar de transmitir.
-   *
-   * Antes no se hacía: tras un intento fallido el vídeo quedaba silenciado para
-   * siempre, así que además de no verse en la tele, tampoco se oía en el
-   * teléfono. Se respeta el estado previo por si estaba silenciado a propósito.
-   */
+  /** Devuelve el sonido al teléfono al dejar de transmitir, respetando el silencio previo. */
   const restoreLocalAudio = useCallback(
     (video: HTMLVideoElement | null) => {
       if (video) video.muted = wasMutedRef.current;
@@ -406,12 +364,7 @@ export function useCast(
         // Una sesión a medias impediría volver a abrir el selector.
         discardSession(context);
         setIsCasting(false);
-        /**
-         * Se enseña el código del SDK, no un «revisa la red»: cuando esto
-         * falla casi nunca es la tele, es que el teléfono y el Chromecast no
-         * se ven —aislamiento de clientes del router, 5 GHz contra 2,4 sin
-         * reenvío de mDNS, una VPN—. El código lo distingue.
-         */
+        /** El código del SDK distingue la causa: casi siempre es que teléfono y Chromecast no se ven en la red. */
         setError(
           `No se pudo conectar con la pantalla. ${describirErrorCast(error)} ` +
             "Suele ser que el teléfono y el Chromecast no se ven en la red: mira que estén en la " +
@@ -433,11 +386,7 @@ export function useCast(
           mediaInfo.hlsSegmentFormat = formato.segmento;
           mediaInfo.hlsVideoSegmentFormat = formato.video;
         }
-        /**
-         * Metadatos CON FORMA, no un objeto suelto. `{ title }` a secas no
-         * lleva `metadataType`, y el receptor descarta lo que no reconoce:
-         * el título nunca llegaba a verse en la tele.
-         */
+        /** Metadatos con `metadataType`: el receptor descarta lo que no reconoce y el título no salía. */
         if (media.GenericMediaMetadata) {
           const metadatos = new media.GenericMediaMetadata();
           metadatos.title = channelName;
@@ -445,12 +394,7 @@ export function useCast(
         } else {
           mediaInfo.metadata = { title: channelName };
         }
-        /**
-         * Los subtítulos viajan como pistas de texto del `MediaInfo`: sin
-         * esto el receptor reproduce la peli muda de letras —el fallo que
-         * se veía en las TVs—. Se activa después la elegida (o la marcada
-         * por defecto); declararlas no basta para que se vean.
-         */
+        /** Subtítulos como pistas del `MediaInfo`, o el receptor los pierde; luego se activa la elegida. */
         if (subtitulos.length > 0) {
           mediaInfo.tracks = subtitulos.map((subtitulo, indice) => {
             const pista = new media.Track(indice + 1, media.TrackType.TEXT);
@@ -475,17 +419,10 @@ export function useCast(
           video.muted = true;
         }
       } catch (error) {
-        // ESTE es el punto que dejaba la app inservible: si loadMedia falla, la
-        // sesión se queda ABIERTA. Como el intento siguiente ve que ya hay
-        // sesión, nunca vuelve a llamar a requestSession() y el selector de
-        // pantallas no aparece nunca más — parece que la app se colgó. Cerrarla
-        // devuelve todo al estado inicial y el siguiente toque vuelve a
-        // preguntar a qué TV enviar.
+        // Si `loadMedia` falla la sesión queda abierta y el selector no vuelve a salir: se cierra.
         discardSession(context);
         restoreLocalAudio(video);
-        // Sin esto el botón se quedaba en «Dejar de transmitir» sin haber
-        // transmitido nada, y el siguiente toque cerraba una sesión muerta en
-        // vez de volver a preguntar a qué pantalla enviar.
+        // Si no, el botón seguiría en «Dejar de transmitir» sin haber transmitido.
         setIsCasting(false);
         console.warn("No se pudo transmitir con Google Cast:", error);
         setError(describirErrorCast(error));
@@ -507,11 +444,7 @@ export function useCast(
     }
   }, [method, streamUrl, channelName, videoRef, restoreLocalAudio, enVivo, subtitulos, subtituloActivo]);
 
-  /**
-   * Cambiar de subtítulo MIENTRAS se emite también llega al receptor: sin
-   * esto, la elección hecha al arrancar quedaría congelada en la tele hasta
-   * volver a transmitir.
-   */
+  /** Cambiar de subtítulo mientras se emite también llega al receptor. */
   useEffect(() => {
     if (!isCasting || method !== "gcast" || !contextRef.current) return;
     const elegido = subtituloActivo ?? subtitulos.findIndex((subtitulo) => subtitulo.porDefecto);
@@ -526,9 +459,7 @@ export function useCast(
     setError(null);
     const video = videoRef.current as VideoWithAirplay | null;
 
-    // AirPlay y Remote Playback no se cortan cerrando una sesión nuestra: se
-    // corta desde donde se eligió la pantalla. Sin esto el botón encendido no
-    // tenía forma de apagarse, que es media función que faltaba.
+    // AirPlay y Remote Playback se cortan desde el selector de pantalla, no cerrando una sesión nuestra.
     if (method === "airplay") {
       video?.webkitShowPlaybackTargetPicker?.();
       return;

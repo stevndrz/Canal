@@ -19,35 +19,13 @@ import { ESPERA_PULSO_MS, esEco, pulsoVigente, type Esperado } from "@/lib/ver-j
 import { leerSalaRecordada, recordarSala, tocarSala, type Perfil } from "@/lib/ver-juntos/recordar";
 
 /**
- * «Ver juntos»: una sala con código de cuatro cifras, y cada uno con su alias.
- *
- * Pusher con *client events* sobre un canal de **presencia**: los mensajes van
- * de aparato a aparato sin pasar por nuestro servidor, y Pusher dice quién
- * está, con el alias que eligió cada uno. Lo que se conserva
- * de la versión de las salas con código:
- *
- * - **Escucha al `<video>`, no a los botones**: pausar con el mando, con la
- *   barra espaciadora o con los auriculares también cuenta.
- * - **Uno dirige**: su pulso cada cinco segundos corrige a los demás, nunca al
- *   revés. Ya no es «quien creó la sala» (no hay que crearla): es quien eligió
- *   la película, o quien llevaba más tiempo dentro. Ver `quienDirige`.
- * - **Sin compensar con relojes**: el de una tele puede ir minutos desviado.
- * - **Quien llega no manda nada hasta haberse sincronizado una vez**: su
- *   primer play, en el segundo 0, mandaría a todos al principio.
- *
- * Lo nuevo: **la última película elegida manda** (`masNueva`), sea quien sea
- * quien la eligió; y la **cuenta atrás**: «Empezar» la lanza en todos a la vez
- * y al acabar arranca.
+ * «Ver juntos» con Pusher (client events y presencia). Escucha al `<video>`, uno dirige con
+ * su pulso, sin compensar relojes, y quien llega no manda hasta sincronizarse.
  */
 
 /** Por debajo de esto no se corrige: cada salto pequeño es un tirón visible. */
 const TOLERANCIA_S = 1.5;
-/**
- * Tras volver de segundo plano más de esto, la conexión se rehace a la fuerza.
- * Safari en iPhone congela la página al cambiar de app y el socket muere sin
- * avisar: `pusher-js` no lo nota hasta su propio ping, hasta dos minutos y
- * medio después, y mientras tanto lo que se manda se pierde en silencio.
- */
+/** Safari congela la página en segundo plano y el socket muere sin avisar: se rehace al volver. */
 const REHACER_TRAS_MS = 5000;
 /** Cada cuánto cuenta quien dirige por dónde va. */
 const PULSO_MS = 5000;
@@ -94,10 +72,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
   const [elemento, setElemento] = useState<HTMLVideoElement | null>(null);
   /** El navegador no dejó arrancar el vídeo sin un toque de la persona. */
   const [necesitaToque, setNecesitaToque] = useState(false);
-  /**
-   * Arrancó, pero sin sonido: el navegador solo dejaba eso sin un toque
-   * (iPhone). Mejor ir sincronizado y mudo que parado: un toque lo arregla.
-   */
+  /** Arrancó mudo porque el navegador solo dejaba eso: mejor sincronizado y mudo que parado. */
   const [silenciadoPorSala, setSilenciadoPorSala] = useState(false);
   /** 3, 2, 1… o `null` sin cuenta atrás. */
   const [cuenta, setCuenta] = useState<number | null>(null);
@@ -131,9 +106,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
   const avisosRef = useRef(0);
 
   useEffect(() => {
-    // Cada sala tiene su película. Al volver a la misma (Atrás y otra vez a
-    // Mi enlace), la que tenía; en una sala nueva, ninguna hasta que alguien
-    // elija. Tras montar: en el servidor no hay `sessionStorage`.
+    // Cada sala tiene su película. Tras montar: en el servidor no hay `sessionStorage`.
     const recordada = leerSalaRecordada();
     const suya = codigo && recordada?.codigo === codigo ? recordada.pelicula : null;
     peliculaRef.current = suya;
@@ -192,13 +165,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
     recordarSala({ codigo: codigoRef.current, pelicula: recibida });
   }, []);
 
-  /**
-   * `play()` pedido por la sala, sin gesto de la persona en este aparato.
-   *
-   * Los navegadores móviles no dejan sonar un vídeo así. Primero se insiste
-   * en silencio —eso sí lo permiten, con `playsinline`— y se avisa con «Toca
-   * para activar el sonido»; solo si ni así, se pide el toque para unirse.
-   */
+  /** `play()` sin gesto: se insiste en silencio y se avisa; solo si ni así, se pide el toque. */
   const arrancar = useCallback((v: HTMLVideoElement, tiempo: number) => {
     esperadoRef.current = { tiempo, pausado: false, desde: Date.now() };
     v.play().catch((error: unknown) => {
@@ -233,13 +200,8 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
       if (!v) return;
 
       /*
-       * Sin metadatos todavía, un salto se pierde: Safari (y por tanto el
-       * iPhone, que lleva el HLS en nativo) descarta `currentTime` mientras
-       * `readyState` es 0, en vez de guardarlo para cuando cargue como hace
-       * Chrome. Se aparca y se aplica en `loadedmetadata` (ver más abajo). Si
-       * hay que reproducir, se intenta ya: en iPhone es lo que hace que empiece
-       * a cargar. Hasta entonces no cuenta como sincronizado: su `play` sería
-       * el del segundo 0 y mandaría a todos al principio.
+       * Sin metadatos, Safari descarta `currentTime`: se aparca hasta `loadedmetadata`.
+       * Hasta entonces no cuenta como sincronizado (su play mandaría a todos al segundo 0).
        */
       if (v.readyState < 1) {
         pendienteRef.current = { tiempo, pausado };
@@ -253,10 +215,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
       const saltar = Math.abs(v.currentTime - tiempo) > TOLERANCIA_S;
       const pausar = pausado && !v.paused;
       const reproducir = !pausado && v.paused;
-      // Solo si de verdad se toca el vídeo se espera eco. Esperarlo en cada
-      // pulso —aunque no cambiara nada— se tragaba la pausa que la persona
-      // hiciera justo después: el otro no se enteraba y el siguiente pulso
-      // volvía a arrancarle el vídeo.
+      // Eco solo si se toca el vídeo: esperarlo en cada pulso se tragaba la pausa siguiente.
       if (!saltar && !pausar && !reproducir) return;
       esperadoRef.current = { tiempo: saltar ? tiempo : v.currentTime, pausado, desde: Date.now() };
 
@@ -301,14 +260,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
     [yo, enviar],
   );
 
-  /**
-   * «Retomar en 47:10»: lleva a TODA la sala a ese segundo, en pausa.
-   *
-   * Lo puede pulsar cualquiera, dirija o no, y aunque acabe de llegar: es una
-   * orden explícita de la persona, no el play accidental del segundo 0 del
-   * que protege `sincronizadoRef`. Pasa por `aplicar` para que en Safari el
-   * salto no se pierda si el vídeo aún no cargó.
-   */
+  /** «Retomar» lleva a toda la sala a ese segundo, en pausa; es una orden explícita, la pulse quien la pulse. */
   const irA = useCallback(
     (tiempo: number) => {
       sincronizadoRef.current = true;
@@ -329,10 +281,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
         return;
       }
       setCuenta(null);
-      // Arrancan todos a la vez y desde donde estén: el pulso de quien dirige
-      // iguala lo que quede de diferencia.
-      // Quien arranca con la cuenta atrás ya va con la sala: su pausa o su
-      // salto de los primeros segundos cuentan, sin esperar al primer pulso.
+      // Todos a la vez desde donde estén; el pulso iguala lo que quede. Quien arranca ya va con la sala.
       sincronizadoRef.current = true;
       const v = elementoRef.current;
       if (v) arrancar(v, v.currentTime);
@@ -341,23 +290,11 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
     return () => window.clearTimeout(id);
   }, [cuenta, arrancar]);
 
-  /**
-   * «Empezar»: la cuenta atrás, aquí y en los demás.
-   *
-   * Dentro del toque se da un play y una pausa al vídeo, si ya está: Safari
-   * solo deja reproducir con sonido desde un gesto, y al acabar la cuenta ya
-   * no lo es. Tras ese primer play, el vídeo queda desbloqueado.
-   */
+  /** Play y pausa dentro del toque: Safari solo deja sonar desde un gesto y la cuenta atrás no lo es. */
   const empezar = useCallback(() => {
     const v = elementoRef.current;
     if (v && v.paused) {
-      /*
-       * Ese play no se le cuenta a la sala. Antes sí: salía como un «estado»
-       * en marcha y el otro aparato arrancaba YA, durante la cuenta atrás,
-       * tres segundos por delante hasta que un pulso lo corregía (y si quien
-       * pulsaba no dirigía, era quien dirige el que iba adelantado). La pausa
-       * de después sí se reconocía como eco; el play, no.
-       */
+      /* Ese play no se cuenta a la sala: el otro aparato arrancaba ya, durante la cuenta atrás. */
       desbloqueandoRef.current = true;
       esperadoRef.current = { tiempo: v.currentTime, pausado: true, desde: Date.now() };
       v.play()
@@ -409,10 +346,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
       }
       if (mensaje.tipo === "video") {
         adoptar(mensaje.pelicula);
-        // Si la suya era más vieja, se le cuenta la nuestra. Se compara por
-        // versión y autor, no por objeto: antes, recibir la MISMA película (un
-        // objeto nuevo) se tomaba por distinta, se contestaba, y los aparatos
-        // se respondían en bucle sin fin.
+        // Por versión y autor, no por objeto: la misma película como objeto nuevo abría un bucle.
         const mia = peliculaRef.current;
         if (esMasNueva(mia, mensaje.pelicula)) enviar({ tipo: "video", pelicula: mia! });
         return;
@@ -518,15 +452,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
     return () => {
       window.clearInterval(latido);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
-      /**
-       * Quien se va, pausa a todos.
-       *
-       * Esto corre también al salir de Mi enlace sin salir de la sala —pulsar
-       * Atrás en el mando—, porque la vista se oculta y sus efectos se
-       * limpian. El `<video>` local ya se pausa solo al ocultarse (ver
-       * `NativePlayer`), pero esa pausa llega cuando el canal ya se cerró: el
-       * otro seguía viendo la película solo, y al volver iban desfasados.
-       */
+      /** Quien se va pausa a todos; también al salir de Mi enlace, porque la pausa local llega tarde. */
       const v = elementoRef.current;
       let despedida = false;
       if (canal.suscrito() && v && !v.paused && (dirijoRef.current || sincronizadoRef.current)) {
@@ -556,20 +482,12 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
       if (esEco(esperadoRef.current, ahora, Date.now(), TOLERANCIA_S, evento.type as "play" | "pause" | "seeked")) {
         return;
       }
-      /*
-       * No era eco: lo hizo la persona. Lo que la sala esperaba del vídeo ya
-       * no vale. Sin borrarlo, durante diez segundos se seguía tomando por eco
-       * cualquier play (o pausa) que coincidiera con la última orden: quien
-       * pausaba y volvía a dar play enseguida reanudaba SOLO, y los demás se
-       * quedaban parados sin enterarse.
-       */
+      /* Lo hizo la persona, no era eco: se borra lo esperado, o un play seguido se tomaba por eco. */
       esperadoRef.current = null;
       if (pendienteRef.current) return;
       if (!dirijoRef.current && !sincronizadoRef.current) return;
       if (necesitaToqueRef.current) {
-        // El primer play tras el bloqueo del navegador no es una orden: es la
-        // persona aceptando. Se pide el estado de nuevo en vez de imponer el
-        // tiempo de este aparato, que se quedó parado.
+        // El primer play tras el bloqueo es aceptar, no una orden: se pide el estado de la sala.
         necesitaToqueRef.current = false;
         setNecesitaToque(false);
         enviar({ tipo: "hola" });

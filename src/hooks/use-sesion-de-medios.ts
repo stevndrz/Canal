@@ -6,15 +6,8 @@ import { PANTALLA_ENCENDIDA_MS, destinoDeSalto, metadatosDe, posicionDe } from "
 const SALTO_S = 10;
 
 /**
- * La película, en la pantalla de bloqueo: título, carátula, ±10 s y la barra
- * de avance (play y pausa los pone el propio navegador). También responde a
- * los auriculares.
- *
- * No manda nada por su cuenta: mueve el `<video>`, y quien escucha al vídeo
- * —la sala de «Ver juntos»— hace lo demás. Pausar desde la pantalla de
- * bloqueo pausa a todos, igual que pausar con el botón.
- *
- * Donde el navegador no lo trae (teles viejas), no hace nada.
+ * La película en la pantalla de bloqueo y los auriculares. Mueve el `<video>`; la sala
+ * hace lo demás, así que pausar desde ahí pausa a todos.
  */
 export function useSesionDeMedios(videoRef: RefObject<HTMLVideoElement | null>, titulo: string, caratula?: string | null, activo = true) {
   useEffect(() => {
@@ -44,12 +37,7 @@ export function useSesionDeMedios(videoRef: RefObject<HTMLVideoElement | null>, 
     };
 
     if (typeof MediaMetadata !== "undefined") sesion.metadata = new MediaMetadata(metadatosDe(titulo, caratula));
-    /*
-     * Play y pausa NO se registran: el navegador ya los ofrece por su cuenta
-     * para el vídeo que suena. Un manejador propio sería un camino más por el
-     * que un play del sistema que nadie pulsó (el fin de una llamada, otra
-     * app que deja de sonar) arrancaría la película a toda la sala.
-     */
+    /* Play y pausa no se registran: un play del sistema que nadie pulsó arrancaría a toda la sala. */
     poner("seekbackward", (d) => {
       video.currentTime = destinoDeSalto(video.currentTime, video.duration, -(d.seekOffset || SALTO_S));
     });
@@ -74,15 +62,8 @@ export function useSesionDeMedios(videoRef: RefObject<HTMLVideoElement | null>, 
 }
 
 /**
- * Que la pantalla no se apague mientras `activo` (Wake Lock).
- *
- * Con la película en marcha el navegador ya la mantiene encendida. Esto es
- * para lo demás: la sala en pausa mientras alguien va por agua, o esperando a
- * que entre la otra persona. Cada cambio de `renovar` vuelve a empezar la
- * cuenta; pasado `PANTALLA_ENCENDIDA_MS` sin cambios, se suelta.
- *
- * El sistema lo retira solo al cambiar de app: se vuelve a pedir al volver.
- * Donde no existe, o con el ahorro de batería activado, no hace nada.
+ * Pantalla encendida (Wake Lock) en pausa o esperando; con la película en marcha ya la
+ * mantiene el navegador. Cada `renovar` reinicia el plazo.
  */
 export function useMantenerPantalla(activo: boolean, renovar: unknown = null) {
   useEffect(() => {

@@ -18,12 +18,8 @@ import {
 } from "@/lib/ver-juntos/reloj";
 
 /**
- * Sincronía suave: la sala lleva el reloj de una película que no puede mandar
- * (el iframe de Vimeus). Ver `lib/ver-juntos/reloj.ts`.
- *
- * Lo que comparte con Ver juntos de «Nuestras películas»: la misma sala (su
- * código, su presencia, su firma) y la misma cuenta atrás. Lo que no: aquí no
- * hay `<video>`; cada persona pausa y corrige su reproductor a mano.
+ * Sincronía suave para una película que no se puede mandar (iframe). Misma sala y cuenta
+ * atrás que Ver juntos; cada uno pausa y corrige a mano. Ver `lib/ver-juntos/reloj.ts`.
  */
 
 const EVENTO = "client-reloj";

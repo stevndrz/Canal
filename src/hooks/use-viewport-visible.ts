@@ -4,15 +4,8 @@ import { useEffect } from "react";
 import { desfaseDeBarras, estaRebotando } from "@/lib/viewport-visible";
 
 /**
- * Pone en `<html>` `--vv-arriba` y `--vv-abajo`: cuánto mover las barras fijas
- * del teléfono para que sigan a lo que se ve. Ver `viewport-visible.ts`.
- *
- * Solo corrige alrededor del teclado: mientras hay un campo de texto con el
- * foco y, al soltarlo, hasta que la persona vuelve a mover la página. Y nunca
- * con la página rebotando. Fuera de eso deja las barras en paz.
- *
- * Variables y no estilo en línea: así lo aplica la hoja solo en el teléfono,
- * y en el PC y la tele no cambia nada aunque el navegador las ponga.
+ * `--vv-arriba`/`--vv-abajo` para que las barras del teléfono sigan al teclado (solo ahí).
+ * Variables y no estilo en línea: la hoja las aplica solo en el teléfono.
  */
 export function useViewportVisible() {
   useEffect(() => {

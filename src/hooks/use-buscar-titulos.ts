@@ -12,17 +12,8 @@ export interface TituloEncontrado extends CardItem {
 }
 
 /**
- * Películas y series que coinciden con lo escrito.
- *
- * Dos cosas que no son opcionales cuando se busca mientras se teclea:
- *
- *  - **Antirrebote.** Sin él, "batman" son seis peticiones y cinco se tiran.
- *    250 ms es el hueco entre pulsaciones de alguien escribiendo de corrido.
- *  - **Cancelación.** Las respuestas pueden llegar desordenadas: si la de
- *    "bat" tarda más que la de "batman", sin cancelar se pintarían los
- *    resultados de "bat" sobre los de "batman" y la lista parecería ir por
- *    detrás de lo que se escribe. `AbortController` corta la anterior en cada
- *    tecla.
+ * Títulos que coinciden con lo escrito, con antirrebote (250 ms) y cancelación:
+ * sin ella, una respuesta lenta de «bat» pisaría la de «batman».
  */
 export function useBuscarTitulos(consulta: string) {
   const [respuesta, setRespuesta] = useState<{
@@ -40,10 +31,7 @@ export function useBuscarTitulos(consulta: string) {
 
     const control = new AbortController();
 
-    // El «buscando…» se enciende cuando de verdad sale la petición, no al
-    // pulsar la tecla: durante los 250 ms de antirrebote la persona sigue
-    // escribiendo y no hay nada en marcha todavía. De paso evita escribir
-    // estado durante el efecto, que es lo que pide `set-state-in-effect`.
+    // «Buscando…» cuando sale la petición, no al pulsar: durante el antirrebote no hay nada en marcha.
     const temporizador = setTimeout(() => {
       setCargando(true);
       fetch(`/api/buscar?q=${encodeURIComponent(limpia)}`, { signal: control.signal })
@@ -56,10 +44,7 @@ export function useBuscarTitulos(consulta: string) {
           setCargando(false);
         })
         .catch(() => {
-          // `AbortError` es lo normal aquí —una tecla más—, no un fallo. Si
-          // fue la red, se dice «no disponible» para ESTA consulta: sin
-          // anotarla, `pendiente` se quedaría encendido para siempre y el
-          // esqueleto no se iría nunca.
+          // `AbortError` es una tecla más. Si fue la red, se anota para que el esqueleto no quede para siempre.
           if (control.signal.aborted) return;
           setRespuesta({ para: limpia, fichas: [], estado: "no-disponible" });
           setCargando(false);
@@ -73,22 +58,8 @@ export function useBuscarTitulos(consulta: string) {
   }, [limpia, buscable]);
 
   /**
-   * Lo que se devuelve se **deriva** en el render en vez de guardarse en un
-   * efecto. Dos motivos, y el segundo importa más que el primero:
-   *
-   *  1. Vaciar la lista con `setResultados([])` al borrar el texto es escribir
-   *     estado durante un efecto para algo que ya se sabe al pintar.
-   *  2. Al cambiar la consulta, el estado todavía guarda las fichas de la
-   *     anterior. Comparando `para` con lo que hay escrito ahora, los
-   *     resultados viejos desaparecen en el mismo fotograma en que se teclea,
-   *     en lugar de quedarse debajo del texto nuevo hasta que llegue la
-   *     respuesta.
-   *
-   * `pendiente` es la otra cara del punto 2: hay algo escrito que se puede
-   * buscar y todavía no hay respuesta PARA ESO. Cubre el antirrebote y la red
-   * a la vez, y es lo que evita el parpadeo de «Sin resultados» entre tecla y
-   * tecla: medido, con «spi» decía «Sin resultados» a los 100 ms y tenía 16
-   * títulos a los 2,6 s. Mientras está pendiente se enseña el esqueleto.
+   * Derivado en el render: los resultados viejos desaparecen al teclear. `pendiente` cubre
+   * antirrebote y red, y evita el parpadeo de «Sin resultados» entre teclas.
    */
   const alDia = buscable && respuesta.para === limpia;
   const resultados = alDia ? respuesta.fichas : [];

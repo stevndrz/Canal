@@ -9,13 +9,7 @@ const TRABAJANDO_MS = 15_000;
 /** En reposo solo cambia «hace 5 min». */
 const REPOSO_MS = 60_000;
 
-/**
- * Lo que está haciendo el PC que sube las películas, en una frase.
- *
- * Se lee del mismo bucket que el catálogo. Sin bucket configurado, o si el PC
- * todavía no ha escrito nunca su estado (404), no hay frase: la pantalla queda
- * como estaba. Con la pestaña oculta no se pregunta.
- */
+/** Qué hace el PC que sube las películas, en una frase; sin estado escrito no hay frase. */
 export function useEstadoPc(): FrasePc | null {
   const base = publicConfig.peliculasUrl;
   const [lectura, setLectura] = useState<{ estado: EstadoPc | null; ahora: number }>({ estado: null, ahora: 0 });

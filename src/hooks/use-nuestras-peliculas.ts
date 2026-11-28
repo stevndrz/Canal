@@ -4,13 +4,7 @@ import { useEffect, useState } from "react";
 import { publicConfig } from "@/lib/config";
 import { leerCatalogo, rutaCatalogo, type PeliculaNuestra } from "@/lib/ver-juntos/catalogo";
 
-/**
- * El catálogo de «Nuestras películas», leído al montar.
- *
- * `no-store`: el script de subida lo reescribe y lo marca `no-cache`; una
- * película recién subida tiene que salir al abrir la pantalla, no a los cinco
- * minutos.
- */
+/** `no-store`: una película recién subida tiene que salir al abrir, no a los cinco minutos. */
 export function useNuestrasPeliculas() {
   const base = publicConfig.peliculasUrl;
   const [estado, setEstado] = useState<{ peliculas: PeliculaNuestra[]; listo: boolean; fallo: boolean }>({

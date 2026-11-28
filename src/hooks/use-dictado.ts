@@ -3,11 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IDIOMA, hayDictado, limpiarDictado, mensajeDeError, motorDeDictado } from "@/lib/dictado";
 
-/**
- * Envuelve `SpeechRecognition`: un API con dos nombres, sin tipos y con la
- * costumbre de no avisar cuando algo va mal. Las decisiones están en
- * `lib/dictado.ts`, probadas aparte; aquí solo el cableado y el ciclo de vida.
- */
+/** Cableado de `SpeechRecognition` (dos nombres, sin tipos); las decisiones, en `lib/dictado.ts`. */
 
 /** Lo mínimo del API, que TypeScript no trae. */
 interface ReconocimientoLike {
@@ -36,9 +32,7 @@ export function useDictado(alDictar: (texto: string) => void) {
   }, [alDictar]);
 
   useEffect(() => {
-    // El entorno solo se puede mirar tras montar: en el render de servidor no
-    // hay `window` ni `navigator`, y decidirlo en el primer render rompería la
-    // hidratación. Mismo patrón —y mismo motivo— que `use-persisted-set.ts`.
+    // Tras montar: en el servidor no hay `navigator` y decidirlo antes rompería la hidratación.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSoportado(
       hayDictado({
@@ -83,17 +77,13 @@ export function useDictado(alDictar: (texto: string) => void) {
     try {
       reconocimiento = new Motor();
     } catch {
-      // Algunos navegadores de televisor exponen el constructor y revientan al
-      // instanciarlo. Se apaga el botón en vez de dejarlo fallando en cada
-      // pulsación.
+      // Algunas teles exponen el constructor y revientan al usarlo: se apaga el botón.
       setSoportado(false);
       return;
     }
 
     reconocimiento.lang = IDIOMA;
-    // Una frase y para. `continuous` dejaría el micrófono abierto esperando
-    // más, que en una búsqueda no aporta y en una tele es un indicador
-    // encendido sin motivo.
+    // Una frase y para: `continuous` dejaría el micrófono abierto sin motivo.
     reconocimiento.continuous = false;
     reconocimiento.interimResults = false;
     reconocimiento.maxAlternatives = 1;

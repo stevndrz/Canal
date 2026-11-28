@@ -12,11 +12,7 @@ import {
 
 const CLAVE = "canalcasa:progreso";
 
-/**
- * `timeupdate` se dispara cuatro veces por segundo; guardar en cada uno serían
- * cuatro escrituras en `localStorage` por segundo durante toda una película.
- * Cinco segundos es lo peor que se pierde si alguien apaga de golpe.
- */
+/** `timeupdate` salta cuatro veces por segundo; cinco segundos es lo más que se pierde. */
 const CADA_MS = 5_000;
 
 /** Lo guardado, o vacío. Nunca revienta: el almacenamiento puede estar cerrado. */
@@ -42,31 +38,17 @@ function escribirProgreso(memoria: MemoriaProgreso): void {
   }
 }
 
-/**
- * Para quien reproduce. **No usa estado de React**: un `useState` aquí sería un
- * render cada cinco segundos durante toda la película, encima de un `<video>`
- * que ya gasta todo lo que el televisor tiene.
- *
- * `clave` vacía —los iframes no se pueden seguir— hace que esto no haga nada.
- */
+/** Sin estado de React: sería un render cada cinco segundos encima del `<video>`. Sin clave, no hace nada. */
 export function useSeguirViendo(clave: string | undefined) {
   const ultimaEscrituraRef = useRef(0);
 
-  /**
-   * Función y no valor: leerlo al montar obligaría a tocar `localStorage`
-   * durante el render y guardarlo en una `ref`, justo lo que React pide no
-   * hacer. Dentro de `loadedmetadata` se lee cuando el `<video>` ya acepta un
-   * `currentTime`, y ni un instante antes.
-   */
+  /** Función y no valor: se lee en `loadedmetadata`, cuando el `<video>` ya acepta `currentTime`. */
   const posicionParaRetomar = useCallback((): number | undefined => {
     if (!clave || typeof window === "undefined") return undefined;
     return posicionGuardada(leerProgreso(), clave);
   }, [clave]);
 
-  /**
-   * `forzar` es para pausar, terminar y salir: esperar al siguiente turno del
-   * reloj perdería justo la posición que se quería guardar.
-   */
+  /** `forzar` al pausar, terminar y salir: esperar al reloj perdería justo esa posición. */
   const apuntar = useCallback(
     (posicion: number, duracion: number, forzar = false) => {
       if (!clave || !Number.isFinite(posicion) || !Number.isFinite(duracion)) return;
@@ -85,13 +67,7 @@ export function useSeguirViendo(clave: string | undefined) {
   return { posicionParaRetomar, apuntar };
 }
 
-/**
- * Para quien lo enseña. Este sí lleva estado, y se lee al montar como el resto
- * de la persistencia del proyecto.
- *
- * No se entera de lo que el reproductor escribe mientras se ve algo, y está
- * bien: nadie mira la fila mientras ve una película, y al volver se remonta.
- */
+/** Para quien lo enseña: con estado, leído al montar; al volver se remonta. */
 export function useProgreso() {
   const [memoria, setMemoria] = useState<MemoriaProgreso>({});
 

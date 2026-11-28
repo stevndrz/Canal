@@ -35,14 +35,7 @@ function escribir(memoria: MemoriaEnCurso): void {
   }
 }
 
-/**
- * Para quien reproduce: apunta que se está viendo esto.
- *
- * **Sin estado de React.** La ficha llama a esto al abrirse y cada vez que se
- * elige otro episodio; un `useState` aquí repintaría la ficha entera —vídeo
- * incluido— por escribir en `localStorage`. Mismo criterio que
- * `useSeguirViendo`.
- */
+/** Apunta lo que se ve sin estado de React: repintaría la ficha, vídeo incluido. */
 export function useAnotarEnCurso() {
   return useCallback((entrada: Omit<EnCurso, "visto">) => {
     if (typeof window === "undefined") return;
@@ -52,13 +45,7 @@ export function useAnotarEnCurso() {
   }, []);
 }
 
-/**
- * Para quien lo enseña: la fila de «Seguir viendo».
- *
- * Se lee al montar, como el resto de la persistencia del proyecto. No se
- * entera de lo que la ficha escribe mientras se ve algo, y está bien: al
- * volver a Inicio se remonta.
- */
+/** La fila de «Seguir viendo», leída al montar; al volver a Inicio se remonta. */
 export function useContinuar() {
   const [memoria, setMemoria] = useState<MemoriaEnCurso>({});
 

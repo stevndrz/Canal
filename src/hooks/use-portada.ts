@@ -4,12 +4,8 @@ import { useEffect, useState } from "react";
 import { arteDe, audiosDelMaster, type Arte } from "@/lib/ver-juntos/portada";
 
 /**
- * El arte de TMDB de «Nuestras películas», buscado por su título.
- *
- * Pasa por `/api/buscar` porque la credencial de TMDB no sale al navegador.
- * Se recuerda en `localStorage` una semana: el póster de una película no
- * cambia, y la tele no tiene que volver a pedirlo cada vez que abre Mi enlace.
- * Sin TMDB (sin clave, caído) no se recuerda nada y la portada va sin imagen.
+ * Arte de TMDB de «Nuestras películas» por título, vía `/api/buscar` (la credencial no sale).
+ * Se recuerda una semana: un póster no cambia. Sin TMDB no se recuerda nada.
  */
 const CLAVE = "canalcasa:arte-peliculas";
 const DURA_MS = 7 * 24 * 3600_000;
@@ -25,17 +21,8 @@ function leerRecordado(): Recordado {
 }
 
 /**
- * Una petición por título y por visita, pase lo que pase con los renders.
- *
- * La lista de títulos cambia varias veces mientras carga la pantalla (llega
- * el estante, llega la película de la sala…), y antes cada cambio cancelaba
- * lo que iba en camino y lo volvía a pedir todo: medido, cinco peticiones por
- * película en ocho segundos. `/api/buscar` comparte el cupo por IP con
- * `/api/pusher/auth`, así que con dos o tres aparatos en la misma casa el
- * cupo se agotaba y **no se podía entrar en la sala** (429).
- *
- * `undefined` = no se sabe (sin TMDB, caído): no se recuerda en disco, pero
- * tampoco se reintenta hasta la próxima visita.
+ * Una petición por título y visita: cada cambio de la lista lo volvía a pedir todo y
+ * agotaba el cupo por IP que comparte `/api/pusher/auth` (no se podía entrar en la sala).
  */
 const enCurso = new Map<string, Promise<Arte | null | undefined>>();
 
