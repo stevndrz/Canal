@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * La frontera de `/api/salud`: solo sale a URLs de la lista de canales.
- *
- * Sin red: la lista y el `fetch` se sustituyen, y lo que se mira es si la ruta
- * llega a salir o no.
- */
+/** La frontera de `/api/salud`: solo sale a URLs de la lista de canales. Sin red. */
 vi.mock("@/lib/m3u", () => ({
   loadM3uPlaylist: async () => ({
     channels: [

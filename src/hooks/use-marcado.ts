@@ -10,12 +10,7 @@ import {
   siguienteMarcado,
 } from "@/lib/marcado";
 
-/**
- * Marcar un canal por su número con los dígitos del mando.
- *
- * Las decisiones están en `lib/marcado.ts` y probadas aparte; aquí solo queda
- * el reloj y el estado de lo que se está marcando.
- */
+/** Marcar un canal por número; las decisiones están en `lib/marcado.ts`. */
 export function useMarcado(canales: Channel[], onCanal: (canal: Channel) => void) {
   const [marcado, setMarcado] = useState("");
   const [noExiste, setNoExiste] = useState(false);
@@ -57,9 +52,7 @@ export function useMarcado(canales: Channel[], onCanal: (canal: Channel) => void
       limpiar();
 
       if (decision.tipo === "no-existe") {
-        // No hay nada que esperar: se dice ya y se borra el marcado, en vez de
-        // dejar dos segundos de silencio con un número que no lleva a ninguna
-        // parte.
+        // Se dice ya y se borra, en vez de dos segundos de silencio con un número que no existe.
         setMarcado("");
         setNoExiste(true);
         return;
@@ -71,15 +64,8 @@ export function useMarcado(canales: Channel[], onCanal: (canal: Channel) => void
   );
 
   /**
-   * OK con un número a medio marcar lo da por terminado, sin esperar los dos
-   * segundos: es lo que hace el mando de cualquier tele. Sin esto, «103»
-   * esperaba siempre, porque hay canales del 1030 al 1039 y el marcado no
-   * puede saber que no se iba a seguir tecleando.
-   *
-   * Escucha en fase de CAPTURA, registrado una sola vez al montar: así va por
-   * delante del de `fullscreen-player.tsx` (que se registra después y se
-   * vuelve a registrar en cada cambio), que si no se quedaría el OK para
-   * abrir la guía. Lee el marcado por referencia para no re-registrarse.
+   * OK termina el número sin esperar (si no, «103» esperaba por el 1030). En captura y
+   * registrado una vez, para ir antes que `fullscreen-player.tsx`, que abriría la guía.
    */
   const pendiente = useRef({ marcado, saltar });
   useEffect(() => {
@@ -105,10 +91,7 @@ export function useMarcado(canales: Channel[], onCanal: (canal: Channel) => void
 
   useEffect(() => limpiar, [limpiar]);
 
-  /**
-   * El canal que saldría si se dejara de teclear ahora, para enseñarlo junto
-   * al número: «7 · Canal 7». Así se sabe ANTES de saltar si se marcó bien.
-   */
+  /** «7 · Canal 7»: se ve antes de saltar si se marcó bien. */
   const previsto = marcado ? canalDeMarcado(indice, marcado) : null;
 
   return { marcado, noExiste, previsto, pulsarDigito };

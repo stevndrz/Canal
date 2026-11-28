@@ -25,13 +25,7 @@ import { accionDeTecla } from "@/lib/teclas-mando";
 import type { Channel, PlaybackSettings } from "@/lib/types";
 import { DEFAULT_PLAYBACK } from "@/lib/types";
 
-/**
- * ⚠️ La selección de motor y el ciclo de vida de hls.js / mpegts.js son los
- * del proyecto original, sin cambios de comportamiento. Lo único nuevo:
- * - la superficie es un <video> pelado (el chrome lo dibuja quien lo monta),
- * - los flags de Ajustes entran por props,
- * - se expone un handle imperativo para que los controles vivan fuera.
- */
+/** El chrome lo dibuja quien lo monta: aquí solo el `<video>` y un handle imperativo. */
 
 export interface StreamPlayerHandle {
   togglePlay: () => void;
@@ -43,13 +37,8 @@ export interface StreamPlayerHandle {
 
 export interface StreamPlayerState {
   /**
-   * La INTENCIÓN de ver, no lo que dice `video.paused` en cada instante.
-   *
-   * Se pone en `true` al zapear y al pulsar ▶ (un directo tarda segundos en
-   * resolver `play()`, y mientras tanto el botón tiene que decir ⏸ o la
-   * persona vuelve a pulsar y lo pausa), y en `false` al pausar o cuando el
-   * navegador no deja arrancar. Tras el primer fotograma mandan los eventos
-   * `play`/`pause` del `<video>`: iOS pausa solo al bloquear la pantalla.
+   * La intención de ver, no `video.paused`: un directo tarda en resolver `play()` y el botón
+   * debe decir ⏸ mientras. Tras el primer fotograma mandan los eventos del `<video>`.
    */
   isPlaying: boolean;
   isMuted: boolean;
@@ -57,15 +46,7 @@ export interface StreamPlayerState {
   needsUserGesture: boolean;
   /** Sin primer fotograma todavía en este canal: el aviso «Conectando». */
   conectando?: boolean;
-  /**
-   * Lo que se está reproduciendo de verdad, para el chrome de sala de control.
-   *
-   * **Nada de esto se inventa ni se estima.** La resolución sale del propio
-   * `<video>`, así que vale con hls.js, con mpegts.js y con el HLS nativo de
-   * Safari por igual. El bitrate solo lo sabe hls.js: cuando manda otro motor
-   * el campo no existe, y quien lo pinta no enseña el módulo en vez de sacar
-   * un hueco vacío.
-   */
+  /** Lo que se reproduce de verdad, sin estimar: la resolución del `<video>`, el bitrate solo con hls.js. */
   ancho?: number;
   alto?: number;
   /** Bits por segundo de la pista activa. Solo con hls.js. */
@@ -85,10 +66,7 @@ interface StreamPlayerProps {
   settings?: PlaybackSettings;
   /** El padre refleja play/mute/error en su propio chrome. */
   onStateChange?: (state: StreamPlayerState) => void;
-  /**
-   * Saltar al canal siguiente desde «Sin señal». Sin él, el aviso solo ofrece
-   * Reintentar, y quien no sabe que ⏭ existe se queda mirando un canal muerto.
-   */
+  /** Saltar al siguiente desde «Sin señal», para quien no sabe que ⏭ existe. */
   onSiguiente?: () => void;
   className?: string;
 }
@@ -97,11 +75,7 @@ interface StreamPlayerProps {
 const VIGIA_MS = 25_000;
 /** A partir de aquí el aviso admite que tarda, para que nadie crea que se colgó. */
 const TARDA_MS = 8_000;
-/**
- * Tras «Toca para ver», un segundo toque rápido no pausa. El primer clic
- * arranca y quita el botón; el segundo de un doble toque caía en el `<video>`
- * y pausaba lo que se acababa de arrancar.
- */
+/** Tras «Toca para ver», el segundo toque de un doble toque no pausa lo que se acaba de arrancar. */
 const GRACIA_TRAS_TOQUE_MS = 400;
 
 /** ¿Lo rechazó un `pause()` o un `load()` (un toque, un zapeo)? Eso no es un fallo. */
@@ -110,13 +84,8 @@ function esInterrupcion(error: unknown): boolean {
 }
 
 /**
- * Enfocar el botón de un aviso, pero solo con mando, y sin robar el foco.
- *
- * Con el dedo, el foco automático pintaba un anillo blanco que nadie pidió (el
- * doble anillo del teléfono). Con mando hace falta: sin él, OK no tendría nada
- * que pulsar. Pero solo si el foco no está en otra parte de la pantalla —en
- * Inicio la persona puede estar recorriendo los rieles cuando el canal cae—
- * ni en la guía, que sigue sirviendo para irse a otro canal.
+ * Foco en el botón del aviso solo con mando (con dedo era un anillo que nadie pidió),
+ * y sin robarlo si ya está en otra parte o en la guía.
  */
 function enfocarConMando(boton: HTMLElement | null): void {
   if (!boton) return;
@@ -132,15 +101,8 @@ function enfocarConMando(boton: HTMLElement | null): void {
 }
 
 /**
- * Devolver el sonido a un vídeo que arrancó en silencio. No hay forma limpia de
- * preguntar «¿puedo sonar?», así que hay dos vías:
- *
- * - Donde existe `navigator.userActivation` (Chromium 72+), se pregunta si la
- *   persona ya ha tocado algo. Si lo ha hecho, quitar el silencio es seguro.
- * - Donde no —Tizen 4 y 5 son Chromium 56 y 69, y son la mitad del parque—,
- *   se prueba y se comprueba: si el navegador no lo permitía, **pausa el
- *   vídeo**. Entonces se vuelve a silenciar y se reanuda. Perder el sonido un
- *   instante es asumible; quedarse sin imagen, no.
+ * Devolver el sonido: con `userActivation` se pregunta; sin él (Tizen 4 y 5) se prueba y,
+ * si el navegador pausa, se vuelve a silenciar. Mejor sin sonido que sin imagen.
  */
 function recuperarSonido(
   video: HTMLVideoElement,
@@ -172,16 +134,10 @@ const StreamPlayer = memo(
     ref,
   ) {
     const videoRef = useRef<HTMLVideoElement | null>(null);
-    // Los tipos salen de `MotorMontado` en lugar de importar hls.js y
-    // mpegts.js aquí: son los mismos, y así este archivo deja de nombrar las
-    // librerías que ya no usa directamente.
+    // Tipos desde `MotorMontado` para no nombrar aquí librerías que no se usan directamente.
     const hlsRef = useRef<MotorMontado["hls"]>(null);
     const mpegtsRef = useRef<MotorMontado["mpegts"]>(null);
-    /**
-     * Estado de telemetría del canal en curso. Fuera de React porque no pinta
-     * nada: son marcas de tiempo para un evento que se manda una vez y se
-     * olvida, no datos que el chrome del reproductor necesite leer.
-     */
+    /** Telemetría fuera de React: no pinta nada, son marcas de tiempo para un evento. */
     const inicioSintonia = useRef(0);
     const arranqueAvisado = useRef(false);
     const yaArrancoEmision = useRef(false);
@@ -191,19 +147,11 @@ const StreamPlayer = memo(
     const [streamError, setStreamError] = useState(false);
     const [needsUserGesture, setNeedsUserGesture] = useState(false);
     const [retryCount, setRetryCount] = useState(0);
-    /**
-     * Entre pulsar un canal y el primer fotograma no había nada: negro, sin
-     * pista de si el mando hizo caso. Con 7.822 canales, muchos lentos o
-     * muertos, eso es la diferencia entre esperar y pulsar OK cuatro veces.
-     */
+    /** Sin aviso entre pulsar y el primer fotograma, la gente pulsaba OK cuatro veces. */
     const [sintonizando, setSintonizando] = useState(true);
     /** Pasaron `TARDA_MS` sin imagen: el texto del aviso lo reconoce. */
     const [tarda, setTarda] = useState(false);
-    /**
-     * Copia de `needsUserGesture` para el vigía, que vive en un temporizador y
-     * no puede leer el estado: esperando un toque no hay imagen, y eso no es
-     * un canal caído.
-     */
+    /** Copia para el vigía, que vive en un temporizador: esperando un toque no es un canal caído. */
     const gestoPendiente = useRef(false);
     useEffect(() => {
       gestoPendiente.current = needsUserGesture;
@@ -215,11 +163,7 @@ const StreamPlayer = memo(
     }, [streamError]);
     /** Cuándo se pulsó «Toca para ver». Ver `GRACIA_TRAS_TOQUE_MS`. */
     const ultimoToque = useRef(0);
-    /**
-     * Lo que se reproduce de verdad (ver `StreamPlayerState`). Junto y no en
-     * tres estados sueltos porque llega junto, y tres `setState` seguidos
-     * serían tres renders para pintar una línea de texto.
-     */
+    /** Junto porque llega junto: tres `setState` serían tres renders. */
     const [emision, setEmision] = useState<{
       ancho?: number;
       alto?: number;
@@ -232,11 +176,7 @@ const StreamPlayer = memo(
 
     const streamUrl = channel.streamUrl;
     const respaldoUrl = channel.streamUrlBackup;
-    /**
-     * Cuando la fuente principal declara el fallo y hay respaldo, se prueba la
-     * segunda URL antes de enseñar «Sin señal». Una sola vez por canal: si el
-     * respaldo también falla, el error ya es de verdad.
-     */
+    /** Si la fuente principal falla se prueba el respaldo una vez antes de «Sin señal». */
     const [usandoRespaldo, setUsandoRespaldo] = useState(false);
     useEffect(() => {
       setUsandoRespaldo(false);
@@ -252,13 +192,8 @@ const StreamPlayer = memo(
     const ensanche = ensancheDeImagen(urlEfectiva, emision.ancho, emision.alto);
 
     /**
-     * Pausa síncrona al ocultarse. Mismo motivo que en `native-player.tsx`:
-     * `cacheComponents` oculta la vista en vez de desmontarla (`<Activity>`,
-     * `display:none`), y eso no para un `<video>`. Sin esto, al abrir una
-     * ficha desde Canales, el canal seguía sonando de fondo mientras la
-     * película ya arrancaba encima. La limpieza completa (destruir hls/mpegts,
-     * soltar el `src`) se queda en el efecto de abajo; aquí solo se adelanta
-     * lo que sí tiene que ser inmediato: que deje de sonar.
+     * Pausa al ocultarse (como en `native-player.tsx`): `<Activity>` no para el `<video>` y
+     * el canal sonaba bajo la película. La limpieza completa sigue en el efecto de abajo.
      */
     useLayoutEffect(() => {
       const video = videoRef.current;
@@ -267,29 +202,13 @@ const StreamPlayer = memo(
       };
     }, []);
 
-    /**
-     * «Arrancar con sonido» es una preferencia de ARRANQUE, y se lee por `ref`.
-     *
-     * Estando en las dependencias del efecto que monta el motor, **pulsar
-     * silencio rearrancaba el canal entero**: el botón escribe `startUnmuted`,
-     * cambiaba la dependencia, el efecto se remontaba y salía «Sintonizando
-     * Canal 3…» unos segundos. Lo más barato que se le puede pedir a un
-     * reproductor costaba una reconexión.
-     *
-     * Con la `ref` el efecto no depende del valor pero lee el actual en el
-     * primer `play()`, la única vez que este ajuste significa algo.
-     */
+    /** Por `ref`: como dependencia del efecto, pulsar silencio rearrancaba el canal entero. */
     const quiereSonido = useRef(settings.startUnmuted);
     useEffect(() => {
       quiereSonido.current = settings.startUnmuted;
     }, [settings.startUnmuted]);
 
-    /**
-     * La calidad de ARRANQUE se lee por `ref`, como el sonido: `startLevel` y
-     * `capLevelToPlayerSize` solo se leen al construir hls.js, y con el valor
-     * en las dependencias del efecto cambiar de escalón cortaría y rearrancaría
-     * la emisión. Los cambios en caliente los aplica `fijarCalidad` abajo.
-     */
+    /** Por `ref`, como el sonido: solo se lee al construir hls.js. En caliente, `fijarCalidad`. */
     const calidadArranque = useRef(resolverCalidad(settings.calidad, settings.calidadMaxima));
     useEffect(() => {
       calidadArranque.current = resolverCalidad(settings.calidad, settings.calidadMaxima);
@@ -302,22 +221,8 @@ const StreamPlayer = memo(
     }, []);
 
     /**
-     * El aviso al padre, **sin que el padre pueda provocar un bucle**.
-     *
-     * Con `onStateChange` en las dependencias del efecto de abajo, un padre que
-     * pasara una función en línea —lo que hacía `live-card.tsx`— cerraba el
-     * ciclo: render del padre → función nueva → falla `memo` → cambian las
-     * dependencias → el efecto avisa con un objeto nuevo → `setState` en el
-     * padre → vuelta a empezar.
-     *
-     * Cada vuelta es barata, así que nada se congela ni avisa: solo programa
-     * trabajo sin parar en la cola normal, que va por encima de la de
-     * transiciones. Medido: con vídeo montado, un `<Link>` **no llegaba a
-     * confirmarse nunca**; se quedaba encolado hasta que un clic discreto
-     * forzaba el vaciado, y entonces te llevaba a la página equivocada.
-     *
-     * Con el callback en una `ref` el efecto solo corre cuando cambia el vídeo,
-     * y ningún consumidor puede volver a abrir el ciclo.
+     * El callback en una `ref`: como dependencia, un padre con función en línea abría un
+     * bucle de render que dejaba las transiciones (`<Link>`) sin confirmarse nunca.
      */
     const avisar = useRef(onStateChange);
     useEffect(() => {
@@ -347,9 +252,7 @@ const StreamPlayer = memo(
       gestoPendiente.current = false;
       setSintonizando(true);
       setTarda(false);
-      // Al zapear la intención es ver: `tryPlay` arranca solo. Sin esto se
-      // quedaba el `false` de una pausa anterior, y se veía EN PAUSA con ▶
-      // mientras el canal nuevo conectaba.
+      // Al zapear la intención es ver: si no, quedaba el `false` de una pausa anterior.
       setIsPlaying(true);
       inicioSintonia.current = marcarInicio();
       arranqueAvisado.current = false;
@@ -358,13 +261,7 @@ const StreamPlayer = memo(
       // La emisión anterior no dice nada de la nueva: dejar puesta su
       // resolución enseñaría 1080p mientras arranca un canal que es 480p.
       setEmision({});
-      /**
-       * **Se arranca SIEMPRE en silencio**: es lo único que todos los
-       * navegadores permiten sin un gesto previo. Intentarlo con sonido acaba
-       * en un cartel de «Activar sonido» tapando el vídeo, y quien abre una app
-       * de televisión quiere imagen, no un aviso. El sonido lo recupera
-       * `recuperarSonido` en cuanto se puede, o el botón de la barra.
-       */
+      /** Siempre en silencio: es lo único que todos los navegadores permiten sin gesto. El sonido viene después. */
       video.muted = true;
       setIsMuted(true);
 
@@ -390,9 +287,7 @@ const StreamPlayer = memo(
           })
           .catch((error: unknown) => {
             if (cancelled) return;
-            // Un toque o un zapeo llamó a `pause()`/`load()` antes de que
-            // `play()` resolviera. No es un bloqueo: tratarlo como tal sacaba
-            // «Toca para ver» encima de un canal que iba bien.
+            // Un `pause()`/`load()` interrumpió el `play()`: no es un bloqueo y no lleva «Toca para ver».
             if (esInterrupcion(error)) return;
             // Ni en silencio se puede (Safari con ahorro de batería, por
             // ejemplo): el aviso es lo único que queda.
@@ -431,9 +326,7 @@ const StreamPlayer = memo(
         video,
         url: urlEfectiva,
         clase,
-        // Solo lo que el motor usa, y campo a campo: así las dependencias del
-        // efecto siguen siendo granulares y cambiar un ajuste que no le
-        // incumbe no reinicia la emisión.
+        // Campo a campo, para que un ajuste que no le incumbe no reinicie la emisión.
         settings: {
           enableWorker: settings.enableWorker,
           lowLatencyMode: settings.lowLatencyMode,
@@ -447,9 +340,7 @@ const StreamPlayer = memo(
         alPoderReproducir: tryPlay,
         alFallar: handleFatalError,
       }).then((motor) => {
-        // Si se cambió de canal mientras se cargaba la librería, lo que acaba
-        // de montarse ya no sirve: se destruye aquí mismo en vez de guardarlo
-        // en el ref, donde pelearía con el motor del canal nuevo.
+        // Si se cambió de canal mientras cargaba la librería, se destruye: pelearía con el nuevo.
         if (cancelled) {
           motor.hls?.destroy();
           motor.mpegts?.destroy();
@@ -458,14 +349,7 @@ const StreamPlayer = memo(
         hlsRef.current = motor.hls;
         mpegtsRef.current = motor.mpegts;
 
-        /**
-         * El bitrate solo lo sabe hls.js. Con mpegts.js o el HLS nativo de
-         * Safari el campo se queda sin poner y quien lo pinta esconde el
-         * módulo: antes ningún dato que uno inventado.
-         *
-         * Lectura defensiva: `levels` y `currentLevel` no están en el tipo
-         * público, y una versión vieja podría no traerlos.
-         */
+        /** El bitrate solo lo sabe hls.js; lectura defensiva porque no está en el tipo público. */
         const hls = motor.hls as unknown as {
           levels?: { bitrate?: number }[];
           currentLevel?: number;
@@ -486,12 +370,7 @@ const StreamPlayer = memo(
       const handleNativeError = () => handleFatalError();
       video.addEventListener("error", handleNativeError);
 
-      /**
-       * El vigía: ningún motor puede dejar «Conectando» para siempre. hls.js
-       * avisa de casi todo, pero el HLS nativo de Safari y mpegts.js pueden
-       * quedarse esperando a un servidor que no contesta sin decir nada.
-       * Esperando un toque no cuenta: ahí falta la persona, no la señal.
-       */
+      /** El vigía: el HLS nativo y mpegts.js pueden quedarse en «Conectando» sin avisar. */
       const vigia = window.setTimeout(() => {
         if (!cancelled && !yaArrancoEmision.current && !gestoPendiente.current) handleFatalError();
       }, VIGIA_MS);
@@ -499,11 +378,7 @@ const StreamPlayer = memo(
         if (!cancelled && !yaArrancoEmision.current) setTarda(true);
       }, TARDA_MS);
 
-      /**
-       * El aviso se quita con **imagen**, no con datos. `playing` es el que
-       * significa «se ve algo»; `loadeddata` va detrás porque hay teles que no
-       * disparan el primero al arrancar en silencio. Basta con que llegue uno.
-       */
+      /** El aviso se quita con imagen (`playing`, o `loadeddata` en teles que no lo disparan en silencio). */
       const leerCaidos = () => {
         try {
           const calidad = video.getVideoPlaybackQuality?.();
@@ -518,14 +393,8 @@ const StreamPlayer = memo(
         const ahora = typeof performance !== "undefined" ? performance.now() : Date.now();
         const ttffMs = Math.max(0, Math.round(ahora - inicio));
         setSintonizando(false);
-        // Si al final hay imagen EN MARCHA, el cartel de «no se pudo
-        // reproducir» ya no es verdad: antes se quedaba puesto tapando un
-        // vídeo que iba bien.
-        //
-        // Pero solo en marcha: Safari en iPhone (con ahorro de batería, por
-        // ejemplo) bloquea el arranque y aun así carga un fotograma y dispara
-        // `loadeddata`. Quitar el cartel ahí dejaba un vídeo congelado, la
-        // píldora en «EN PAUSA» y ningún aviso de que había que tocar.
+        // Con imagen en marcha el cartel de fallo ya no es verdad. Solo en marcha: Safari
+        // bloqueado también dispara `loadeddata` con un fotograma congelado.
         if (!video.paused) setNeedsUserGesture(false);
         setEmision((actual) =>
           actual.ttffMs !== undefined
@@ -540,17 +409,8 @@ const StreamPlayer = memo(
       };
 
       /**
-       * Cortes a mitad de emisión: `waiting` es «sin búfer» y `playing` o un
-       * `timeupdate` que avanza es «ya hay de nuevo». Se cuentan aparte del
-       * arranque (ese lo mide el TTFF) y viajan en `emision.stalls`.
-       *
-       * Solo `waiting`, y solo reproduciendo tras el primer fotograma:
-       * - `stalled` NO cuenta. Solo dice «no llegan datos», y WebKit lo lanza
-       *   cada 3 s con el vídeo en pausa (no los pide) o con el búfer lleno:
-       *   el anillo se quedaba girando encima de un vídeo que avanzaba.
-       * - En pausa no se espera nada.
-       * - Antes del primer fotograma es «Conectando», no «Cargando»: la
-       *   píldora decía CARGANDO mientras el aviso decía otra cosa.
+       * Cortes a mitad de emisión, solo `waiting` reproduciendo: `stalled` lo lanza WebKit con
+       * el búfer lleno, y antes del primer fotograma es «Conectando».
        */
       const alEsperar = () => {
         if (cancelled || video.paused || !yaArrancoEmision.current) return;
@@ -571,15 +431,7 @@ const StreamPlayer = memo(
         atascoDesde.current = null;
       };
 
-      /**
-       * La resolución real, del propio `<video>`.
-       *
-       * `videoWidth`/`videoHeight` es lo que el elemento está decodificando de
-       * verdad, así que vale igual con hls.js, con mpegts.js y con el HLS
-       * nativo de Safari — no hace falta preguntarle a ninguna librería. El
-       * evento `resize` es justo cuando cambia, que en una emisión adaptativa
-       * pasa cada vez que sube o baja de pista.
-       */
+      /** Resolución del propio `<video>`: vale con cualquier motor; `resize` salta al cambiar de pista. */
       const medirImagen = () => {
         if (cancelled || !video.videoWidth) return;
         setEmision((actual) =>
@@ -596,14 +448,8 @@ const StreamPlayer = memo(
       video.addEventListener("playing", alSeguir);
 
       /**
-       * La pausa la decide el `<video>`, no solo nuestros botones: iOS pausa
-       * por su cuenta (pantalla bloqueada, Centro de control, AirPods, una
-       * llamada) y Chrome pausa el vídeo mudo que sale de la vista. Sin oírlo,
-       * el rótulo seguía en «EN VIVO ⏸» sobre una imagen quieta.
-       *
-       * Solo tras el primer fotograma: la limpieza del canal anterior llama a
-       * `video.pause()`, y ese `pause` llega cuando ya escuchan los oyentes
-       * del canal nuevo. Sin la guarda, cada zapeo diría EN PAUSA.
+       * La pausa la decide también el `<video>` (iOS y Chrome pausan solos). Solo tras el
+       * primer fotograma: el `pause()` de limpiar el canal anterior llega tarde.
        */
       const alReproducir = () => {
         if (!cancelled && yaArrancoEmision.current) setIsPlaying(true);
@@ -663,19 +509,10 @@ const StreamPlayer = memo(
       settings.enableWorker,
       settings.lowLatencyMode,
       settings.liveBufferLatencyChasing,
-      // `settings.startUnmuted` NO va aquí a propósito: se lee por `ref` arriba.
-      // Con él en la lista, pulsar el botón de silencio rearrancaba el canal.
-      // `settings.calidad` / `calidadMaxima` TAMPOCO: van por `calidadArranque`
-      // al montar y en caliente con `fijarCalidad` abajo, sin cortar la emisión.
+      // Sin `startUnmuted` ni la calidad: van por `ref` y cambiarlos no debe cortar la emisión.
     ]);
 
-    /**
-     * Cambiar de escalón sin cortar la emisión.
-     *
-     * El efecto de arriba solo usa la calidad al construir hls.js (`startLevel`
-     * no se puede cambiar después); una vez en marcha, limitar el nivel máximo
-     * basta y el ABR sigue trabajando por debajo del tope.
-     */
+    /** En marcha basta limitar el nivel máximo (`startLevel` ya no se puede cambiar). */
     useEffect(() => {
       const hls = hlsRef.current as unknown as Parameters<typeof fijarCalidad>[0] | null;
       if (!hls) return;
@@ -717,20 +554,8 @@ const StreamPlayer = memo(
     }, []);
 
     /**
-     * Subir volumen también quita el silencio.
-     *
-     * `recuperarSonido` solo lo intenta UNA vez, justo al arrancar el canal, y
-     * se rinde si en ese instante todavía no hubo ningún gesto —que es
-     * exactamente lo que pasa al abrir la app: entra directa al canal, sin que
-     * nadie haya tocado nada—. El resultado era un televisor mudo hasta que
-     * alguien encontraba el botón de silencio en la barra, cuando lo que
-     * cualquiera prueba primero es Volumen +.
-     *
-     * `empaque/android` fabrica esta tecla con el nombre `AudioVolumeUp` al
-     * capturar el botón físico (ver `MainActivity.kt`); en un teclado normal
-     * llega con ese mismo nombre. No hace falta comprobar activación de
-     * usuario: pulsar una tecla física YA es un gesto, y en la WebView de
-     * Android el ajuste `mediaPlaybackRequiresUserGesture=false` ni lo exige.
+     * Volumen + también quita el silencio: lo primero que prueba cualquiera con la tele muda.
+     * Una tecla física ya es un gesto (en Android la fabrica `MainActivity.kt`).
      */
     useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
@@ -751,11 +576,7 @@ const StreamPlayer = memo(
       else video.requestFullscreen?.();
     }, []);
 
-    /**
-     * Último recurso: ni en silencio arrancó. Ya no va de «activar sonido» sino
-     * de reproducir, así que se reintenta en silencio —lo que siempre se
-     * permite dentro de un gesto— y el sonido viene detrás si procede.
-     */
+    /** Último recurso: se reintenta en silencio dentro del gesto, y el sonido después. */
     const handleEnableSound = useCallback(() => {
       const video = videoRef.current;
       if (!video) return;
@@ -808,9 +629,7 @@ const StreamPlayer = memo(
           disableRemotePlayback={false}
           style={{
             objectFit: settings.ajusteImagen === "llenar" ? "cover" : "contain",
-            // Canal 3 y 7 llegan 16:9 apretados en 3:2 (`ensancheDeImagen`).
-            // Ensanchar sobre `contain` lo deja justo en un marco 16:9; en
-            // uno más estrecho recorta un poco los lados, nunca deforma.
+            // Canal 3 y 7 llegan 16:9 apretados en 3:2: ensanchar sobre `contain` nunca deforma.
             transform: ensanche === 1 ? undefined : `scaleX(${ensanche})`,
           }}
         />

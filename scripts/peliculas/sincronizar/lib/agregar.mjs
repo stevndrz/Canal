@@ -1,13 +1,6 @@
 /**
- * «Agregar película» desde cualquier carpeta (USB, D:\, otra descarga): se
- * COPIA a la biblioteca, con sus subtítulos al lado y con el mismo nombre de
- * base, para que `leerBiblioteca` los empareje. El original no se toca.
- *
- *   - El vídeo se copia como «nombre.mkv.part» y se renombra al final: si se
- *     corta, la sincronización lo ve como descarga a medias y no lo sube roto.
- *   - Se le deja la fecha del original. Si no, la copia parecería recién
- *     descargada y se saltaría dos minutos.
- *   - Nunca sobrescribe: si ya hay otro archivo con ese nombre, « (2)».
+ * Copia a la biblioteca con sus subtítulos y el mismo nombre de base; el original no se toca.
+ * Como `.part` hasta el final, con la fecha del original y sin sobrescribir nunca (« (2)»).
  */
 
 import { createReadStream, createWriteStream } from "node:fs";
@@ -20,11 +13,7 @@ const esVideo = (r) => VIDEOS.has(extname(r).toLowerCase());
 const esSub = (r) => SUBTITULOS.has(extname(r).toLowerCase());
 const base = (r) => basename(r, extname(r));
 
-/**
- * De lo elegido en el selector, cada vídeo con sus subtítulos: los elegidos
- * que empiezan igual, los que estén a su lado con su nombre y, si se eligió un
- * solo vídeo, todos los subtítulos elegidos.
- */
+/** Cada vídeo con sus subtítulos: los que empiezan igual, los de al lado y, con un solo vídeo, todos. */
 export async function agrupar(rutas) {
   const videos = rutas.filter(esVideo);
   const subs = rutas.filter(esSub);
@@ -66,11 +55,7 @@ export async function destinoLibre(carpeta, nombre, tamano) {
   }
 }
 
-/**
- * Falla, con las palabras de `que`, si en el disco de `carpeta` no caben
- * `bytes` (más un 5 %). Si no se pudo preguntar al disco, se sigue: mejor
- * intentarlo que negarse por no saber.
- */
+/** Falla si no caben `bytes` (+5 %); si no se pudo preguntar al disco, se intenta igual. */
 export async function exigirSitio(carpeta, bytes, que = "copiarla") {
   let libre;
   try {

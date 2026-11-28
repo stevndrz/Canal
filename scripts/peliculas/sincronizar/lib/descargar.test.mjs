@@ -10,10 +10,7 @@ import { descargarALaBiblioteca, leerEnlace, nombreDeCabecera, nombreDeDescarga,
 const PELICULA = Buffer.alloc(300_000);
 for (let i = 0; i < PELICULA.length; i++) PELICULA[i] = (i * 31 + (i >> 8)) & 255;
 
-/**
- * Un servidor de descargas de mentira. Cada ruta, un comportamiento; `cortes`
- * dice cuántas veces más va a colgar a media descarga.
- */
+/** Servidor de mentira: un comportamiento por ruta; `cortes` = cuántas veces más colgará a medias. */
 let servidor, base, raiz;
 let cortes = 0;
 let pedidos = [];

@@ -6,16 +6,7 @@ import { claseDeUrl, tituloDesdeUrl, urlUtilizable } from "@/lib/fuente-propia/u
 
 const CLAVE = "canalcasa:fuentes";
 
-/**
- * Las fuentes propias, guardadas en este dispositivo.
- *
- * Mismo criterio que favoritos y recientes: `localStorage` y nada más. No hay
- * cuenta ni base de datos en toda la app, y un enlace que alguien pega en su
- * casa no tiene por qué salir de ahí.
- *
- * Se lee en un efecto y no durante el render porque `localStorage` no existe en
- * el servidor: leerlo antes del montaje rompería la hidratación.
- */
+/** Fuentes propias en `localStorage`, leídas tras montar para no romper la hidratación. */
 function leerGuardadas(): FuentePropia[] {
   try {
     const crudo = window.localStorage.getItem(CLAVE);
@@ -30,19 +21,8 @@ function leerGuardadas(): FuentePropia[] {
 }
 
 /**
- * Lo guardado se vuelve a comprobar al leerlo, no solo al escribirlo.
- *
- * `resolverFuente` ya filtra al dar de alta, así que lo que hay aquí debería
- * estar bien. «Debería» es la palabra: esto sale de `localStorage`, que es
- * texto que puede haber escrito otra versión de la app con otras reglas, la
- * consola del navegador, o una extensión. Y de aquí la `url` va derecha al
- * `src` de un `<video>` y a `hls.loadSource()`.
- *
- * Es la misma disciplina que el resto del proyecto aplica a la lista M3U y a
- * los addons de Stremio —comprobar el esquema en el borde, no confiar en que
- * ya venía comprobado— aplicada al borde que faltaba. Lo que no pase se
- * descarta en silencio: quien tenga una entrada corrupta ve una fuente menos,
- * no una pantalla rota.
+ * Se recomprueba al leer: `localStorage` puede traer cualquier cosa y la `url` va derecha
+ * a un `<video>`. Lo que no pase se descarta en silencio.
  */
 function esFuenteUtilizable(fuente: unknown): fuente is FuentePropia {
   if (typeof fuente !== "object" || fuente === null) return false;
@@ -60,9 +40,7 @@ export function useFuentes() {
   const [cargado, setCargado] = useState(false);
 
   useEffect(() => {
-    // `localStorage` no existe en el render de servidor, así que la
-    // hidratación inicial solo puede ocurrir después del montaje. Es el mismo
-    // patrón que `use-persisted-set.ts` y por el mismo motivo.
+    // `localStorage` solo existe tras montar.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFuentes(leerGuardadas());
     setCargado(true);
@@ -77,13 +55,7 @@ export function useFuentes() {
     }
   }, []);
 
-  /**
-   * Añade una fuente ya resuelta.
-   *
-   * Recibe la URL reproducible, no lo que se escribió: con un magnet las dos
-   * cosas son distintas y quien resuelve esa diferencia es `resolverFuente`,
-   * en un solo sitio. Aquí solo se guarda.
-   */
+  /** Recibe la URL ya resuelta: con un magnet la diferencia la resuelve `resolverFuente`. */
   const anadir = useCallback(
     (url: string, titulo?: string, magnet?: string) => {
       const limpia = url.trim();

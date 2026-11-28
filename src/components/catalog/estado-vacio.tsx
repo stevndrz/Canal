@@ -1,14 +1,7 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 
-/**
- * «Aquí no hay nada», con el mismo aspecto en toda la aplicación.
- *
- * Antes cada sitio se pintaba el suyo con utilidades sueltas —`bg-white/5`,
- * `rounded-2xl`, anillos de foco morados— y ninguno se parecía al resto ni al
- * diseño de la app. Un estado vacío es lo que se ve cuando algo va mal, que es
- * justo cuando peor sienta que el producto parezca de otro.
- */
+/** «Aquí no hay nada», con el mismo aspecto en toda la app. */
 export function EstadoVacio({
   Icono,
   titulo,

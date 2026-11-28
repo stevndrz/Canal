@@ -1,12 +1,4 @@
-/**
- * El avance de ffmpeg y rclone, leído de lo que escriben en pantalla.
- *
- *   ffmpeg -stats:     «… time=00:12:34.56 bitrate=…»  → contra la duración
- *   rclone --progress: «Transferred:  1.2 GiB / 3.4 GiB, 35%, …»
- *
- * `alAvance` recibe { fase, titulo, porcentaje } cada vez que cambia el
- * porcentaje entero (no en cada línea: ffmpeg escribe muchas por segundo).
- */
+/** Avance de ffmpeg (`time=` contra la duración) y rclone (`Transferred: … 35%`), solo al cambiar el entero. */
 export function crearLectorDeProgreso(alAvance) {
   let actual = null;
   let ultimo = -1;

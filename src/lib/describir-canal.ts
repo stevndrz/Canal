@@ -1,25 +1,9 @@
 import type { Channel } from "@/lib/types";
 import { nombreDePais, paisDe, regionDe, NOMBRE_DE_REGION } from "@/lib/origenes";
 
-/**
- * Qué contar de un canal cuando no hay guía de programación.
- *
- * La inmensa mayoría de listas M3U públicas no traen EPG, así que el panel de
- * detalle se quedaba con un «Este canal no tiene guía de programación» y nada
- * más: una columna alta y vacía junto a la lista.
- *
- * Todo lo que sale de aquí se **deriva de lo que ya está en el cliente**. Cero
- * peticiones y cero bytes añadidos a los canales que viajan, que es la
- * restricción que gobierna todo este proyecto: un campo nuevo en `Channel`
- * viaja una vez por canal.
- */
+/** Qué contar de un canal sin guía, derivado en el cliente: ni peticiones ni bytes en `Channel`. */
 
-/**
- * De qué va cada tema, en una frase. `category` llega con el tema desde
- * `desempaquetarCanales` (ver `temas.ts`); antes eran las categorías viejas, y
- * la mitad de la lista se describía como «Señal de otro país, en su idioma
- * original», que es decir que no se sabe.
- */
+/** Una frase por tema (`category` ya llega con el tema). */
 const QUE_ES: Record<string, string> = {
   Generalista: "Programación de todo un poco: informativos, novelas, deportes y entretenimiento.",
   Noticias: "Informativos y actualidad durante todo el día.",
@@ -52,10 +36,7 @@ export function describirCanal(canal: Channel): DatosCanal {
   const pais = paisDe(canal);
   const datos: { termino: string; valor: string }[] = [];
 
-  // Número, país y tema ya van en la línea de debajo del nombre; aquí solo lo
-  // que añade algo. Fuera «Formato: HLS» (lo era el 99,6 % de la lista) y la
-  // «Calidad» leída del nombre, que acertaba en 4 canales de 4.816 y por el
-  // nombre, no por la señal.
+  // Solo lo que añade algo: fuera «Formato: HLS» (casi todos) y la calidad adivinada por el nombre.
   const region = regionDe(canal);
   if (pais && region !== "guatemala" && region !== "mundo" && NOMBRE_DE_REGION[region] !== nombreDePais(pais)) {
     datos.push({ termino: "Región", valor: NOMBRE_DE_REGION[region] });

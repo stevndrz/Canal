@@ -1,15 +1,8 @@
 import { nombreDeIdioma, normalizarIdioma, idiomaCorto } from "./nombres.mjs";
 
 /**
- * Cómo se convierte una película a HLS: lo mismo que hacía
- * `subir-pelicula.ps1`, probado ya con la primera película, pasado a funciones
- * puras. Lo que se lanza (ffmpeg/ffprobe) vive en `sincronizar.mjs`.
- *
- *   - Vídeo H.264 de 8 bits hasta 1080p: se COPIA (minutos).
- *   - H.265, 10 bits, 4K o HDR: se recodifica a H.264 High 4.1 (cualquier
- *     tele lo decodifica). Con la tarjeta NVIDIA, mucho más rápido.
- *   - Audio: AAC estéreo. Un 5.1 en AC3/DTS no suena en muchas teles.
- *   - Subtítulos de texto como .vtt aparte; los de imagen (PGS) no se pueden.
+ * Conversión a HLS en funciones puras: H.264 8 bits ≤1080p se copia; lo demás a H.264 High 4.1.
+ * Audio AAC estéreo (5.1 no suena en muchas teles). Subtítulos de texto a .vtt; PGS no se puede.
  */
 
 const DE_TEXTO = new Set(["subrip", "ass", "ssa", "webvtt", "mov_text", "text"]);
@@ -95,10 +88,7 @@ export function argumentosVideo(modo, { calidad = 24, filtros = [] } = {}) {
   }
 }
 
-/**
- * Qué modos probar, en orden. `funciona(nombre)` dice si un codificador de
- * ffmpeg arranca en este PC (se prueba con un fotograma).
- */
+/** Modos en orden; `funciona(nombre)` dice si un codificador arranca aquí (se prueba con un fotograma). */
 export function modosAProbar(analisis, { aceleracion = "auto", recodificar = false, funciona = () => false } = {}) {
   if (analisis.copiable && !recodificar) return ["copiar"];
   const modos = [];
@@ -134,10 +124,7 @@ export function argumentosHls(analisis, argsVideo) {
   ];
 }
 
-/**
- * ffmpeg llama a los audios «audio_1»…; el selector del reproductor enseña
- * NAME, así que se pone el de verdad. Se busca por su URI (a0/, a1/…).
- */
+/** ffmpeg los llama «audio_1» y el selector enseña NAME: se pone el real, por su URI. */
 export function maestraConNombres(texto, analisis) {
   let salida = texto;
   analisis.audios.forEach((a, i) => {
@@ -147,10 +134,7 @@ export function maestraConNombres(texto, analisis) {
   return salida;
 }
 
-/**
- * Los subtítulos de DENTRO del archivo que se quedan: por idioma (un MKV
- * puede traer 40), solo los de texto.
- */
+/** Por idioma (un MKV puede traer 40) y solo de texto. */
 export function subtitulosInternos(analisis, idiomas = ["spa", "eng"]) {
   const todos = idiomas.includes("todos");
   const quiero = new Set(idiomas.map(normalizarIdioma));

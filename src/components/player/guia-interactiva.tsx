@@ -19,20 +19,8 @@ import { accionDeTecla } from "@/lib/teclas-mando";
 import type { Channel } from "@/lib/types";
 
 /**
- * La guía de pantalla completa, como la de una caja de cable: canales en
- * filas, horas en columnas y, abajo, el detalle de lo elegido.
- *
- * **Recorrerla no cambia de canal.** ↑↓ mueven la fila, ←→ el horario y solo
- * OK (o un clic) sintoniza. La tira de antes zapeaba con cada flecha: para
- * ver qué daban en el 7 había que poner el 7.
- *
- * El foco es un estado (fila + instante), no el foco del navegador: en una tele
- * vieja, mover `focus()` por decenas de celdas y medirlas en cada pulsación
- * cuesta fotogramas, y la navegación espacial está apagada en el reproductor.
- * Quien la monta le pasa las teclas con `tecla()`.
- *
- * Solo se pintan las filas de la ventana y solo se pide la guía de esas (y
- * unas pocas alrededor), a `/api/guia`, como la parrilla de Canales.
+ * Guía de pantalla completa: recorrerla no cambia de canal, solo OK sintoniza.
+ * El foco es estado y no `focus()`: en una tele vieja mover el foco real cuesta fotogramas.
  */
 
 export interface GuiaInteractivaHandle {
@@ -85,11 +73,7 @@ function useReloj() {
 export const GuiaInteractiva = forwardRef<
   GuiaInteractivaHandle,
   {
-    /**
-     * Todo lo que se puede recorrer, por secciones: la guía enseña la cadena
-     * entera de zapeo (los 4.900 canales, de lo de aquí a lo lejano) y no solo
-     * la sección que zapean ↑/↓, que con Guatemala eran 52.
-     */
+    /** La cadena entera de zapeo, no solo la sección que recorren ↑/↓. */
     secciones: readonly { titulo: string; canales: readonly Channel[] }[];
     /** El que suena: la guía abre sobre él. */
     channelId: number;
@@ -348,9 +332,7 @@ export const GuiaInteractiva = forwardRef<
                 type="button"
                 tabIndex={-1}
                 className="guia-tv-canal"
-                // `onMouseMove` y no `onMouseEnter`: al moverse la ventana, las
-                // filas pasan por debajo de un ratón quieto y le robaban el foco
-                // a las flechas.
+                // `onMouseMove`: con `onMouseEnter`, las filas que pasan bajo un ratón quieto robaban el foco.
                 onMouseMove={() => setFoco(indice)}
                 onClick={() => sintonizar(canal)}
               >

@@ -3,20 +3,8 @@ import type { MediaType } from "@/lib/catalog/types";
 import type { ServidorStream } from "./types";
 
 /**
- * Fuentes directas vía addons de Stremio.
- *
- * Un addon de Stremio es una URL que, dada una película o un episodio en IMDB,
- * responde con enlaces de vídeo. Muchos sirven enlaces HTTP directos
- * (.mp4/.m3u8) alojados por ellos mismos: reproducidos en nuestro
- * `<video>` propio son la única experiencia SIN anuncios posible sin pagar
- * nada — el iFrame ajeno deja de existir.
- *
- * Se configura con `STREMIO_MANIFESTS` (separado por comas), p. ej.:
- *   STREMIO_MANIFESTS="https://v3-cinematastic.madewithharsh.workers.dev"
- * Sin esa variable este módulo no sale a la red y no cambia nada.
- *
- * OJO: se descartan las entradas tipo torrent (infohash) a propósito — un
- * navegador no puede reproducirlas y aquí nadie las convierte.
+ * Enlaces directos de addons de Stremio (`STREMIO_MANIFESTS`): en nuestro `<video>`, sin anuncios.
+ * Sin la variable no sale a la red. Los torrents se descartan: el navegador no los reproduce.
  */
 
 const PLAZO_MS = 8000;
@@ -47,13 +35,7 @@ function etiquetaDe(stream: StreamStremio, indice: number): string {
   return lineas.length > 0 ? corta : `Directo ${indice + 1}`;
 }
 
-/**
- * Pide fuentes a cada manifiesto configurado, en paralelo.
- *
- * Devuelve servidores «video»: URLs directas que la ficha reproduce en su
- * propio reproductor. Fallos de red o respuestas raras devuelven lista vacía;
- * es un complemento opcional, nunca un requisito.
- */
+/** En paralelo; un fallo da lista vacía: es un complemento, nunca un requisito. */
 /** ¿Hay manifiestos configurados? Evita trabajo y llamadas si no. */
 export function stremioActivo(): boolean {
   return serverConfig().stremioManifestos.trim().length > 0;

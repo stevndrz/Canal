@@ -5,20 +5,8 @@ import { serverConfig } from "@/lib/config.server";
 import { BACKDROP_SIZE, POSTER_SIZE, tmdbImage, type TmdbListEntry } from "./tmdb";
 
 /**
- * La API de listados de Vimeus: qué tiene en latino.
- *
- * Con ella salen dos cosas que el iframe solo no da:
- *   - el riel «Recién llegadas en latino» (lo último que añadió, primero);
- *   - qué episodios de una temporada tiene, para marcarlos en la ficha.
- *
- * La clave (`VIMEUS_API_KEY`) es secreta y solo vive aquí, en el servidor.
- * Sin ella todo esto devuelve vacío y la app sigue igual: Vimeus funciona por
- * iframe con la view key, que es pública.
- *
- * ⚠️ La documentación de Vimeus no coincide con lo que responde de verdad
- * (medido el 2026-11-09): la lista viene en `data.result` y la paginación en
- * `data.pages`, no en `data.movies` / `data.pagination`. Se leen las dos
- * formas por si la arreglan.
+ * API de listados de Vimeus (clave secreta, solo servidor): riel en latino y episodios disponibles.
+ * Su documentación no coincide con la respuesta real, así que se leen las dos formas.
  */
 
 const BASE = "https://vimeus.net/api/listing";
@@ -80,12 +68,7 @@ export function entradasDe(respuesta: unknown, tipo: TipoVimeus): TmdbListEntry[
   return entradas;
 }
 
-/**
- * Una página de un listado, cacheada (`use cache`). La clave entra como
- * argumento para que la caché de una clave vieja no sirva a la nueva; y,
- * como en `tmdb.ts`, lo bueno se guarda horas (Vimeus añade títulos varias
- * veces al día) y un fallo solo minutos, cada rama justo antes de devolver.
- */
+/** Cacheada con la clave como argumento: horas si fue bien (Vimeus añade a diario), minutos si falló. */
 async function listado(camino: string, clave: string): Promise<unknown | null> {
   "use cache";
   try {
@@ -122,11 +105,7 @@ export async function recienLlegadas(tipo: TipoVimeus, cuantas = 20): Promise<Tm
   return datos ? entradasDe(datos, tipo).slice(0, cuantas) : [];
 }
 
-/**
- * Los episodios de una temporada que Vimeus tiene, o `null` si no se sabe
- * (sin clave, o la API no respondió). `null` no es «ninguno»: la ficha no
- * marca nada en vez de marcarlo todo como que no está.
- */
+/** `null` = no se sabe, que no es «ninguno»: la ficha no marca nada en vez de todo como ausente. */
 export async function episodiosEnLatino(tmdbId: number, temporada: number): Promise<number[] | null> {
   const clave = serverConfig().vimeusApiKey;
   if (!clave) return null;

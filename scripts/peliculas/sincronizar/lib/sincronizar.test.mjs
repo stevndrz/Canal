@@ -6,10 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearNubeLocal } from "../pruebas/nube-local.mjs";
 import { sincronizar } from "./sincronizar.mjs";
 
-/**
- * De punta a punta con ffmpeg de verdad y una nube que es una carpeta: la
- * vida entera de una película. Sin ffmpeg en la máquina, se salta.
- */
+/** De punta a punta con ffmpeg real y una nube que es una carpeta; sin ffmpeg, se salta. */
 let hayFfmpeg = true;
 try {
   execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });

@@ -3,17 +3,8 @@
 import { useEffect, type RefObject } from "react";
 
 /**
- * Navegación espacial por flechas, para el control remoto.
- *
- * Mueve el **foco real** del navegador en vez de llevar un índice en estado:
- * así `Enter` funciona solo, el anillo de `:focus-visible` marca dónde está el
- * usuario y los lectores de pantalla siguen la posición.
- *
- * La elección del siguiente elemento es **geométrica**, no por orden en el DOM.
- * Eso importa porque el catálogo son filas horizontales de distinta longitud:
- * contar columnas fijas fallaría en cuanto una fila tuviera tres títulos y la
- * siguiente diez. Aquí se busca, entre los elementos que están hacia donde
- * apunta la flecha, el que quede más cerca del centro del actual.
+ * Navegación por flechas moviendo el foco real (Enter, `:focus-visible` y lectores van solos).
+ * Geométrica, no por DOM: las filas del catálogo tienen longitudes distintas.
  */
 export function useGridNavigation(containerRef: RefObject<HTMLElement | null>, itemSelector: string) {
   useEffect(() => {

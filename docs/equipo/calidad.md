@@ -24,6 +24,10 @@ dueño.
 - **README** (2026-11-28) para desarrolladores: tiene la única tabla de
   variables (las que leen `config.ts` y `config.server.ts`); el detalle está en
   `ARQUITECTURA.md`. Si añades una variable, va ahí.
+- **Comentarios cortos** (2026-11-28): en `src/` y `scripts/` los de más de
+  dos líneas quedaron en 1-2 con el porqué. Para comprobar que un cambio es
+  solo de comentarios se comparó, archivo por archivo, la secuencia de tokens
+  del parser de TypeScript sin comentarios. Los de 1-2 líneas no se revisaron.
 - Última limpieza grande de código muerto: 2026-11-22 (`lib/telemetria.ts`,
   funciones sin llamador, ~270 líneas de CSS sin clase viva).
 

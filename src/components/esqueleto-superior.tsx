@@ -1,19 +1,6 @@
 /**
- * La silueta de la barra superior, para las pantallas de carga.
- *
- * No es adorno: **la barra de verdad vive dentro de cada página, no en un
- * layout compartido**, así que al navegar desaparece con todo lo demás. La
- * documentación de Next lo dice al revés —«shared layouts remain interactive
- * while new route segments load»— y aquí no hay layout que compartir: el
- * resultado era que pulsar «Cine y series» dejaba la pantalla NEGRA hasta que
- * el servidor terminaba, y parecía que el botón no había hecho nada.
- *
- * Dibujando la silueta, la barra no llega a irse a ojos de quien mira: se
- * apaga un instante y vuelve. Es la diferencia entre «está cargando» y «se
- * rompió».
- *
- * Sin ningún `[data-nav]`: si el mando pudiera enfocar algo de aquí, el foco
- * se perdería al sustituirse por la pantalla de verdad.
+ * Silueta de la barra: la de verdad vive en cada página y al navegar la pantalla
+ * quedaba negra. Sin `[data-nav]`, para no perder el foco al sustituirse.
  */
 export function EsqueletoSuperior() {
   return (

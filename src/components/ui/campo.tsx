@@ -5,23 +5,8 @@ import { Search, X } from "lucide-react";
 import { unir, type Tamano } from "./clases";
 
 /**
- * Un campo de texto: píldora con icono, el `<input>` y, si se pide, un aspa
- * para vaciarlo y una acción al final (el micrófono de Buscar).
- *
- * Tres cosas que los cinco campos de antes resolvían cada uno a su manera, o
- * no resolvían:
- *
- * - **El foco se ve en la píldora**, con `:focus-within`, y no en el input:
- *   un anillo alrededor del texto suelto, dentro de una píldora, se lee como
- *   un fallo de pintado. Dos campos (`.livetv-search`, `.fuente-nombre`) no
- *   cambiaban nada al enfocarse: con el mando no había forma de saber que el
- *   foco estaba ahí.
- * - **Encoge.** `min-width: 0` en la píldora y en el input: el de Buscar se
- *   quedaba en 361 px fijos y se salía de la pantalla en un Android de 360.
- * - **La etiqueta se ve.** El texto de ayuda dentro del campo desaparece al
- *   escribir, y a una persona mayor no le queda nada que le diga qué era.
- *   Con `etiquetaOculta` se queda solo para el lector (Buscar, donde la lupa
- *   y el contexto ya lo dicen).
+ * Campo de texto en píldora. El foco se ve en la píldora, encoge (`min-width: 0`) y la
+ * etiqueta se ve: el texto de ayuda desaparece al escribir.
  */
 
 type CampoProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
@@ -118,11 +103,7 @@ export function Campo({
   );
 }
 
-/**
- * El campo de buscar: lupa, `type="search"`, «Buscar» en el teclado del
- * teléfono y el aspa puesta por defecto. La etiqueta va oculta porque la lupa
- * ya lo dice, pero sigue ahí para el lector.
- */
+/** Buscar: lupa, `type="search"` y aspa; la etiqueta oculta sigue para el lector. */
 export function CampoBusqueda({
   etiqueta = "Buscar",
   limpiable = true,

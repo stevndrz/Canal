@@ -3,25 +3,8 @@ import { regionDePais } from "@/lib/origenes";
 import { normalizeChannelName, normalizeText } from "@/lib/text";
 
 /**
- * El número de cada canal: el que se marca con el mando y se lee en la lista.
- *
- * Antes salía de la centena de la categoría (Guatemala 1xx, Deportes 2xx…)
- * más el orden dentro de ella, y con 4.816 canales eso daba **885 números
- * repetidos**: las categorías de más de 99 se desbordaban a la centena
- * siguiente, y marcar «826» podía llevar a dos canales distintos. Aprobada por el
- * dueño el 2026-10-08 (ver `docs/equipo/canales.md`).
- *
- * 1. **Fijos** para los de Guatemala que se marcan de memoria: el número de
- *    la tele de siempre. No cambian nunca.
- * 2. **Un bloque por región**, en el orden de las secciones de Canales, con
- *    hueco de sobra para crecer.
- * 3. Dentro de cada bloque, **por nombre**. Un canal nuevo solo corre los de
- *    detrás en SU bloque; ni otros bloques ni los fijos se mueven.
- *
- * El orden es por texto normalizado y comparación simple, NO `Intl.Collator`:
- * el recorte del HTML lo numera el servidor y la lista completa la numera el
- * aparato, y un colador de una tele de 2019 no ordena igual que el de Node.
- * Con la comparación simple los dos dan exactamente el mismo número.
+ * Números sin repetir (antes había 885 duplicados): fijos para los de Guatemala, un bloque
+ * por región y por nombre dentro. Orden sin `Intl.Collator`, para que servidor y tele coincidan.
  */
 
 /** Dónde empieza el bloque de cada región. */
@@ -50,11 +33,7 @@ export const FIN_DE_BLOQUE: Record<Region, number> = {
   "sin-pais": 9999,
 };
 
-/**
- * Los fijos, por nombre normalizado. Solo cuentan para canales de Guatemala:
- * el Canal 3 de Argentina sigue en su bloque. Hay hueco del 1 al 29 para
- * añadir más (Canal 11, Canal 13…) cuando aparezcan en la lista.
- */
+/** Solo para canales de Guatemala; hueco del 1 al 29 para más. */
 export const FIJOS_DE_GUATEMALA: ReadonlyMap<string, number> = new Map([
   ["canal3", 3],
   ["canal7", 7],
@@ -73,11 +52,7 @@ export interface ParaNumerar {
 
 const comparar = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/**
- * Orden «natural» sin colador: cada tramo de cifras se rellena con ceros, así
- * «Canal 13» va antes que «Canal 100» y la comparación sigue siendo letra a
- * letra, igual en cualquier navegador.
- */
+/** Cifras rellenadas con ceros: «Canal 13» antes que «Canal 100», igual en cualquier navegador. */
 const CIFRAS = /\d+/g;
 const claveNatural = (texto: string) => texto.replace(CIFRAS, (cifras) => cifras.padStart(8, "0"));
 

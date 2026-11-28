@@ -1,18 +1,6 @@
 /**
- * El reloj de sala: «sincronía suave» para lo que no se puede mandar.
- *
- * El reproductor de Vimeus vive en un iframe de otro dominio y no acepta
- * órdenes (ver `docs/VIMEUS-JUNTOS.md`): no se le puede decir «pausa» ni
- * preguntar por dónde va. Lo que sí se puede compartir es **la hora de la
- * película**: todos dan play a la vez tras una cuenta atrás, y la sala lleva
- * la cuenta de por dónde deberían ir. Cada persona pausa o corrige su propio
- * reproductor a mano; la sala solo dice cuándo y dónde.
- *
- * Sin relojes de pared: cada aparato cuenta con su propio cronómetro
- * (`performance.now()`), y quien dirige re-ancla a los demás con su pulso. El
- * de una tele puede ir minutos desviado.
- *
- * Funciones puras, sin React ni red.
+ * Sincronía suave para Vimeus, que no acepta órdenes: se comparte la hora de la película y cada
+ * uno corrige a mano. Cronómetro propio y re-ancla por pulso: el reloj de una tele se desvía.
  */
 
 export interface Reloj {
@@ -36,11 +24,7 @@ export function relojEn(tiempo: number, pausado: boolean, ahora: number): Reloj 
 export const pausarReloj = (reloj: Reloj, ahora: number): Reloj => relojEn(leerReloj(reloj, ahora), true, ahora);
 export const reanudarReloj = (reloj: Reloj, ahora: number): Reloj => relojEn(leerReloj(reloj, ahora), false, ahora);
 
-/**
- * ¿Hay que re-anclar con lo que dice quien dirige? Solo si la diferencia se
- * nota: el pulso llega con décimas de retraso y corregir por eso haría bailar
- * los segundos en pantalla.
- */
+/** Solo si se nota: corregir por las décimas del pulso haría bailar los segundos. */
 export function hayQueCorregir(reloj: Reloj, tiempo: number, pausado: boolean, ahora: number): boolean {
   if ((reloj.desde === null) !== pausado) return true;
   return Math.abs(leerReloj(reloj, ahora) - tiempo) > 1.5;
@@ -64,11 +48,7 @@ export interface TituloDeSala {
   nombre: string;
 }
 
-/**
- * Lo que viaja por la sala en sincronía suave. Va por un evento DISTINTO del
- * de «Nuestras películas» (`client-reloj`): si alguien de la misma sala
- * estuviera en Mi enlace, estos mensajes no deben tocarle el vídeo.
- */
+/** Evento propio (`client-reloj`): no debe tocar el vídeo de quien esté en Mi enlace. */
 export type MensajeReloj =
   | { tipo: "hola" }
   | { tipo: "listo"; listo: boolean }

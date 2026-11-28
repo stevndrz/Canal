@@ -1,15 +1,8 @@
 /**
- * Las ventanas de Windows que el navegador no puede abrir por su cuenta: el
- * selector de archivos (con su ruta de verdad, que un <input type=file> no
- * da), el de carpetas y la Papelera.
- *
- * Se hacen con PowerShell y un script FIJO (`-EncodedCommand`): lo que elija
- * la persona viaja por stdin/stdout en JSON, nunca pegado dentro del código,
- * así que un archivo con comillas o `;` en el nombre no puede ejecutar nada.
- *
- * Para probar sin Windows: CANALCASA_DIALOGOS_FALSOS=<archivo.json> con
+ * Selectores de archivo y carpeta y Papelera, con PowerShell y un script FIJO: lo elegido va
+ * por stdin/stdout en JSON, así un nombre con comillas no ejecuta nada.
+ * Sin Windows: CANALCASA_DIALOGOS_FALSOS=<archivo.json> con
  *   { "archivos": ["…"], "subtitulos": ["…"], "carpeta": "…", "papelera": "<carpeta>" }
- * y `crearDialogosFalsos` mueve a esa carpeta en vez de a la Papelera.
  */
 
 import { spawn } from "node:child_process";

@@ -3,20 +3,8 @@ import { apuntar, leerHistorial, type VistaJuntos } from "./historial";
 import { ID_APARATO, limpiarNombre, normalizarCodigo, type PeliculaDeSala } from "./sala";
 
 /**
- * Lo que cada aparato recuerda de «Ver juntos».
- *
- * - **Su perfil** (`localStorage`): el alias que eligió la persona y un id al
- *   azar para la presencia. Se elige una vez; se puede cambiar.
- * - **La sala en la que está** (`localStorage`, con la hora): el código y su
- *   película. Salir de Mi enlace —Atrás en el mando— no saca de la sala; al
- *   volver se entra sola. Antes vivía en `sessionStorage`, y el iPhone lo
- *   vacía cada vez que cierra la app (contestar un mensaje basta): al volver
- *   había que entrar otra vez con el código. Ahora dura `VIGENCIA_SALA_MS`
- *   desde la última vez que se estuvo en ella; se sale con «Salir de la sala».
- * - **La última sala** (`localStorage`): solo su código, para ofrecer «Volver
- *   a la sala 4821» otro día. Si los dos aparatos vuelven a la misma, es como
- *   tener una sala fija de la casa sin tener que dictarse el código cada vez.
- * - **Lo visto juntos** (`localStorage`): ver `historial.ts`.
+ * Lo que recuerda cada aparato: perfil, la sala actual (en `localStorage`: el iPhone vacía
+ * `sessionStorage` al cerrar la app), la última sala y lo visto (`historial.ts`).
  */
 
 const CLAVE_PERFIL = "canalcasa:juntos-perfil";

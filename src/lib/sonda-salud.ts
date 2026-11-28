@@ -1,10 +1,4 @@
-/**
- * Puntuación de una sonda de emisión, sin red ni React, para poder probarla.
- *
- * La sonda real vive en `/api/salud`: descarga los primeros bytes de la URL y
- * mide cuánto tarda. Aquí solo vive la aritmética que convierte esa lectura en
- * un número comparable entre canales.
- */
+/** La aritmética de `/api/salud`, sin red, para probarla. */
 
 /** Lo que mide `/api/salud` de una URL. */
 export interface LecturaSonda {
@@ -15,11 +9,7 @@ export interface LecturaSonda {
   esM3u8?: boolean;
 }
 
-/**
- * 0–100. Sin respuesta no hay puntos; responder rápido y con manifiesto suma.
- * Los umbrales son de zapeo real: por debajo de 1 s se siente instantáneo, por
- * encima de 8 s la gente ya pulsó otro canal.
- */
+/** 0-100; bajo 1 s se siente instantáneo y sobre 8 s la gente ya cambió de canal. */
 export function puntuarSonda(lectura: LecturaSonda): number {
   if (!lectura.ok) return 0;
   const ttff = lectura.ttffMs ?? 8000;

@@ -1,28 +1,11 @@
 #!/usr/bin/env node
 /**
- * Arma la lista de canales que baja la guía diaria (`.github/workflows/guia.yml`).
+ * Lista de canales de la guía diaria: cruza la M3U con lo que lee iptv-org/epg, por `tvg-id`,
+ * solo lo que se ve en casa y un sitio por canal (`PREFERENCIA`; `MANUALES` manda).
  *
  *   node scripts/guia/armar-canales.mjs --epg <clon de iptv-org/epg> --salida canales.channels.xml
  *
- * Cruza la lista M3U de la casa con los canales que ya sabe leer iptv-org/epg
- * (`sites/<sitio>/*.channels.xml`). Va solo: si la lista gana un canal y algún
- * sitio tiene su guía, entra al día siguiente sin tocar nada.
- *
- * Reglas:
- * - Se empareja por `tvg-id` (sin la parte `@SD`): iptv-org/epg usa los
- *   mismos ids que la lista, que viene de iptv-org.
- * - Solo lo que se ve en casa: en español, o de Guatemala, Centroamérica y
- *   México. La lista tiene 4.900 canales y bajar la guía de todos cada día
- *   sería lento para la tarea y pesado para la app.
- * - Un sitio por canal, por orden de `PREFERENCIA`. En la salida va el
- *   `tvg-id` exacto de la lista: así la app lo encuentra sin adivinar.
- * - `MANUALES` manda: canales cuyo id en el sitio no coincide con el nuestro.
- *
- * Por rondas: un sitio puede no traer nada ese día (los de Plex de i.mjh.nz
- * vienen vacíos a menudo). Con `--intentos` y `--guias`, la siguiente ronda
- * da a cada canal que quedó vacío su siguiente sitio, sin repetir.
- *
- * Sin dependencias: corre con el Node del runner antes de instalar nada.
+ * Por rondas (`--intentos`, `--guias`): un canal vacío prueba su siguiente sitio. Sin dependencias.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,12 +14,7 @@ import { pathToFileURL } from "node:url";
 /** Países «de aquí»: entran aunque el canal no sea en español. */
 export const PAISES_DE_AQUI = new Set(["gt", "sv", "hn", "ni", "cr", "pa", "bz", "mx"]);
 
-/**
- * Qué sitio se usa cuando hay varios. mi.tv primero: sus horas cuadran con lo
- * que se ve (comprobado con open-epg, 2026-11-12). Luego los que salen de una
- * API (Pluto, Samsung, Plex: i.mjh.nz), que no se rompen cuando cambia un
- * diseño. GatoTV va por nuestro envoltorio, que le arregla la hora.
- */
+/** mi.tv primero (sus horas cuadran); luego los de API, que no se rompen con un rediseño. */
 export const PREFERENCIA = ["mi.tv", "pluto.tv", "plex.tv", "i.mjh.nz", "gatotv.com", "programacion-tv.elpais.com"];
 
 /** El lector de GatoTV de iptv-org lee las horas como de Nueva York. Ver `gatotv.com.canalcasa.config.js`. */
@@ -92,13 +70,11 @@ export function leerCanalesDeSitio(xml) {
 }
 
 /**
- * La lista final: un sitio por canal de la lista, con el `tvg-id` de la lista.
+ * Un sitio por canal, con el `tvg-id` de la lista.
  *
  * @param {Map<string, string>} ids — `idsDeLaLista`
  * @param {{ site: string, siteId: string, lang: string, xmltvId: string, nombre: string }[]} disponibles
- * @param intentados — rondas siguientes: `base → sitios ya probados`. Solo
- *   entran los canales de ahí que no están en `conProgramas`, con un sitio
- *   que no se haya probado, de cualquier idioma (el canal ya pasó el filtro).
+ * @param intentados — rondas siguientes: `base → sitios ya probados`; solo canales sin programas, con un sitio nuevo.
  */
 export function elegirCanales(
   ids,

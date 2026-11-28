@@ -1,24 +1,8 @@
 import type { MetadataRoute } from "next";
 
 /**
- * Para poder instalarla como una aplicación.
- *
- * Sin manifiesto, CanalCasa es una pestaña más: en el teléfono hay que
- * recordar la dirección y en el televisor hay que navegar por el navegador
- * hasta ella. Con él se instala con su icono, arranca a pantalla completa sin
- * la barra de direcciones —que en una tele son cien píxeles de nada robados al
- * vídeo— y aparece entre las aplicaciones del sistema.
- *
- * Es además el paso previo a empaquetarla para Tizen: ese formato parte de un
- * manifiesto web.
- *
- * **Sin service worker, y a propósito.** Aquí no hay nada que servir sin
- * conexión: todo son emisiones remotas y catálogos que cambian. Un SW en el
- * navegador de un televisor solo aporta caché rancia y fallos difíciles de
- * ver, a cambio de nada.
- *
- * Next sirve esto en `/manifest.webmanifest` y lo enlaza solo; no hay que
- * tocar `layout.tsx`.
+ * Para instalarla como app (y empaquetarla para Tizen).
+ * Sin service worker a propósito: no hay nada que servir sin conexión.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -27,9 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "La televisión de casa: canales en vivo, películas y series.",
     lang: "es",
     start_url: "/",
-    // `standalone` y no `fullscreen`: en el teléfono conviene que se vea la
-    // hora y la batería, y la pantalla completa de verdad la pide el
-    // reproductor cuando hace falta.
+    // `standalone`: en el teléfono conviene ver hora y batería; el reproductor pide pantalla completa.
     display: "standalone",
     orientation: "any",
     // Los dos del mismo negro que el fondo de la app: si difieren, al arrancar

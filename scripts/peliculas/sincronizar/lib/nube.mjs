@@ -3,15 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * La nube (Cloudflare R2) a través de rclone.
- *
- * Por qué rclone y no un SDK: ya está configurado en el PC con la llave del
- * bucket, sube en trozos y reintenta solo, y no mete dependencias de npm.
- *
- * Todas las rutas son relativas al bucket («peliculas/coco-a1b2/master.m3u8»).
- * `ejecutar(programa, args)` lanza rclone SIN shell (los nombres de archivo
- * van como argumentos sueltos, no hay nada que escapar) y devuelve
- * `{ codigo, salida, error }`.
+ * R2 por rclone (ya configurado, sube en trozos y reintenta, sin npm). Rutas relativas al bucket;
+ * `ejecutar` lanza rclone sin shell y devuelve `{ codigo, salida, error }`.
  */
 
 export const CATALOGO = "peliculas/catalogo.json";
@@ -46,11 +39,7 @@ export function crearNubeRclone({ remoto, cubo, urlPublica }, ejecutar) {
       return res.salida.split(/\r?\n/).map((l) => l.trim().replace(/\/$/, "")).filter(Boolean);
     },
 
-    /**
-     * El catálogo, o `[]` si todavía no existe. Si existe y no se pudo leer
-     * (red caída, JSON roto), FALLA: tratarlo como vacío y escribir después
-     * borraría todas las películas de la app.
-     */
+    /** `[]` solo si no existe; si no se pudo leer, FALLA: escribir sobre un vacío borraría todas las películas. */
     async leerCatalogo() {
       const lista = await exigir(["lsf", `${base}/peliculas`, "--files-only"], "No pude listar la nube");
       if (!lista.salida.split(/\r?\n/).some((l) => l.trim() === "catalogo.json")) return [];

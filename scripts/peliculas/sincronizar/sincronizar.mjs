@@ -1,22 +1,11 @@
 #!/usr/bin/env node
 /**
- * Sincronizar «Nuestras películas»: la carpeta del PC → Cloudflare R2.
+ * Sincronizar «Nuestras películas»: la carpeta del PC → Cloudflare R2. Doble clic en
+ * «Sincronizar peliculas.cmd». Lo que falte en la carpeta se PREGUNTA antes de borrarlo.
  *
- *   Doble clic en «Sincronizar peliculas.cmd» (en Descargas\Peliculas).
- *
- * Lo que haya en Descargas\Peliculas —con el nombre que traiga, y sus .srt al
- * lado o en su carpeta— queda en la nube y en la app:
- *
- *   - una película nueva se convierte y se sube;
- *   - un .srt nuevo, cambiado o borrado: solo se suben o quitan los subtítulos;
- *   - renombrar el archivo o su carpeta cambia el título en la app;
- *   - una película que ya no está en la carpeta: PREGUNTA si borrarla de la nube.
- *
- * Opciones (también se pueden arrastrar al .cmd):
  *   --mirar               enseña el plan y no hace nada
- *   --automatico          sin preguntas (la tarea programada): sube y actualiza,
- *                         NUNCA borra; lo que haya que decidir queda apuntado en
- *                         «Estado de la sincronizacion.txt», en la carpeta
+ *   --automatico          sin preguntas (la tarea): sube y actualiza, NUNCA borra; lo pendiente
+ *                         queda en «Estado de la sincronizacion.txt»
  *   --carpeta "C:\…"      otra carpeta en vez de Descargas\Peliculas
  *   --calidad 26          al recodificar: más alto = más pequeño (16–32, 24 por defecto)
  *   --aceleracion cpu     auto (por defecto) · nvidia · intel · amd · cpu
@@ -24,9 +13,7 @@
  *   --subtitulos todos    idiomas de los subtítulos de DENTRO del vídeo (por defecto spa,eng)
  *   --recodificar         recodifica aunque se pudiera copiar
  *
- * Necesita Node 20+, ffmpeg y rclone (los instala `preparar-pc.ps1`). La
- * configuración de R2 es la misma de los scripts de antes
- * (%APPDATA%\CanalCasa\peliculas.json); si no está, se pregunta una vez.
+ * Necesita Node 20+, ffmpeg y rclone (`preparar-pc.ps1`); config en %APPDATA%\CanalCasa\peliculas.json.
  */
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";

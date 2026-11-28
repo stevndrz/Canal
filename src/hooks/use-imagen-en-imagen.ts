@@ -12,15 +12,8 @@ import {
 } from "@/lib/imagen-en-imagen";
 
 /**
- * Imagen en imagen para un `<video>`: si se puede, si está puesta y el botón.
- * Las reglas están en `lib/imagen-en-imagen.ts`.
- *
- * `clave` es lo que cambia cuando el `<video>` de la ref puede ser otro (el
- * canal, en el directo): con ella se vuelven a poner los oyentes.
- *
- * Con `useSyncExternalStore` y no con estado + efecto: el soporte y el estado
- * los sabe el navegador, y así se leen de él en vez de copiarlos a mano. En
- * el servidor no hay vídeo: `false`.
+ * Imagen en imagen de un `<video>`; `clave` vuelve a poner los oyentes cuando el vídeo cambia.
+ * `useSyncExternalStore`: el estado lo sabe el navegador. Reglas en `lib/imagen-en-imagen.ts`.
  */
 export function useImagenEnImagen(videoRef: RefObject<HTMLVideoElement | null>, clave?: unknown) {
   const suscribir = useCallback(
@@ -37,9 +30,7 @@ export function useImagenEnImagen(videoRef: RefObject<HTMLVideoElement | null>, 
     [videoRef, clave],
   );
 
-  // En la tele no: no hay otras apps sobre las que flotar, y algún Chromium
-  // de tele dice tenerla sin tener ventana donde ponerla. En la app instalada
-  // de iPhone tampoco: iOS no la da (ver `pipVetadaPorIOS`).
+  // Ni en la tele (no hay sobre qué flotar) ni en la app instalada de iPhone (`pipVetadaPorIOS`).
   const soportada = useSyncExternalStore(
     suscribir,
     () =>

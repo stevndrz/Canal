@@ -19,20 +19,10 @@ import { claveDeTitulo } from "@/lib/progreso";
 import { esTeclaAtras } from "@/hooks/use-spatial-nav";
 import { accionDeTecla } from "@/lib/teclas-mando";
 
-/**
- * Cuánto se espera antes de ofrecer el cambio de servidor.
- *
- * Suficiente para que un embed lento arranque —una tele vieja tarda—, poco
- * para no dejar a nadie mirando una rueda sin saber que hay salida.
- */
+/** Espera antes de ofrecer otro servidor: lo justo para que arranque un embed lento en una tele vieja. */
 const ESPERA_ANTES_DE_OFRECER_MS = 12_000;
 
-/**
- * Lo mismo, para los proveedores con puerta antirrobot. Cuatro segundos: de
- * esos ya se sabe cómo fallan, así que se baja a lo justo para no cortarle el
- * arranque a una tele lenta. Esperar doce a algo que no va a pasar es lo que
- * se sentía como «se queda cargando».
- */
+/** Para los de puerta antirrobot ya se sabe cómo fallan: esperar doce segundos era «se queda cargando». */
 const ESPERA_CON_PUERTA_MS = 4_000;
 
 // En TV, cuándo se saca a la persona del reproductor de un proveedor y si se
@@ -46,13 +36,8 @@ const NativePlayer = dynamic(() => import("@/components/native-player"), {
 });
 
 /**
- * El reproductor de una ficha.
- *
- * - **Enlace propio** (`manual`): un `<video>` nuestro con controles completos.
- * - **Catálogo de TMDB** (`embed`): la lista de servidores (embeds) la arma
- *   la ruta `/api/stream` y el cambio entre ellos lo hace la persona con los
- *   botones de siempre, porque desde fuera de cada servidor no hay forma
- *   honesta de saber si funciona.
+ * Reproductor de la ficha: `<video>` propio para enlaces propios, embeds para TMDB.
+ * Cambiar de embed lo decide la persona: desde fuera no se sabe si funciona.
  */
 export function FichaReproductor({
   fuente,
@@ -69,10 +54,8 @@ export function FichaReproductor({
   fuente: PlaybackSource;
   titulo: string;
   /**
-   * La clave del título, la misma que la de su tarjeta (`"tv-tmdb-125988"`).
-   * De ella cuelga la del progreso. No se reconstruye aquí a partir del
-   * `tmdbId`: hacerlo guardaba en `tv-125988` mientras la tarjeta preguntaba
-   * por `tv-tmdb-125988`, y la barra de progreso no salía nunca.
+   * Misma clave que la tarjeta (`"tv-tmdb-125988"`), de la que cuelga el progreso.
+   * Rehacerla desde el `tmdbId` guardaba en otra clave y la barra no salía nunca.
    */
   claveBase: string;
   /** Sin tmdbId no hay catálogo que consultar: solo sirven los enlaces propios. */
@@ -83,10 +66,7 @@ export function FichaReproductor({
   spokenInSpanish: boolean;
   /** Lo decide el servidor con el `User-Agent`; ver `respaldo`. */
   enTelevisor: boolean;
-  /**
-   * Los servidores que **ya se comprobó** que tienen el título, calculados en
-   * el servidor antes de pintar. Ver `lib/catalog/disponibilidad.ts`.
-   */
+  /** Servidores ya comprobados en el servidor antes de pintar (`lib/catalog/disponibilidad.ts`). */
   servidoresIniciales?: ServidorStream[];
 }) {
   if (fuente.kind === "manual") {
@@ -138,13 +118,7 @@ export function FichaReproductor({
   );
 }
 
-/**
- * El reproductor cuando el título viene de TMDB.
- *
- * Mientras `/api/stream` responde ya se enseña el iframe del primer proveedor
- * que cubra el tipo, armado en el cliente con las mismas plantillas. Cuando
- * llega la lista, el activo por defecto es ese mismo, así que no parpadea.
- */
+/** Con TMDB: mientras responde `/api/stream` se enseña el mismo primer embed, sin parpadeo. */
 function ReproductorCatalogo({
   titulo,
   claveBase,
@@ -175,60 +149,30 @@ function ReproductorCatalogo({
     episodio,
     servidoresIniciales,
   );
-  // La elección manual vive y muere con este componente: el padre lo monta con
-  // una key distinta por título/episodio, así que aquí nunca llega una elección
-  // vieja de otro capítulo.
+  // El padre monta esto con una key por título/episodio: no llega una elección vieja.
   const [elegidoId, setElegidoId] = useState<string | null>(null);
   /**
-   * Servidores descartados para esta ficha, por dos vías:
-   *
-   * - **Automática**, cuando NUESTRO marco se recarga sin parar
-   *   (`marco-en-bucle.ts`); las recargas de un marco anidado son invisibles.
-   * - **A mano**, cuando la persona dice que no se ve. Cubre todo lo demás,
-   *   que es mucho: desde fuera de un iframe ajeno no se sabe si el vídeo
-   *   arrancó ni si el proveedor dio error. La persona lo ve en un segundo;
-   *   el código, nunca.
+   * Descartados en esta ficha: solos cuando nuestro marco se recarga en bucle, o a mano
+   * cuando la persona dice que no se ve (desde fuera de un iframe no se sabe).
    */
   const [descartados, setDescartados] = useState<Set<string>>(new Set());
   const cargas = useRef<ConteoDeCargas | null>(null);
-  /**
-   * Servidor para el que ya toca ofrecer el cambio. Se guarda el ID y no un
-   * booleano: así al cambiar de servidor no hay que apagar nada —un `setState`
-   * dentro de un efecto y su cascada—, basta comparar contra el activo.
-   */
+  /** Se guarda el ID y no un booleano: al cambiar de servidor no hay que apagar nada. */
   const [avisarPara, setAvisarPara] = useState<string | null>(null);
   /**
-   * Si el mando puede entrar dentro del vídeo del proveedor. Empieza en
-   * `false`, y ese es el detalle que quita los pop-ups: los popunder necesitan
-   * un **gesto DENTRO del marco** o el navegador bloquea `window.open` él
-   * solo. Sin foco cruzado no hay clic dentro, y sin clic no hay pestaña.
-   *
-   * No es una jaula: el botón de al lado se lo entrega cuando hace falta.
+   * Si el mando puede entrar en el vídeo del proveedor. Empieza cerrado: sin gesto dentro
+   * del marco, el navegador ya bloquea los popunder.
    */
   const [marcoAbierto, setMarcoAbierto] = useState(false);
   const marcoRef = useRef<HTMLIFrameElement | null>(null);
 
-  /**
-   * Respaldo inmediato mientras `/api/stream` responde, y si falla. Es **el
-   * primero de la lista que cubra este tipo**, o sea el que llegará como
-   * `servidores[0]`. Fijado a VidSrc eran dos cargas y un parpadeo, y encima
-   * VidSrc es justo el que no arranca en un televisor.
-   */
+  /** Respaldo mientras responde `/api/stream`: el que llegará primero, para no cargar dos veces. */
   const respaldo = useMemo<ServidorStream | null>(() => {
-    // Si el servidor ya mandó la lista comprobada, no hay nada que adivinar:
-    // su primero es un servidor que TIENE el título. Adivinar aquí es lo que
-    // hacía que en una película sin Vimeus se viera su «Not Found» hasta que
-    // respondiera `/api/stream`.
+    // Con la lista ya comprobada no se adivina: adivinar enseñaba el «Not Found» de Vimeus.
     if (servidoresIniciales && servidoresIniciales.length > 0) return servidoresIniciales[0];
 
-    // Sin salidas anticipadas dentro del `useMemo`: el compilador de React no
-    // sabe preservar la memoización de un `return` dentro de un bucle y el
-    // lint lo rechaza. Con `map` + `find` es una expresión y sí la conserva.
-    // Nunca uno que haya que comprobar: si no tiene este episodio, el respaldo
-    // es justo el «Not Found» que se quería evitar (pasaba al cambiar de
-    // capítulo, mientras respondía `/api/stream`). El primero que no se
-    // comprueba (Vidzee) se puede enseñar ya; Vimeus entra en cuanto el
-    // servidor confirma que lo tiene.
+    // `map` + `find` y no `return` en un bucle: el compilador de React no memoiza eso.
+    // Nunca uno que haya que comprobar: si no tiene el episodio, sería su «Not Found».
     const lista = (enTelevisor ? ordenarParaTelevisor(getProviders()) : getProviders()).filter(
       (provider) => !provider.compruebaPorEstado,
     );
@@ -246,11 +190,7 @@ function ReproductorCatalogo({
     return primero
       ? {
           id: primero.provider.id,
-          // «Servidor 1» y no la etiqueta que trae `getProviders()`: esa numera
-          // sobre la lista COMPLETA, y en series —donde Vimeus no cubre— el
-          // primero disponible se llamaría «Servidor 2». `/api/stream` ya
-          // renumera después de filtrar; esto hace lo mismo para que el
-          // respaldo no cante mientras llega.
+          // «Servidor 1» fijo: `getProviders()` numera la lista completa y en series saldría «Servidor 2».
           label: "Servidor 1",
           tipo: "embed",
           url: primero.url,
@@ -260,10 +200,7 @@ function ReproductorCatalogo({
       : null;
   }, [mediaType, tmdbId, temporada, episodio, enTelevisor, servidoresIniciales]);
 
-  // Elegido manual, si no el primero de la lista (un embed, instantáneo), y
-  // como último recurso el respaldo de arriba. Memoizado para que la identidad
-  // no cambie con cada render: de ella cuelga la lista que reinicia o no al
-  // reproductor.
+  // Memoizado: de su identidad depende que el reproductor se reinicie o no.
   const activo: ServidorStream | null = useMemo(() => {
     // Un servidor que se recarga en bucle no es una opción: se salta, aunque
     // sea el elegido a mano, porque ahí no se ve nada de todos modos.
@@ -275,15 +212,8 @@ function ReproductorCatalogo({
   }, [elegidoId, servidores, respaldo, descartados]);
 
   /**
-   * Cada vez que NUESTRO marco carga un documento. Sirve para el proveedor que
-   * se recarga a sí mismo: uno sano carga una vez, uno en bucle ocho veces en
-   * cinco segundos, y al pasarse se descarta y `activo` salta al siguiente, lo
-   * que corta el bucle en seco.
-   *
-   * **Y solo para eso**: si quien se recarga es un marco ANIDADO —VidSrc y su
-   * puerta de Turnstile— esto no se dispara (medido: 14 navegaciones, 1
-   * evento). Ese caso se evita ordenando los proveedores, y si aun así pasa lo
-   * corta la persona con el botón de abajo.
+   * Cuenta las cargas de NUESTRO marco para descartar al que se recarga en bucle.
+   * No ve las recargas de un marco anidado (VidSrc): eso se evita con el orden.
    */
   const descartar = useCallback((servidorId: string) => {
     setDescartados((previos) =>
@@ -291,11 +221,7 @@ function ReproductorCatalogo({
     );
   }, []);
 
-  /**
-   * El reloj de «esto no arranca». No mide si el vídeo va —desde fuera de un
-   * iframe ajeno no se puede—, solo cuánto lleva mirando la persona. Pasado
-   * ese rato se le ofrece el cambio: preguntar en vez de adivinar.
-   */
+  /** El reloj de «esto no arranca»: no mide el vídeo (no se puede), solo cuánto lleva mirando. */
   const servidorActivoId = activo?.id;
 
   /** Cada servidor empieza cerrado: cambiar de uno no hereda el permiso. */
@@ -314,40 +240,21 @@ function ReproductorCatalogo({
   /** El botón de entrar, para devolverle el foco al salir (solo TV). */
   const entrarBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  /**
-   * Salir de los controles del servidor y devolver el foco a la app.
-   *
-   * El botón de entrar solo existe con el marco cerrado, así que el foco se
-   * devuelve en el siguiente fotograma: pintarlo y enfocarlo en el mismo
-   * turno no llega.
-   */
+  /** Devuelve el foco en el siguiente fotograma: el botón de entrar aún no está pintado. */
   const cerrarMarco = useCallback(() => {
     setMarcoAbierto(false);
     requestAnimationFrame(() => entrarBtnRef.current?.focus());
   }, []);
 
-  /**
-   * En TV el botón de entrar ya viene enfocado: en modo cine es la acción
-   * principal y sin foco inicial el mando no tiene desde dónde partir. Solo
-   * corre al cambiar de servidor o al salir de los controles, nunca mientras
-   * se navega —los efectos no se repiten solos—.
-   */
+  /** En la tele el botón de entrar viene enfocado: sin foco inicial el mando no tiene de dónde partir. */
   useEffect(() => {
     if (!enTelevisor || abierto || !servidorActivoId) return;
     entrarBtnRef.current?.focus({ preventScroll: true });
   }, [enTelevisor, abierto, servidorActivoId]);
 
   /**
-   * Atrás sale de los controles ANTES que del modo cine.
-   *
-   * En fase de captura: `NavegacionCatalogo` también escucha Atrás (para
-   * cerrar el modo cine) y se registró antes, así que sin captura las dos
-   * rutas correrían a la vez y un Atrás cerraría controles Y cine de un
-   * tirón. Con `stopPropagation` en captura, el primero consume la tecla.
-   *
-   * Solo vale si la pulsación llega a la página: con el foco DENTRO de un
-   * iframe ajeno las teclas son suyas y aquí no se oye nada —por eso el
-   * botón «Volver a la app» sigue existiendo como salida visible—.
+   * Atrás sale de los controles antes que del modo cine: en captura, porque
+   * `NavegacionCatalogo` también lo escucha y cerraría las dos cosas.
    */
   useEffect(() => {
     if (!abierto) return;
@@ -361,15 +268,7 @@ function ReproductorCatalogo({
     return () => window.removeEventListener("keydown", alAtras, true);
   }, [abierto, cerrarMarco]);
 
-  /**
-   * En TV, el botón de reproducir/pausar del mando ENTRA a los controles.
-   *
-   * Es el «play eficiente»: una pulsación mete el foco en el vídeo y la
-   * siguiente ya la oye su reproductor. Sin esto, ese botón no hacía nada en
-   * la ficha hasta entrar a mano. Solo TV y solo con el marco cerrado:
-   * abierto, esas teclas son del servidor. Y solo en embeds: con enlace
-   * directo manda `NativePlayer`, que ya las atiende él mismo.
-   */
+  /** En la tele, el play/pausa del mando entra a los controles del embed (con directo manda `NativePlayer`). */
   const esEmbed = activo?.tipo !== "video";
   useEffect(() => {
     if (!enTelevisor || !esEmbed || abierto || !servidorActivoId) return;
@@ -392,18 +291,8 @@ function ReproductorCatalogo({
   }, [servidorActivoId, activo?.puertaAntirrobot]);
 
   /**
-   * La salida sola, para cuando el mando ya no puede pedirla.
-   *
-   * Solo en TV y solo con el marco abierto. Probado en una Samsung real:
-   * ningún proveedor responde bien al mando, y con el foco dentro de su
-   * iframe ni Atrás llega aquí. Pero el reloj no sabe si el vídeo va, así que
-   * ya no tira un servidor que puede estar sonando —antes cortaba Vimeus en
-   * latino a los 20 s y saltaba a otro—, y en la app de Android, donde Atrás
-   * llega siempre, no saca a nadie. La regla, en `rescateEnTele`.
-   *
-   * `cerrarMarco` primero —devuelve el foco a un botón de esta página— y
-   * `descartar` después, solo si toca, para que el siguiente servidor útil
-   * quede activo sin tener que entrar a mano.
+   * Salida sola en la tele cuando el mando ya no llega (foco dentro del iframe).
+   * Ya no tira un servidor que puede estar sonando; la regla, en `rescateEnTele`.
    */
   useEffect(() => {
     if (!enTelevisor || !abierto || !esEmbed || !servidorActivoId) return;
@@ -421,13 +310,7 @@ function ReproductorCatalogo({
   }, [enTelevisor, abierto, esEmbed, servidorActivoId, activo?.puertaAntirrobot, cerrarMarco, descartar]);
 
   const ofrecerCambio = avisarPara === servidorActivoId;
-  /**
-   * Si el aviso tiene algo que decir u ofrecer; si no, ni se monta.
-   *
-   * En TV se pinta también con el marco abierto, para enseñar la salida:
-   * con el foco dentro de un iframe ajeno, Atrás no llega a la página y este
-   * botón es la única salida visible.
-   */
+  /** En la tele se pinta también con el marco abierto: es la única salida visible. */
   const mostrarAviso = descartados.size > 0 || (ofrecerCambio && !!activo) || !abierto || enTelevisor;
 
   const alCargarMarco = useCallback(() => {
@@ -438,29 +321,12 @@ function ReproductorCatalogo({
     if (veredicto.enBucle) descartar(servidorId);
   }, [activo?.id, descartar]);
 
-  /**
-   * Lo que va al `src` del iframe. Hoy coincide siempre con `url` — el proxy
-   * de Vimeus que reescribía este campo está desconectado, ver
-   * `buildIframeUrl` en `lib/catalog/providers.ts` para el porqué.
-   */
+  /** Hoy siempre es `url`: el proxy de Vimeus está desconectado (ver `buildIframeUrl`). */
   const urlIframe = activo?.urlEmbed ?? activo?.url ?? "";
 
   /**
-   * Descargar el marco al ocultarse.
-   *
-   * `cacheComponents` (ver `next.config.ts`) no desmonta esta ficha al pasar
-   * a Canales: la oculta con `<Activity>`, `display:none` conservando el DOM.
-   * Un `<video>` propio se pausa (ver `native-player.tsx`), pero un iframe de
-   * otro dominio no se puede ni pausar ni silenciar por JS — la única forma
-   * de que el vídeo del proveedor deje de sonar de fondo es vaciarle el
-   * `src`. Sin esto, la película embebida seguía reproduciéndose oculta
-   * mientras el canal ya sonaba encima: el «duplicado» al cambiar de sección.
-   *
-   * Al volver a mostrarse, el efecto corre de nuevo — `<Activity>` repite el
-   * ciclo de montaje en cada aparición, no solo la primera vez — y repone la
-   * URL: el proveedor recarga desde cero, que es peor que retomar donde iba
-   * pero mejor que dos audios a la vez. La comparación evita recargarlo en el
-   * primer montaje, cuando el JSX ya dejó puesto el mismo `src`.
+   * Vacía el `src` al ocultarse: `<Activity>` conserva el DOM y un iframe ajeno no se
+   * puede pausar, así que la película seguía sonando bajo el canal.
    */
   useLayoutEffect(() => {
     const marco = marcoRef.current;
@@ -471,13 +337,7 @@ function ReproductorCatalogo({
     };
   }, [urlIframe]);
 
-  /**
-   * La lista de streams debe conservar la identidad entre renders. El
-   * reproductor rearranca la emisión cuando cambia el objeto `stream` que
-   * recibe; recrear el array inline en cada render —cuando llega la lista de
-   * servidores, al elegir otro, con cualquier parpadeo— reiniciaba el vídeo
-   * desde cero: el «se repite el reproductor» reportado en televisores.
-   */
+  /** Identidad estable: un array nuevo por render reiniciaba el vídeo en la tele. */
   const streamDirecto = useMemo<ManualStream[]>(
     () => (activo ? [{ label: titulo, url: activo.url, type: "auto" }] : []),
     [titulo, activo],
@@ -514,13 +374,8 @@ function ReproductorCatalogo({
       <div className="ficha-conjunto">
         <div className="player-surface ficha-marco">
           {activo.tipo === "video" ? (
-            /* Enlace directo (.mp4/.m3u8) de un addon: reproductor HTML5
-               propio con hls.js — la única vía sin anuncios.
-
-               Y la única rama de esta pantalla donde se puede recordar por
-               dónde iba: el `<video>` es nuestro. En la otra el reproductor es
-               de otro dominio y su tiempo no se puede leer, así que ahí no se
-               guarda nada en vez de guardar un cero que mentiría. */
+            /* Enlace directo de un addon: `<video>` propio, la única vía sin anuncios
+               y la única donde se puede recordar por dónde iba. */
             <NativePlayer
               streams={streamDirecto}
               title={titulo}
@@ -529,10 +384,7 @@ function ReproductorCatalogo({
               }
             />
           ) : (
-            /* Sin `sandbox`. Se probó (por proveedor, con `allow-popups`
-               quitado) y en casa del dueño ninguno reproducía con él; varios
-               además lo detectan («iframe sandbox detected»). Los anuncios se
-               aceptan a cambio de que funcione. */
+            /* Sin `sandbox`: con él ningún proveedor reproducía y varios lo detectan. */
             <iframe
               // Un marco nuevo por servidor: cambiar solo el `src` deja dentro
               // el historial del anterior, y con él su bucle de recargas.
@@ -541,9 +393,7 @@ function ReproductorCatalogo({
               src={urlIframe}
               title={titulo}
               onLoad={alCargarMarco}
-              /* Con `-1` el mando no puede entrar aquí, y eso es lo que corta
-                 los pop-ups: sin gesto dentro del marco, el navegador ya
-                 bloquea `window.open` por su cuenta. Ver `marcoAbierto`. */
+              /* Con `-1` el mando no entra, y sin gesto dentro no hay pop-ups. Ver `marcoAbierto`. */
               tabIndex={abierto ? 0 : -1}
               allowFullScreen
               allow="autoplay; encrypted-media; fullscreen"
@@ -664,9 +514,7 @@ function ReproductorCatalogo({
             activeId={activo.id}
             onSelect={setElegidoId}
             nota={
-              /* Se distingue lo que se sabe con certeza (se rodó en español) de
-                 lo que solo se puede pedir (subtítulos del embed), para no
-                 prometer pistas que quizá no existan. */
+              /* Lo seguro (se rodó en español) aparte de lo que solo se puede pedir (subtítulos). */
               spokenInSpanish ? (
                 <span className="ficha-marca is-si">Hablada en español</span>
               ) : servidores.some((servidor) => servidor.subtitulos) ? (
@@ -683,10 +531,7 @@ function ReproductorCatalogo({
   );
 }
 
-/**
- * Pide a `/api/stream` los servidores del título: una sola llamada, respuesta
- * inmediata con la lista completa de embeds.
- */
+/** Los servidores del título, en una sola llamada a `/api/stream`. */
 function useServidores(
   tmdbId: number,
   titulo: string,

@@ -3,12 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/**
- * Los `.cmd` de doble clic. No se pueden ejecutar aquí (no hay cmd.exe), pero
- * sí vigilar las dos cosas que ya fallaron en el PC del dueño: llamar a `node`
- * a secas (el Explorador hereda un PATH viejo y no lo encuentra) y los saltos
- * de línea (cmd.exe se pierde con `goto` en un archivo sin CRLF).
- */
+/** Sin cmd.exe aquí, se vigila lo que ya falló: `node` a secas (PATH viejo) y saltos sin CRLF. */
 const carpeta = join(dirname(fileURLToPath(import.meta.url)), "..");
 const guiones = readdirSync(carpeta).filter((n) => n.endsWith(".cmd"));
 

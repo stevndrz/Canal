@@ -10,18 +10,7 @@ const BACK_KEYCODES = new Set([
   27, // Escape
 ]);
 
-/**
- * ¿Es la tecla Atrás del mando?
- *
- * Exportada porque no solo la necesita este hook: `fullscreen-player.tsx`
- * desactiva `useSpatialNav` entero mientras se ve la tele —las flechas
- * zapean, no navegan la rejilla— así que tiene su propio `keydown` y con él
- * su propia necesidad de reconocer Atrás. Una sola función evita que las dos
- * rutas un día reconozcan teclas distintas.
- *
- * No mira `Backspace`: aquí no hay ningún campo de texto donde esa tecla
- * pudiera significar «borrar una letra» en vez de «volver».
- */
+/** Exportada porque `fullscreen-player.tsx` tiene su propio `keydown`: así no divergen. */
 export function esTeclaAtras(event: Pick<KeyboardEvent, "key" | "keyCode">): boolean {
   return (
     BACK_KEYCODES.has(event.keyCode) ||
@@ -40,13 +29,7 @@ interface Candidate {
   chrome: boolean;
 }
 
-/**
- * Un candidato tiene que poder recibir el foco de verdad: `.focus()` sobre un
- * `<div>` corriente no hace nada y no avisa, así que la navegación se atasca
- * sin un solo error en consola. Pasó al marcar con `data-nav` el contenedor de
- * scroll de un carril: ese div enorme ganaba por cercanía y el foco no salía
- * de la barra. Se comprueba aquí en vez de confiar en que no se repita.
- */
+/** `.focus()` en un div corriente no hace nada y atasca la navegación sin error. */
 const ENFOCABLES = new Set(["A", "BUTTON", "INPUT", "SELECT", "TEXTAREA", "VIDEO"]);
 
 function esEnfocable(el: HTMLElement): boolean {
@@ -54,12 +37,7 @@ function esEnfocable(el: HTMLElement): boolean {
   return ENFOCABLES.has(el.tagName) && !el.hasAttribute("disabled");
 }
 
-/**
- * Un `[data-nav-ambito]` en pantalla encierra el mando dentro de él: hoy, el
- * reproductor de la sala a pantalla completa. Lo de debajo sigue en la página
- * (y `offsetParent` no lo da por oculto), pero está tapado: sin esto, las
- * flechas llevaban el foco a la barra y a la portada, invisibles detrás.
- */
+/** Un `[data-nav-ambito]` encierra al mando: lo de debajo sigue en la página pero está tapado. */
 function collect(root: HTMLElement): Candidate[] {
   const ambito = root.querySelector<HTMLElement>("[data-nav-ambito]");
   return [...(ambito ?? root).querySelectorAll<HTMLElement>("[data-nav]")]
@@ -72,22 +50,10 @@ function collect(root: HTMLElement): Candidate[] {
     .filter(({ rect }) => rect.width > 0 && rect.height > 0);
 }
 
-/**
- * Lo que cuesta salir del contenido para ir a una barra fija.
- *
- * Las barras de navegación no se mueven con el scroll, así que geométricamente
- * están siempre pegadas al borde: al pulsar arriba desde cualquier riel, la
- * barra superior ganaba siempre y no se podía volver al riel de encima. Con
- * esta penalización solo gana cuando de verdad no hay nada de contenido en esa
- * dirección, que es cuando se quiere ir a ella.
- */
+/** Las barras fijas siempre están pegadas al borde: sin coste, ganaban cualquier ↑. */
 const COSTE_CHROME = 4000;
 
-/**
- * Navegación espacial geométrica: elige el vecino real en la dirección
- * pulsada, no el siguiente en el orden del DOM. Es lo que hace que el
- * mando se sienta como una app de TV y no como tabular en una web.
- */
+/** Elige el vecino real en la dirección pulsada, no el siguiente del DOM. */
 function pick(
   from: DOMRect,
   candidates: Candidate[],
@@ -113,15 +79,8 @@ function pick(
 
     const vertical = dir === "up" || dir === "down";
 
-    // Izquierda y derecha no cambian de fila.
-    //
-    // Sin esta condición, pulsar derecha en el último botón del hero saltaba a
-    // la barra de navegación: está a la derecha y arriba, y la penalización por
-    // desviación no bastaba para descartarla. En una interfaz de televisor las
-    // filas son horizontales, así que el eje que se recorre con izquierda y
-    // derecha tiene que ser el de la fila en la que ya estás. Arriba y abajo
-    // sí cambian de fila, y ahí la desviación lateral solo se penaliza: el
-    // contenido es ancho y exigir la misma columna dejaría filas inalcanzables.
+    // Izquierda y derecha no cambian de fila: si no, → en el último botón del héroe iba a la barra.
+    // Arriba y abajo sí, y ahí la desviación solo se penaliza.
     if (!vertical) {
       const solape = Math.min(from.bottom, rect.bottom) - Math.max(from.top, rect.top);
       if (solape <= 0) return;
@@ -129,9 +88,7 @@ function pick(
 
     const secondary = vertical ? Math.abs(dx) : Math.abs(dy);
 
-    // Penaliza la desviación lateral: preferimos la misma columna/fila. Y
-    // salir del contenido hacia una barra fija cuesta, salvo que ya se venga
-    // de una: moverse dentro de la propia barra tiene que seguir siendo libre.
+    // Se prefiere la misma columna/fila, e ir a una barra cuesta salvo que ya se venga de una.
     const score = primary + secondary * 2.2 + (chrome && !desdeChrome ? COSTE_CHROME : 0);
     if (score < bestScore) {
       bestScore = score;
@@ -143,21 +100,8 @@ function pick(
 }
 
 /**
- * ¿Esta flecha saca el foco de un campo de texto, o es del cursor?
- *
- * Antes ninguna flecha salía de un `<input>`: el campo de Buscar (con
- * `autoFocus`) y el de Canales atrapaban el mando, y en la tele no había forma
- * de llegar al teclado en pantalla ni a la lista. La regla es una sola para
- * todos los campos, no un parche por vista:
- *
- * - ↑ y ↓ siempre salen de un campo de UNA línea, donde no tienen nada que
- *   hacer. En un `<textarea>` mueven el cursor entre líneas: se quedan.
- * - ← y → salen solo desde el borde: con el campo vacío, o con el cursor al
- *   principio (←) o al final (→) y nada seleccionado. Dentro del texto siguen
- *   moviendo el cursor, que es lo que espera quien escribe con un teclado.
- *
- * El precio, aceptado: en el PC, ↑/↓ ya no llevan el cursor al principio o al
- * final del campo.
+ * ¿La flecha sale del campo o mueve el cursor? ↑↓ siempre salen de una línea; ←→ solo
+ * desde el borde. Antes los campos atrapaban al mando.
  */
 export function saleDelCampo(
   campo: Pick<HTMLInputElement, "tagName" | "value" | "selectionStart" | "selectionEnd">,
@@ -173,11 +117,7 @@ export function saleDelCampo(
   return tecla === "ArrowLeft" ? inicio === 0 : fin === campo.value.length;
 }
 
-/**
- * El dígito de una tecla, o `null`. Por nombre y, si no lo trae, por código:
- * hay mandos que mandan los números como "Unidentified" con su keyCode de
- * siempre (48-57, o 96-105 del teclado numérico).
- */
+/** Por nombre o por código: hay mandos que mandan los números como "Unidentified". */
 export function digitoDeTecla(evento: Pick<KeyboardEvent, "key" | "keyCode">): string | null {
   if (/^[0-9]$/.test(evento.key)) return evento.key;
   if (evento.key && evento.key !== "Unidentified") return null;
@@ -186,17 +126,7 @@ export function digitoDeTecla(evento: Pick<KeyboardEvent, "key" | "keyCode">): s
   return null;
 }
 
-/**
- * El destino por el que se entra a una vista.
- *
- * `focusFirst` cogía el primer `[data-nav]` del DOM, que es la marca de la
- * barra: al entrar a Canales con el mando, el foco se quedaba arriba y hacían
- * falta varias ↓ —pasando por el vídeo— para llegar a la lista. Una vista
- * marca su entrada con `data-nav-entrada`, en el propio destino o en un
- * contenedor (entonces vale su primer destino). La lista de Canales, por
- * ejemplo, es un contenedor virtual: su primera fila cambia y no puede llevar
- * la marca ella misma.
- */
+/** La entrada de una vista (`data-nav-entrada`), en vez de la marca de la barra. */
 function destinoDeEntrada(root: HTMLElement, candidatos: Candidate[]): Candidate | null {
   const anclas = root.querySelectorAll<HTMLElement>("[data-nav-entrada]");
   for (const ancla of anclas) {
@@ -206,29 +136,14 @@ function destinoDeEntrada(root: HTMLElement, candidatos: Candidate[]): Candidate
   return null;
 }
 
-/**
- * Entrar a un grupo (`data-nav-grupo`) desde fuera lleva a su elemento
- * marcado (`aria-pressed="true"`), no al que quede más cerca.
- *
- * Nació con los puntos del héroe de Cine y series: al llegar con → desde
- * «Mi lista», el foco caía en el primer punto aunque el destacado elegido
- * fuera el cuarto, y había que buscarlo. Dentro del grupo, las flechas
- * siguen siendo geométricas.
- */
+/** Entrar a un `data-nav-grupo` lleva a su marcado (`aria-pressed`), no al más cercano. */
 function entradaDeGrupo(siguiente: HTMLElement, actual: HTMLElement): HTMLElement {
   const grupo = siguiente.closest<HTMLElement>("[data-nav-grupo]");
   if (!grupo || grupo.contains(actual)) return siguiente;
   return grupo.querySelector<HTMLElement>('[data-nav][aria-pressed="true"]') ?? siguiente;
 }
 
-/**
- * La caja de un destino, contando el título de su sección si es el primero.
- *
- * En Canales, al entrar con el mando, la primera fila quedaba justo debajo
- * de la barra y su título («Mis canales») por detrás de ella: se veía la
- * lista, pero no de qué era. Si la fila de encima es un título de sección,
- * el borde de arriba que hay que dejar a la vista es el del título.
- */
+/** Si encima hay un título de sección, también tiene que verse bajo la barra. */
 export function cajaConTitulo(el: HTMLElement): { top: number; bottom: number } {
   const caja = el.getBoundingClientRect();
   const previa = el.closest(".livetv-item")?.previousElementSibling;
@@ -238,11 +153,7 @@ export function cajaConTitulo(el: HTMLElement): { top: number; bottom: number } 
   return { top: caja.top, bottom: caja.bottom };
 }
 
-/**
- * Deja a la vista, por debajo de la barra fija, un destino al que se ha
- * llevado el foco sin desplazar (`preventScroll`). El scroll nativo de
- * `focus()` lo pegaba al borde de arriba, debajo de la barra.
- */
+/** El scroll nativo de `focus()` lo pegaba al borde, debajo de la barra fija. */
 function aLaVistaEnLaVentana(el: HTMLElement) {
   const caja = cajaConTitulo(el);
   let barra = 0;
@@ -255,11 +166,7 @@ function aLaVistaEnLaVentana(el: HTMLElement) {
   }
 }
 
-/**
- * Cuánto mover la ventana para que una caja quede entre la barra fija y el
- * borde de abajo, con aire. 0 si ya se ve entera. Lo mínimo («nearest»): al
- * bajar fila a fila la lista avanza una fila, no salta a dejarla arriba.
- */
+/** Lo mínimo para que la caja quede entre la barra y el borde; al bajar avanza una fila. */
 export function desplazamientoBajoLaBarra(
   caja: { top: number; bottom: number },
   barra: number,
@@ -277,13 +184,7 @@ function dentroDeAlgoFijo(el: HTMLElement): boolean {
   return false;
 }
 
-/**
- * Tras mover el foco con las flechas. El scroll nativo de `focus()` da por
- * visible una fila que está DEBAJO de la barra fija (está dentro de la
- * ventana), y al subir por la lista de Canales la fila con el foco quedaba
- * tapada: medido en la tele, a 28 px del borde con una barra de 90. Lo que va
- * dentro de algo fijo (la propia barra, un diálogo) no mueve la página.
- */
+/** `focus()` da por visible lo que está bajo la barra fija; dentro de algo fijo no se mueve la página. */
 function corregirBajoLaBarra(el: HTMLElement) {
   if (dentroDeAlgoFijo(el)) return;
   let barra = 0;
@@ -327,80 +228,31 @@ export interface SpatialNavOptions {
   onBack?: () => void;
   /** Dígito 0-9 del mando para canal directo. */
   onDigit?: (digit: string) => void;
-  /**
-   * Desactiva el movimiento del foco, no la tecla Atrás.
-   *
-   * Durante la reproducción no queremos que las flechas muevan el foco por
-   * debajo del vídeo, pero Atrás tiene que seguir funcionando: es la única
-   * forma de salir con un mando, que no tiene ratón ni Tab.
-   */
+  /** Apaga el movimiento del foco, no Atrás: es la única salida del reproductor con mando. */
   enabled?: boolean;
 }
 
 export function useSpatialNav({ rootRef, onBack, onDigit, enabled = true }: SpatialNavOptions) {
-  /**
-   * Deja el foco en el primer elemento navegable.
-   *
-   * Un mando de televisor no tiene Tab: si al entrar en una pantalla no hay
-   * nada enfocado, las flechas no tienen desde dónde partir y el mando no
-   * responde. En ratón esto no se nota porque se pulsa directamente.
-   */
+  /** Sin nada enfocado las flechas no tienen de dónde partir y el mando parece muerto. */
   const focusFirst = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
 
     /**
-     * En una pantalla táctil, no.
-     *
-     * Esto existe para el mando: sin nada enfocado, las flechas no tienen
-     * desde dónde partir. En un teléfono no hay flechas, y lo único que se
-     * consigue es dibujar un recuadro blanco alrededor del primer destino
-     * nada más abrir la app — que es exactamente lo que se veía y parecía un
-     * fallo de pintado.
-     *
-     * Se comprueba el tipo de puntero y no el ancho: un televisor con
-     * mando-puntero es «coarse» y ahí el anillo tampoco ayuda, mientras que
-     * una ventana estrecha en un ordenador sí lo necesita.
-     *
-     * Pero «coarse» por sí solo no distingue mando de dedo — lo dice el
-     * comentario de `esPunteroTosco`, y aquí es donde de verdad importa: en
-     * un televisor Tizen/WebOS real, `pointer: coarse` da true igual que en
-     * un teléfono. Sin este `esMando`, volver de pantalla completa se
-     * quedaba con el foco huérfano — nada enfocado y `focusFirst` rindiéndose
-     * siempre, así que las flechas de `focusIn` no tenían desde dónde
-     * arrancar. `useRemoteInput` ya marca `data-input="dpad"` en cuanto llega
-     * una flecha DE VERDAD; si ya llegó una, esto es un mando y no un dedo,
-     * así que el anillo de foco es bienvenido y no un defecto de pintado.
-     *
-     * Y por si `focusFirst` corre ANTES de la primera flecha real —no
-     * debería pasar en un televisor, que arranca directo en el reproductor,
-     * pero mejor no depender solo de ese orden—, el User-Agent es la segunda
-     * señal: la misma tabla que ya decide el servidor de vídeo en el server
-     * (`esTelevisorUA`), aquí en el cliente.
+     * Con dedo no (sería un recuadro al abrir). `pointer: coarse` no distingue mando de dedo,
+     * así que manda `data-input="dpad"` o, si aún no llegó una flecha, el UA de tele.
      */
     const esMando =
       document.documentElement.dataset.input === "dpad" ||
       (typeof navigator !== "undefined" && esTelevisorUA(navigator.userAgent));
     if (esPunteroTosco() && !esMando) return;
-    /**
-     * Con ratón y teclado, tampoco al cargar: Chrome pinta el anillo en un
-     * `.focus()` de guion mientras no haya habido un clic, y en el PC se veía
-     * un recuadro blanco alrededor de la marca nada más abrir Inicio
-     * (`focusVisible: false` no lo evita). No hace falta: la primera flecha
-     * entra por `focusIn`, que ya sabe arrancar sin foco, y el tabulador
-     * funciona como en cualquier web. Ya enfocado algo, sí se sigue.
-     */
+    /** Con ratón tampoco al cargar: Chrome pinta el anillo en un `.focus()` de guion. */
     if (!esMando && (!document.activeElement || document.activeElement === document.body)) return;
     const candidates = collect(root);
     const entrada = destinoDeEntrada(root, candidates);
     const active = document.activeElement as HTMLElement | null;
     if (active && active !== document.body && root.contains(active) && active.hasAttribute("data-nav")) {
-      /**
-       * Ya hay foco: se respeta… salvo que se venga de la barra con el mando
-       * y la vista tenga entrada. Es «OK en Canales»: quien lo pulsa quiere
-       * ir a la lista, no quedarse en la pestaña. Con ratón no se toca: el
-       * clic en la pestaña no debe desplazar la página por debajo del vídeo.
-       */
+      /** Con foco ya puesto se respeta, salvo con mando desde la barra hacia una vista con entrada. */
       const desdeLaBarra = active.closest("[data-nav-chrome]") !== null;
       if (!(esMando && desdeLaBarra && entrada)) return;
     }
@@ -451,21 +303,10 @@ export function useSpatialNav({ rootRef, onBack, onDigit, enabled = true }: Spat
       const target = event.target as HTMLElement | null;
       const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
 
-      /**
-       * Un diálogo abierto manda sobre todo esto.
-       *
-       * Mientras hay un `role="dialog"` con el foco dentro, las teclas son
-       * suyas: sus flechas las mueve su propia rejilla y su Atrás lo cierra.
-       * Sin esta guarda pasaban las dos cosas a la vez —el foco se movía dos
-       * veces por pulsación, porque el diálogo y este hook lo empujaban cada
-       * uno por su lado— y Atrás cerraba el diálogo **y** salía de la sección
-       * entera de un tirón. Se vio con el panel de géneros del catálogo.
-       */
+      /** Un diálogo con foco manda: si no, el foco saltaba dos veces y Atrás cerraba diálogo y sección. */
       if (target?.closest?.('[role="dialog"]')) return;
 
-      // Atrás se atiende siempre, incluso con el foco desactivado: es lo que
-      // saca del reproductor en un televisor. Escribiendo en un campo,
-      // Retroceso borra una letra y no debe salir de la pantalla.
+      // Atrás siempre, aunque esté apagado. Escribiendo, Retroceso borra y no sale.
       const esAtras = esTeclaAtras(event) || (event.key === "Backspace" && !typing);
 
       if (esAtras) {
@@ -474,20 +315,10 @@ export function useSpatialNav({ rootRef, onBack, onDigit, enabled = true }: Spat
         return;
       }
 
-      /**
-       * Otro ya atendió esta tecla (la rejilla de servidores, el campo de
-       * Canales llevando el foco a los chips…). Moverlo otra vez aquí era el
-       * «doble salto»: cada flecha avanzaba dos.
-       */
+      /** Otro ya atendió la tecla: moverlo aquí otra vez era el «doble salto». */
       if (event.defaultPrevented) return;
 
-      /**
-       * Los dígitos marcan canal ANTES de mirar `enabled`: a pantalla completa
-       * el hook está apagado para las flechas (zapean), y ahí es justo donde
-       * arranca la tele y donde más se marca. Antes este `return` iba primero
-       * y 1-0-3 no hacía nada. Dentro de un campo, nunca: un «7» escrito en el
-       * buscador es un 7, no un cambio de canal.
-       */
+      /** Dígitos antes de `enabled`: a pantalla completa es donde más se marca. En un campo, nunca. */
       const digito = typing ? null : digitoDeTecla(event);
       if (digito !== null) {
         if (onDigit) {
@@ -529,10 +360,7 @@ export function useSpatialNav({ rootRef, onBack, onDigit, enabled = true }: Spat
   return { focusIn, focusFirst };
 }
 
-/**
- * Marca en <html> si el usuario está en mando o en puntero. Deja que el CSS
- * muestre el foco siempre en TV sin ensuciar el ratón con anillos.
- */
+/** Marca en <html> mando o puntero: foco visible en la tele sin anillos con el ratón. */
 export function useRemoteInput() {
   useEffect(() => {
     const set = (mode: "dpad" | "pointer") => {

@@ -1,40 +1,16 @@
 /**
- * Freno de peticiones, en memoria del proceso.
- *
- * Las rutas de API son públicas y llaman a TMDB **con nuestra credencial**, y
- * el límite de TMDB va contra la credencial, no contra quien llama: sin freno,
- * cualquiera que descubra la URL del despliegue quema la cuota y de paso las
- * invocaciones de Vercel.
- *
- * Su límite conviene decirlo en vez de fingir que no existe: **cada instancia
- * tiene su propio `Map`**, así que el tope efectivo se multiplica por el número
- * de instancias. No es un control infalible; convierte «te vacían la cuota en
- * un bucle» en «te hacen cosquillas». Para algo serio, el WAF de Vercel.
+ * Freno en memoria: las rutas llaman a TMDB con nuestra credencial. Cada instancia tiene su
+ * `Map`, así que no es infalible; para algo serio, el WAF de Vercel.
  */
 
 /** Cuántas peticiones se admiten por IP dentro de la ventana. */
 const PETICIONES = 30;
 /** Tamaño de la ventana. */
 const VENTANA_MS = 60_000;
-/**
- * Sin esto el propio `Map` sería el agujero: falsificar `x-forwarded-for` en
- * cada petición lo haría crecer sin fin. Al pasarse se vacía entero; perder el
- * conteo un instante es mejor que caerse.
- */
+/** Tope del `Map`: falsificar `x-forwarded-for` lo haría crecer sin fin. Al pasarse se vacía. */
 const MAX_IPS = 5_000;
 
-/**
- * Tope de TODO EL MUNDO dentro de la ventana.
- *
- * El de arriba cuenta por IP, y quien elige su propia IP no tiene tope: un
- * `x-forwarded-for` distinto en cada petición estrena ventana cada vez. Fuera
- * de Vercel —`next start` en la red de casa— la cabecera la pone quien llama.
- * Este contador no pregunta quién llama, así que no se puede falsificar.
- *
- * **Lo que cuesta:** es compartido, así que quien lo agote deja fuera a los
- * demás hasta que pase el minuto. Por eso va holgado: solo salta con un volumen
- * que ninguna casa produce.
- */
+/** Tope global, que no se falsifica cambiando de IP. Holgado: si se agota, deja fuera a todos. */
 const TOPE_GLOBAL = PETICIONES * 20;
 
 interface Ventana {
@@ -44,31 +20,13 @@ interface Ventana {
 
 const visto = new Map<string, Ventana>();
 
-/**
- * La cuenta que no depende de quién llame, una por cupo. Ver `TOPE_GLOBAL`.
- * Los cupos son nombres fijos del código, nunca algo que mande la petición:
- * este `Map` no crece.
- */
+/** Una por cupo; los cupos son nombres fijos del código, así que no crece. */
 const compartidas = new Map<string, Ventana>();
 
-/**
- * Cada cupo cuenta aparte, por IP y en total.
- *
- * La entrada a la sala de «Ver juntos» (`/api/pusher/auth`) compartía cuenta
- * con las carátulas y el buscador (`/api/buscar`): con tres aparatos en casa
- * —misma IP— pidiendo carátulas, la firma de la sala devolvía 429 y no se
- * podía entrar a ver la película. Ya pasó una vez (#94). Con su propio cupo,
- * nada de lo que haga el catálogo puede dejar a alguien fuera de la sala.
- */
+/** La sala tiene cupo propio: las carátulas del catálogo la dejaban en 429 (#94). */
 export type Cupo = "general" | "sala";
 
-/**
- * Quién llama, de menos falsificable a más. Ninguna es de fiar por sí sola:
- * `x-vercel-forwarded-for` la pone Vercel descartando la que trajera la
- * petición, `x-real-ip` no admite lista donde colarse, y `x-forwarded-for`
- * cualquiera la puede extender por la izquierda — se conserva como último
- * recurso, sostenida por `TOPE_GLOBAL`, que no pregunta quién llama.
- */
+/** De menos a más falsificable; `x-forwarded-for` como último recurso, sostenido por `TOPE_GLOBAL`. */
 export function identificarCliente(request: Request): string {
   const deVercel = request.headers.get("x-vercel-forwarded-for");
   if (deVercel) return deVercel.split(",")[0]!.trim();
@@ -82,11 +40,7 @@ export function identificarCliente(request: Request): string {
   return "desconocido";
 }
 
-/**
- * `true` si esta petición se pasa del cupo.
- *
- * `ahora` se inyecta para poder probar la ventana sin esperar un minuto.
- */
+/** `true` si se pasa del cupo; `ahora` inyectado para probar sin esperar. */
 export function excedeLimite(clave: string, ahora: number = Date.now(), cupo: Cupo = "general"): boolean {
   if (visto.size > MAX_IPS) visto.clear();
   let compartida = compartidas.get(cupo);

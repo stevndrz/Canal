@@ -1,26 +1,13 @@
 /**
- * Sincronizar sola: lo que hace falta para que Windows lance la sincronización
- * cada pocos minutos sin que nadie la abra. Funciones puras; quien toca
- * Windows (`schtasks`, el disco) es `tarea.mjs`.
- *
- * Por qué una tarea programada y no un programa que vigile la carpeta: un
- * vigilante es un proceso que hay que mantener vivo (arrancarlo con Windows,
- * resucitarlo si se cae) y que no sabe cuándo terminó una descarga. La tarea
- * la mantiene Windows, y «¿terminó la descarga?» ya lo responde la biblioteca:
- * no toca nada que se haya modificado en los últimos dos minutos.
+ * Lo puro de la tarea programada (lo de Windows va en `tarea.mjs`). Tarea y no vigilante:
+ * la mantiene Windows, y la biblioteca ya ignora lo modificado hace menos de dos minutos.
  */
 
 export const NOMBRE_TAREA = "CanalCasa\\Sincronizar peliculas";
 export const CADA_MINUTOS = 10;
 export const ARCHIVO_ESTADO = "Estado de la sincronizacion.txt";
 
-/**
- * El lanzador sin ventana.
- *
- * Una tarea que ejecuta `node` abre una consola negra cada diez minutos, en
- * medio de lo que se esté haciendo. `wscript` con ventana 0 no enseña nada.
- * En VBScript las comillas dentro de una cadena se doblan.
- */
+/** `wscript` con ventana 0: `node` abriría una consola cada diez minutos. En VBScript las comillas se doblan. */
 export function guionOculto(node, guion) {
   const entre = (texto) => `""${texto}""`;
   return [
@@ -40,11 +27,7 @@ export function argumentosCrear(rutaVbs, cada = CADA_MINUTOS) {
 export const argumentosQuitar = () => ["/Delete", "/TN", NOMBRE_TAREA, "/F"];
 export const argumentosConsultar = () => ["/Query", "/TN", NOMBRE_TAREA, "/FO", "LIST"];
 
-/**
- * El archivo que queda en la carpeta de películas: qué hizo la última vuelta
- * y, sobre todo, qué NO hizo porque había que preguntar. Texto llano, con
- * saltos de Windows, para abrirlo con el Bloc de notas.
- */
+/** Qué hizo la última vuelta y qué no por tener que preguntar; texto con saltos de Windows. */
 export function textoDeEstado({ cuando, resultado, error }) {
   const lineas = [`Ultima sincronizacion automatica: ${cuando}`, ""];
   if (error) {

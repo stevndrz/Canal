@@ -9,17 +9,8 @@ import { useContinuar } from "@/hooks/use-continuar";
 import { useWatchlist } from "@/hooks/use-watchlist";
 
 /**
- * Las filas curadas de `/peliculas`, con «Seguir viendo» y «Mi lista» encima.
- *
- * Las dos viven en `localStorage` de este aparato, así que no se pueden saber
- * en el servidor que sirvió `filas`: se calculan aquí, en el navegador, igual
- * que en Inicio (`home-view.tsx`).
- *
- * «Mi lista» cruza lo que ya llegó en `filas` con las marcas del aparato.
- * «Seguir viendo» ya no: sale de su propia memoria (`lib/continuar.ts`), que
- * guarda carátula y título con cada entrada. Cruzarlo con `filas` era lo que
- * hacía que una serie encontrada por el buscador desapareciera de la fila en
- * cuanto salías de su ficha, porque no estaba entre las filas curadas.
+ * Filas de `/peliculas` con «Seguir viendo» y «Mi lista», que viven en el aparato.
+ * «Seguir viendo» sale de su propia memoria para no perder lo encontrado buscando.
  */
 export function CatalogRowsPersonalizadas({ filas }: { filas: FilaDeTarjetas[] }) {
   const { memoria } = useProgreso();

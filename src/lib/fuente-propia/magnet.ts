@@ -1,23 +1,6 @@
 /**
- * Enlaces magnet: qué se puede sacar de ellos sin un cliente BitTorrent.
- *
- * Un magnet no contiene el vídeo. Es una etiqueta con el hash de un archivo y
- * una lista de sitios donde preguntar por él. Para reproducirlo de verdad hace
- * falta hablar BitTorrent con otros pares, y eso un navegador **no puede
- * hacerlo**: los clientes normales (qBittorrent, Transmission) hablan TCP y
- * uTP, y desde una pestaña solo se puede abrir WebRTC. Los dos mundos no se
- * ven entre sí salvo que alguien esté sembrando con un cliente que hable los
- * dos, que en la práctica casi nunca ocurre.
- *
- * Con una excepción que sí sirve, y es la razón de que este archivo exista: el
- * parámetro `ws` (*web seed*, definido en BEP 19) es una URL HTTP normal del
- * mismo archivo. Cuando un magnet la trae, no hace falta BitTorrent para nada
- * — se reproduce esa URL y ya está. Este módulo extrae esa URL cuando existe y
- * dice claramente que no cuando no.
- *
- * Por eso aquí no se importa ningún cliente de torrents. Añadir WebTorrent son
- * ~600 KB de JavaScript que pagaría **todo el mundo** en cada carga para un
- * caso que, sin web seed, seguiría sin funcionar.
+ * Un navegador no habla BitTorrent, pero el `ws=` (web seed) de un magnet es una URL HTTP
+ * del archivo. Sin cliente de torrents: ~600 KB para todos que sin web seed no servirían.
  */
 
 /** Lo que se puede leer de un magnet sin salir a la red. */
@@ -28,10 +11,7 @@ export interface MagnetLeido {
   nombre: string;
   /** Rastreadores anunciados (`tr=`). Se guardan por diagnóstico. */
   rastreadores: string[];
-  /**
-   * Réplicas HTTP del archivo (`ws=`, y también `as=` que es su variante
-   * antigua). Si hay alguna, el enlace es reproducible hoy y sin torrents.
-   */
+  /** Réplicas HTTP (`ws=` y la variante vieja `as=`): con alguna, se reproduce sin torrents. */
   replicasHttp: string[];
 }
 
@@ -40,13 +20,7 @@ export function esMagnet(texto: string): boolean {
   return texto.trim().toLowerCase().startsWith("magnet:?");
 }
 
-/**
- * Lee un magnet, o devuelve `null` si no lo es o no trae infohash.
- *
- * El infohash se acepta en las dos formas que define BEP 9: 40 caracteres
- * hexadecimales (SHA-1) o 32 en base32, que es como los escriben algunos
- * sitios. Se normaliza a minúsculas para poder compararlos.
- */
+/** `null` si no es magnet o no trae infohash (hex de 40 o base32 de 32, en minúsculas). */
 export function leerMagnet(texto: string): MagnetLeido | null {
   if (!esMagnet(texto)) return null;
 
@@ -78,23 +52,12 @@ export function leerMagnet(texto: string): MagnetLeido | null {
   };
 }
 
-/**
- * La URL que sí se puede reproducir, o `null` si este magnet no trae ninguna.
- *
- * `null` no es un fallo del programa: es la respuesta correcta para la inmensa
- * mayoría de los magnet que circulan. Quien llama debe explicarlo, no
- * reintentar.
- */
+/** `null` es la respuesta normal para casi todos los magnet: se explica, no se reintenta. */
 export function fuenteReproducible(magnet: MagnetLeido): string | null {
   return magnet.replicasHttp[0] ?? null;
 }
 
-/**
- * Qué decirle a la persona que acaba de pegar un magnet.
- *
- * Se explica el motivo, no solo el resultado: sin el porqué, «no se puede»
- * parece un capricho de la aplicación y se intenta otras cinco veces.
- */
+/** Con el porqué: sin él, «no se puede» parece un capricho y se intenta cinco veces. */
 export function avisoDeMagnet(magnet: MagnetLeido): string {
   if (fuenteReproducible(magnet)) {
     return "Este magnet trae una copia por HTTP (web seed) y se reproduce directamente, sin descargar el torrent.";

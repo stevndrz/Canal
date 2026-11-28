@@ -2,16 +2,8 @@ import { leerBiblioteca } from "./biblioteca.mjs";
 import { planificar } from "./plan.mjs";
 
 /**
- * Lo que enseña el panel: una fila por película, juntando la carpeta del PC
- * y el catálogo de la nube, con lo que le pasaría al sincronizar.
- *
- *   al-dia      está en el PC y en la app, igual
- *   cambios     está en las dos, pero hay algo que subir (subtítulos, nombre…)
- *   por-subir   solo en el PC
- *   solo-nube   solo en la app (borrada del PC o subida desde otro sitio)
- *
- * Y aparte, lo que se salta (descargas a medias, copias repetidas).
- * Puro sobre lo leído: no toca la nube más que para leer.
+ * Una fila por película para el panel: `al-dia`, `cambios`, `por-subir` o `solo-nube`, más
+ * lo saltado. Solo lee la nube.
  */
 export async function estado({ raiz, nube, ahora = Date.now() }) {
   const { peliculas: locales, saltadas } = await leerBiblioteca(raiz, { ahora });

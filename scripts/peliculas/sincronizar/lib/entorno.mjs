@@ -1,8 +1,4 @@
-/**
- * Lo que comparten la consola (`sincronizar.mjs`) y el panel (`panel.mjs`):
- * dónde están las cosas en el PC, cómo lanzar programas, la configuración de
- * R2 y el candado de «una sola sincronización a la vez».
- */
+/** Lo común a consola y panel: rutas del PC, lanzar programas, config de R2 y el candado. */
 
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -36,13 +32,7 @@ export function crearRegistro(cabecera) {
 }
 
 // ── El PATH de verdad (Windows) ─────────────────────────────────────────────
-/**
- * Un doble clic desde el Explorador hereda el PATH que tenía el Explorador al
- * arrancar: lo que se instaló después (Node, ffmpeg, rclone con winget) no
- * está, aunque una PowerShell nueva sí lo vea. Se lee el PATH guardado en el
- * registro (el de la máquina y el del usuario) y se suma al actual, más la
- * carpeta donde winget deja sus programas portátiles.
- */
+/** Un doble clic hereda el PATH viejo del Explorador: se suma el del registro y la carpeta de winget. */
 export function refrescarPath(entorno = process.env, leerRegistro = leerPathDelRegistro) {
   if (process.platform !== "win32" && leerRegistro === leerPathDelRegistro) return;
   const extra = [...leerRegistro(), entorno.LOCALAPPDATA ? `${entorno.LOCALAPPDATA}\\Microsoft\\WinGet\\Links` : null];
@@ -84,12 +74,7 @@ function leerPathDelRegistro() {
 }
 
 // ── Lanzar programas, sin shell ─────────────────────────────────────────────
-/**
- * Sin shell a propósito: el nombre de una película va como argumento suelto,
- * así que un archivo llamado «x & del *.*» no puede ejecutar nada.
- * Con `mostrar`, la salida se pasa en vivo a `alSalida` (el avance de ffmpeg
- * y rclone) y, de paso, se guarda para poder explicar un fallo.
- */
+/** Sin shell: un archivo llamado «x & del *.*» no puede ejecutar nada. `mostrar` pasa el avance en vivo. */
 export function crearEjecutar(registrar, entorno = process.env, alSalida = (d, flujo) => flujo.write(d)) {
   return (programa, args, { cwd, mostrar = false } = {}) =>
     new Promise((resolver) => {
@@ -178,12 +163,7 @@ export async function leerConfig(preguntarTexto) {
 }
 
 // ── Configuración de rclone cifrada ──────────────────────────────────────────
-/**
- * Si la configuración de rclone tiene contraseña (`rclone config` → `s`, lo
- * recomendado para que la llave de R2 no esté en claro en el disco), rclone
- * la pediría por su cuenta en cada llamada. Se pide una vez y se le pasa por
- * `RCLONE_CONFIG_PASS`, solo a rclone.
- */
+/** Con la config de rclone cifrada, se pide la contraseña una vez y va solo a rclone (`RCLONE_CONFIG_PASS`). */
 export function rcloneCifrado() {
   if (process.env.RCLONE_CONFIG_PASS) return false;
   const ruta = (spawnSync("rclone", ["config", "file"], { encoding: "utf8", windowsHide: true }).stdout ?? "")

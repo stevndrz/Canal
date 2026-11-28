@@ -3,18 +3,8 @@ import type { ClaseFuente } from "./types";
 import { extensionDe } from "@/lib/extension";
 
 /**
- * Qué es un enlace, mirando solo su forma.
- *
- * Deliberadamente **no** hace una petición para averiguarlo. Un `HEAD` contra
- * un servidor ajeno falla por CORS la mayoría de las veces y tardaría lo mismo
- * que intentar reproducir directamente. La extensión acierta en la práctica, y
- * cuando no acierta, `desconocida` cae en HLS, que es el formato dominante.
- *
- * Comparte con `claseDeEmision` de dónde saca la extensión (`extensionDe`),
- * pero **no el vocabulario**: aquí `.mkv` es `matroska` porque a quien pega el
- * enlace hay que avisarle, y allí es `native` porque al `<video>` se le puede
- * dar igualmente. Una prueba comprueba que las dos coincidan en lo que ambas
- * saben clasificar.
+ * Qué es un enlace por su forma, sin petición (un `HEAD` ajeno falla por CORS). Lo desconocido
+ * cae en HLS. Comparte `extensionDe` con `claseDeEmision`, no el vocabulario.
  */
 export function claseDeUrl(url: string): ClaseFuente {
   if (esMagnet(url)) return "magnet";
@@ -36,15 +26,7 @@ export function claseDeUrl(url: string): ClaseFuente {
   }
 }
 
-/**
- * Aviso honesto sobre `.mkv`, o cadena vacía si no hace falta ninguno.
- *
- * Matroska es un **contenedor**, no un códec, y ningún navegador lo reproduce
- * de forma fiable: Chrome abre algunos si por dentro llevan H.264 y AAC, y
- * Safari y Firefox no abren prácticamente ninguno. El enlace se acepta igual
- * —a veces funciona y no somos quién para prohibirlo— pero se dice antes de
- * intentarlo, en lugar de dejar un rectángulo negro sin explicación.
- */
+/** `.mkv` es un contenedor que casi ningún navegador abre: se acepta, pero se avisa antes. */
 export function avisoDeClase(clase: ClaseFuente): string {
   if (clase === "matroska") {
     return "Los archivos .mkv casi nunca se reproducen en un navegador: es un contenedor que depende de lo que lleve dentro. Si no arranca, convertirlo a .mp4 lo arregla.";
@@ -63,16 +45,7 @@ function pareceHash(texto: string): boolean {
   return hex / compacto.length > 0.8;
 }
 
-/**
- * Nombre por defecto: el del archivo, sin extensión ni guiones.
- *
- * Con un enlace normal sale bien. Con uno sacado de un servidor de descarga
- * directa —que es de donde vienen la mayoría— el archivo se llama
- * `azlpa-7415e0f3a89a00ce9b77067047cd2822844215bf.mp4`, y poner eso de título
- * es peor que no poner nada. Ahí se cae al nombre del servidor, que al menos
- * dice de dónde salió, y la persona puede escribir el suyo en el campo de al
- * lado.
- */
+/** El nombre del archivo; si es un hash de servidor de descarga, el del servidor. */
 export function tituloDesdeUrl(url: string): string {
   // Un magnet lleva su propio nombre en `dn=`, y suele ser el mejor que hay.
   const magnet = leerMagnet(url);
@@ -94,14 +67,7 @@ export function tituloDesdeUrl(url: string): string {
   }
 }
 
-/**
- * ¿El enlace lleva firma y caducidad?
- *
- * Los servidores de descarga directa reparten URLs firmadas: un token y un
- * plazo. El de ejemplo trae `e=43200`, que son doce horas. Funcionan
- * perfectamente mientras duran, y luego dejan de funcionar sin avisar — así
- * que se avisa antes, o el fallo de mañana parecerá un fallo de la aplicación.
- */
+/** Las URLs firmadas caducan sin avisar: se avisa antes, o mañana parecerá un fallo de la app. */
 export function esEnlaceFirmado(url: string): boolean {
   try {
     const params = new URL(url).searchParams;
@@ -113,12 +79,7 @@ export function esEnlaceFirmado(url: string): boolean {
   }
 }
 
-/**
- * ¿Se puede intentar reproducir este enlace?
- *
- * Solo `http` y `https`. Es la comprobación que impide que un `javascript:` o
- * un `data:` pegado en el campo acabe en el `src` de un `<video>`.
- */
+/** Solo `http(s)`: que un `javascript:` o un `data:` no acabe en el `src` de un `<video>`. */
 export function urlUtilizable(url: string): boolean {
   try {
     const { protocol } = new URL(url);
@@ -133,14 +94,7 @@ export type FuenteResuelta =
   | { ok: true; url: string; magnet?: string; aviso: string }
   | { ok: false; motivo: string };
 
-/**
- * Convierte lo pegado en algo reproducible, o explica por qué no lo es.
- *
- * Un solo sitio decide esto para que la pantalla no tenga que encadenar
- * comprobaciones ni repetirlas al guardar. Los tres desenlaces son: enlace
- * normal, magnet con réplica HTTP —que se reproduce como cualquier otro— y
- * magnet sin ella, que se rechaza con el motivo escrito.
- */
+/** Lo pegado → reproducible o el motivo, en un solo sitio: enlace, magnet con réplica o magnet sin ella. */
 export function resolverFuente(entrada: string): FuenteResuelta {
   const limpia = entrada.trim();
 

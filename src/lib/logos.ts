@@ -1,15 +1,7 @@
 import logoIndex from "./logo-index.json";
 import { channelNameVariants, normalizeChannelName } from "./text";
 
-/**
- * Resolución de logos por nombre de canal.
- *
- * Ninguna lista M3U garantiza traer `tvg-logo` (la actual no lo trae), así que
- * cuando falta se busca el nombre del canal en un índice local generado desde
- * la base de datos de iptv-org (ver scripts/build-logo-index.mjs). Cubre ~73%
- * de los canales de listas públicas reales; el resto cae al monograma de color
- * de su categoría, sin romper nada.
- */
+/** Si la lista no trae `tvg-logo`, se busca por nombre en el índice de iptv-org (~73 %); si no, monograma. */
 
 const ALPHA = "0123456789abcdefghijklmnopqrstuvwxyz";
 

@@ -55,14 +55,7 @@ const TAMANO_LABELS: Record<TamanoTexto, string> = {
   enorme: "Muy grande",
 };
 
-/**
- * Tres opciones y no un deslizador: con el mando un deslizador pide aprender
- * un gesto, y tres opciones con nombre se entienden de un vistazo. Cada «A»
- * va en el tamaño que promete, así se elige mirando y no leyendo.
- *
- * Elegir es OK, no pasar por encima (ver `Segmentado`): con las flechas no
- * se agranda la app a mitad de camino hacia otra opción.
- */
+/** Tres opciones con nombre y no un deslizador: con mando se entienden sin aprender nada. */
 function SelectorTamanoTexto({ idEtiqueta }: { idEtiqueta: string }) {
   // "normal" en el servidor; el valor real vive en `localStorage`, que solo
   // existe en el navegador.
@@ -92,16 +85,8 @@ function SelectorTamanoTexto({ idEtiqueta }: { idEtiqueta: string }) {
 }
 
 /**
- * Una fila de ajuste: qué es, para qué sirve y el control.
- *
- * Sin puntos de corte: el texto pide como mínimo 16em y el control lo que
- * mida. Si caben, van en una línea (el interruptor a la derecha, como en el
- * iPhone); si no, el control baja debajo del texto. Así funciona igual en
- * 320 px, en un PC y con «Muy grande», que es justo cuando no cabe.
- *
- * El nombre de la fila es la etiqueta del control (`aria-labelledby`): el
- * lector dice «Botones grandes, interruptor, desactivado» y no solo
- * «interruptor».
+ * Fila de ajuste sin puntos de corte: si no cabe, el control baja (pasa con «Muy grande»).
+ * El nombre de la fila es la etiqueta del control (`aria-labelledby`).
  */
 function Fila({
   etiqueta,

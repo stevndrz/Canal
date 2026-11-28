@@ -1,27 +1,7 @@
 /**
- * Respaldo de `clamp()`, `min()` y `max()` para los televisores de 2019.
- *
- * Esas tres funciones son de Chromium 79. En una Samsung de 2019 (Chromium 63)
- * o una LG de 2019 (Chromium 53) una declaración que las usa es inválida y se
- * descarta entera: con 230 usos en las hojas, los márgenes, los radios y los
- * tamaños de letra caían a cero o al valor del navegador.
- *
- * Qué hace, sin tocar lo que ven los navegadores modernos: justo detrás de
- * cada regla afectada añade la misma regla con valores fijos, dentro de
- * `@supports not (clamp)`. Solo el navegador viejo la aplica; como va en el
- * mismo sitio y con el mismo selector, lo que venga después en la hoja la
- * sigue pisando igual que pisaba a la original.
- *
- * Por qué no el truco clásico de poner antes una copia con el valor fijo:
- * Lightning CSS (Turbopack) fusiona las declaraciones repetidas y se queda con
- * la última, así que la copia desaparecía del CSS servido. Y en las variables
- * (`--margen: clamp(…)`) tampoco serviría: una variable acepta cualquier
- * texto y el fallo llega tarde, al usarla.
- *
- * El valor fijo está pensado para una tele, que es quien lo va a usar: las
- * escalas de esta app crecen hasta 1920 px, así que de un `clamp(min, x, máx)`
- * se toma el máximo; de un `min()`, el término sin unidades de pantalla (el
- * tope fijo); de un `max()`, el que sí las lleva.
+ * Respaldo de `clamp()`/`min()`/`max()` (Chromium 79) para las teles de 2019: tras cada regla, la
+ * misma con valores fijos en `@supports not (clamp)`. Copia previa no: Lightning CSS la fusiona.
+ * Valor fijo de tele: el máximo de `clamp`, el tope fijo de `min` y el término de pantalla de `max`.
  */
 
 const FUNCION = /(?<![\w-])(clamp|min|max)\(/i;
@@ -81,13 +61,7 @@ function aproximar(valor) {
   return resultado;
 }
 
-/*
- * Lo que NO hace falta aquí: separar las listas de selectores con
- * `:focus-visible` (Chromium 86). Lightning CSS ya lo hace solo según
- * `browserslist`. Se intentó hacerlo también aquí y fue peor: Lightning
- * fusionaba la copia con la original y desaparecía `:focus-visible` para
- * todos los navegadores.
- */
+/* `:focus-visible` ya lo separa Lightning CSS; hacerlo aquí lo borraba para todos. */
 
 /** @type {import('postcss').PluginCreator<void>} */
 module.exports = () => ({

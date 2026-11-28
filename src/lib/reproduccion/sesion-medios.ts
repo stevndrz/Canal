@@ -1,8 +1,4 @@
-/**
- * Lo que el sistema enseña de la película fuera de la app: la pantalla de
- * bloqueo, el centro de control, los auriculares, el reloj. Aquí solo lo que
- * se puede decidir sin navegador; quien lo conecta es `use-sesion-de-medios.ts`.
- */
+/** Lo que el sistema enseña fuera de la app (bloqueo, auriculares); lo conecta `use-sesion-de-medios.ts`. */
 
 export interface MetadatosDeMedios {
   title: string;
@@ -20,11 +16,7 @@ export function metadatosDe(titulo: string, caratula?: string | null): Metadatos
   };
 }
 
-/**
- * La posición para la barra de la pantalla de bloqueo, o `null` si todavía no
- * se puede decir: `setPositionState` lanza con una duración que no es un
- * número finito (un directo, o antes de cargar) o con una posición mayor.
- */
+/** `null` si aún no se puede: `setPositionState` lanza sin duración finita o con posición mayor. */
 export function posicionDe(duracion: number, posicion: number, velocidad: number): { duration: number; position: number; playbackRate: number } | null {
   if (!Number.isFinite(duracion) || duracion <= 0 || !Number.isFinite(posicion)) return null;
   return { duration: duracion, position: Math.min(Math.max(0, posicion), duracion), playbackRate: velocidad > 0 ? velocidad : 1 };
@@ -36,10 +28,5 @@ export function destinoDeSalto(actual: number, duracion: number, segundos: numbe
   return Math.min(Math.max(0, actual + segundos), tope);
 }
 
-/**
- * Cuánto se mantiene encendida la pantalla sin que pase nada. Con la película
- * en marcha el navegador ya la mantiene; esto es para la sala en pausa o
- * esperando a alguien. Pasado este rato quieta, se suelta: un teléfono
- * olvidado en una sala no debe quedarse encendido toda la noche.
- */
+/** Quieta más de esto se suelta: un teléfono olvidado en la sala no debe quedar encendido toda la noche. */
 export const PANTALLA_ENCENDIDA_MS = 20 * 60_000;

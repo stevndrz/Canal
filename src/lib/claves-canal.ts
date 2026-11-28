@@ -3,31 +3,8 @@ import { paisDe } from "@/lib/origenes";
 import { normalizeChannelName } from "@/lib/text";
 
 /**
- * Claves estables para lo que se guarda de un canal en el aparato: favoritos,
- * recientes y el último canal visto.
- *
- * **Por qué no el `id`.** El `id` es la POSICIÓN del canal en la lista
- * (`canales-empaquetados.ts`). En cuanto la M3U gana o pierde un canal, o se
- * reordena, todos los de detrás se corren uno: un favorito guardado como
- * `id 37` pasa a ser otro canal sin que nadie se entere.
- *
- * **Qué se usa.** Nombre normalizado + país: `canal7.gt`, `espn.us`. Es
- * casi lo mismo que un `tvg-id` de iptv-org (`Canal7.gt@SD`), pero sale de
- * datos que el canal YA tiene en el navegador — `Channel` no gana ningún
- * campo (cada uno viaja 7.822 veces). Sobrevive a:
- *
- * - que la lista cambie de tamaño u orden (el `id` cambia; esto no),
- * - que el proveedor cambie la URL del stream (pasa a menudo con los tokens),
- * - que se renumeren los canales (el número no entra en la clave).
- *
- * Y distingue el Canal 3 de Guatemala (`canal3.gt`) del de Argentina
- * (`canal3.ar`), que solo por nombre serían el mismo.
- *
- * **Colisiones.** En la lista por defecto (4.816 canales) hay 7 claves que
- * comparten dos canales — la misma señal de un país clasificada en dos
- * categorías (EBS 1 de Corea, Aruba TV…). Marcar uno marca los dos. Se acepta:
- * desambiguar con la URL o con el orden haría la clave inestable justo en lo
- * que esta clave existe para evitar.
+ * Clave estable para lo guardado de un canal: nombre normalizado + país (`canal7.gt`). El `id`
+ * es la posición y se corre si la lista cambia. Siete colisiones conocidas; se aceptan.
  */
 export function claveDeCanalEstable(canal: Channel): string {
   return `${normalizeChannelName(canal.name)}.${paisDe(canal)}`;
@@ -36,12 +13,7 @@ export function claveDeCanalEstable(canal: Channel): string {
 /** Clave → ids de los canales que la llevan, en el orden de la lista. */
 export type IndiceDeClaves = Map<string, number[]>;
 
-/**
- * Un índice por array de canales, guardado aparte: normalizar 7.822 nombres
- * cuesta, y el mismo array se consulta desde favoritos, recientes y arranque.
- * `WeakMap` para que el recorte del HTML y la lista completa no se pisen y lo
- * viejo se recoja solo.
- */
+/** Un índice por array, en `WeakMap`: normalizar 7.822 nombres cuesta y el recorte y la lista no se pisan. */
 const INDICES = new WeakMap<readonly Channel[], { porClave: IndiceDeClaves; porId: Map<number, string> }>();
 
 function indice(channels: readonly Channel[]) {
@@ -77,11 +49,7 @@ export function idsDeClaves(claves: Iterable<string>, channels: readonly Channel
   return ids;
 }
 
-/**
- * Lista ordenada de claves → ids, conservando el orden y sin repetir. Para
- * los recientes, donde el orden es la información. Una clave con dos canales
- * da solo el primero: en «Vistos hace poco» no tiene sentido verlo dos veces.
- */
+/** Claves → ids en orden y sin repetir, para los recientes. */
 export function idsEnOrden(claves: readonly string[], channels: readonly Channel[]): number[] {
   const { porClave } = indice(channels);
   const ids: number[] = [];
@@ -93,18 +61,8 @@ export function idsEnOrden(claves: readonly string[], channels: readonly Channel
 }
 
 /**
- * Migración del formato viejo (ids posicionales) al nuevo (claves).
- *
- * Los ids guardados se interpretan contra la lista de HOY: es lo único que se
- * puede hacer y es también lo que la persona ve ahora mismo como sus
- * favoritos, así que tras migrar no cambia nada de lo que se ve — solo deja
- * de poder cambiar después.
- *
- * Devuelve `null` si todavía no se puede migrar sin perder nada: con el
- * recorte del HTML (~200 canales) un favorito que no vino en él no se
- * encuentra, y darlo por perdido lo borraría. Hay que esperar a la lista
- * completa; con ella en la mano, un id que no existe es un canal que ya no
- * está y sí se descarta.
+ * Ids viejos → claves, contra la lista de hoy (lo que se ve ahora). `null` si aún no se
+ * puede sin perder nada: con el recorte, un favorito que no vino se borraría.
  */
 export function migrarIdsAClaves(
   idsViejos: readonly number[],
@@ -124,13 +82,7 @@ export function migrarIdsAClaves(
   return claves;
 }
 
-/**
- * Lee lo guardado con cualquiera de los dos formatos.
- *
- * - `string[]` → ya migrado.
- * - `number[]` → el formato viejo, por ids.
- * - cualquier otra cosa (basura, otra versión) → vacío, sin reventar.
- */
+/** Cualquiera de los dos formatos; lo raro da vacío sin reventar. */
 export function leerGuardado(crudo: string | null): { claves: string[] } | { ids: number[] } | null {
   if (!crudo) return null;
   try {

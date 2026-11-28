@@ -1,40 +1,17 @@
 import "server-only";
 
 /**
- * Lo que NO puede cruzar al navegador, jamás.
- *
- * Vivía junto a `publicConfig` en `config.ts`, y la fuga era real: un
- * componente cliente importa `providers.ts`, que importa `publicConfig`, así
- * que el módulo cruzaba al grafo del navegador y **solo el tree-shaking decidía
- * qué literal sobrevivía**. En producción el token no sobrevivía; con
- * `next dev` SÍ, y esta app se usa así en la red de casa. Prueba de que la
- * frontera era porosa: `CLAVE_VIMEUS`, del mismo grafo, sí llega al paquete de
- * producción.
- *
- * El `import "server-only"` convierte esa fuga en un error de compilación en
- * vez de dejarla al criterio del optimizador.
- *
- * **Aquí no va ninguna credencial escrita a fuego.** Hubo un token de TMDB de
- * reserva y hay que darlo por comprometido; ver `docs/SEGURIDAD.md`.
+ * Lo que no puede llegar al navegador; `server-only` hace de la fuga un error de compilación.
+ * Sin credenciales escritas a fuego: ver `docs/SEGURIDAD.md`.
  */
 
-/**
- * Para que la app funcione recién clonada. `M3U_URL` la sustituye.
- *
- * Sin el hash de revisión en la ruta: con él (`raw/<hash>/gistfile1.txt`) la
- * app se quedaba para siempre en esa versión y lo que el dueño editara en el
- * gist no llegaba nunca. Así sirve la última, con unos minutos de caché.
- */
+/** Sin el hash de revisión en la ruta: con él, lo editado en el gist no llegaba nunca. */
 const M3U_POR_DEFECTO =
   "https://gist.githubusercontent.com/stevndrz/8249817782d5a3c659f963f565916243/raw/gistfile1.txt";
 
 const TMDB_POR_DEFECTO = "https://api.themoviedb.org/3";
 
-/**
- * Es una función y no un objeto constante porque en el navegador `process.env`
- * de estas claves está vacío, y un objeto evaluado al importar congelaría ese
- * vacío.
- */
+/** Función y no objeto: evaluado al importar congelaría el `process.env` vacío del navegador. */
 export function serverConfig() {
   return {
     /** Lista de canales. La lee `m3u.ts`. */
@@ -52,36 +29,18 @@ export function serverConfig() {
     /** Secreto de Pusher: solo firma las salas de Ver juntos. Ver `/api/pusher/auth`. */
     pusherSecreto: process.env.PUSHER_SECRET?.trim() || "",
 
-    /**
-     * API key de Vimeus (cabecera `X-API-Key`): los listados de lo que tiene
-     * en latino —el riel «Recién llegadas» y qué episodios hay—. Secreta: solo
-     * servidor. Sin ella, Vimeus sigue funcionando; solo faltan esos extras.
-     */
+    /** API key de Vimeus para sus listados; secreta. Sin ella Vimeus funciona igual, sin los extras. */
     vimeusApiKey: process.env.VIMEUS_API_KEY?.trim() || "",
 
     /** Addons de Stremio con enlaces directos, separados por comas. */
     stremioManifestos: process.env.STREMIO_MANIFESTS?.trim() || "",
 
-    /**
-     * A dónde se le pregunta a TMDB.
-     *
-     * Está aquí y no en `tmdb.ts` porque **la credencial se adjunta a lo que
-     * diga esta variable**, en la URL o en una cabecera `Authorization`. Que se
-     * lea donde se revisan las credenciales, no escondida en un módulo.
-     */
+    /** Aquí y no en `tmdb.ts`: la credencial va a donde diga esto, así que se lee junto a las credenciales. */
     tmdbApiBase: baseDeTmdb(),
   };
 }
 
-/**
- * Comprueba la forma, **no el esquema**: `tmdb.ts` documenta que esto sirve
- * para apuntar a un espejo o a un simulador local, y eso vive en
- * `http://localhost`. Exigir https rompería el único caso de uso que justifica
- * la variable.
- *
- * La barra final sí se quita: quien lee concatena `${base}${ruta}` con rutas
- * que ya empiezan por `/`, y una de más produce `//movie/1`.
- */
+/** La forma, no el esquema: un simulador local vive en `http://`. Sin barra final, o saldría `//movie/1`. */
 function baseDeTmdb(): string {
   const crudo = process.env.TMDB_API_BASE?.trim();
   if (!crudo) return TMDB_POR_DEFECTO;

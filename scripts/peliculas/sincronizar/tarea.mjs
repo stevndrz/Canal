@@ -1,14 +1,8 @@
 #!/usr/bin/env node
 /**
- * Sincronizar sola: activa, quita o consulta la tarea de Windows que lanza la
- * sincronización cada diez minutos, sin ventana.
+ * Activa, quita o consulta la tarea que sincroniza cada diez minutos sin ventana; nunca borra.
  *
- *   node tarea.mjs activar | quitar | estado
- *   (o doble clic en «Sincronizar sola.cmd», que pregunta)
- *
- * La tarea ejecuta `sincronizar.mjs --automatico`: sube lo nuevo y actualiza
- * títulos y subtítulos, pero NUNCA borra nada de la nube. Lo que haya que
- * decidir queda en «Estado de la sincronizacion.txt», en la carpeta.
+ *   node tarea.mjs activar | quitar | estado   (o doble clic en «Sincronizar sola.cmd»)
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";

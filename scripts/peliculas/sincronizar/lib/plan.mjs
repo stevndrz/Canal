@@ -1,26 +1,6 @@
 /**
- * El plan: qué hay que hacer para que la nube quede como la carpeta.
- *
- * Es lo que convierte «subir, renombrar, borrar, añadir subtítulos» en una
- * sola cosa: dejar las películas en la carpeta y sincronizar. Puro —recibe
- * lo leído y devuelve una lista de acciones— para poder probarlo entero sin
- * nube ni ffmpeg, y para enseñarlo antes de hacer nada (`--mirar`).
- *
- * Cada entrada del catálogo guarda de dónde salió (`origen`: archivo, tamaño,
- * huella y el título que se le dedujo). Con eso:
- *
- *   - misma huella               → es la misma película, aunque se renombre;
- *   - mismo id, otra huella      → la reemplazaste por otra versión;
- *   - subtítulos por su huella   → se suben los nuevos y se quitan los que
- *                                  borraste de la carpeta (solo los que subió
- *                                  esta herramienta desde un archivo suelto;
- *                                  los que venían dentro del vídeo, nunca);
- *   - en el catálogo y no aquí   → «huérfana»: se PREGUNTA antes de borrar
- *                                  (o se marca «solo en la nube» y ya no se
- *                                  pregunta más).
- *
- * Las entradas viejas, de antes de esta herramienta, no tienen `origen`: se
- * emparejan por id y se «adoptan» (se apunta su origen) sin volver a subirlas.
+ * Qué hacer para que la nube quede como la carpeta, en lógica pura (para probarlo y para `--mirar`).
+ * Por el `origen` de cada entrada: misma huella = misma película; huérfanas se PREGUNTAN.
  */
 
 export function planificar(locales, catalogo, { carpetasNube = [] } = {}) {
@@ -53,9 +33,7 @@ export function planificar(locales, catalogo, { carpetasNube = [] } = {}) {
     }
     if (tipo === "adoptar") acciones.push({ tipo, local, entrada });
 
-    // Se renombró el archivo o su carpeta: cambia el título que se ve, no
-    // la película. Solo si el título actual es el que se dedujo al subirla
-    // (si alguien lo puso a mano, se respeta).
+    // Renombrada: cambia el título, salvo que alguien lo pusiera a mano.
     if (entrada.origen && entrada.origen.titulo !== local.titulo && entrada.titulo === entrada.origen.titulo) {
       acciones.push({ tipo: "renombrar", local, entrada, titulo: local.titulo });
     }
@@ -66,9 +44,7 @@ export function planificar(locales, catalogo, { carpetasNube = [] } = {}) {
     let nuevos = local.subtitulos.filter((s) => !huellasSubidas.has(s.huella));
     const quitar = subidos.filter((s) => !huellasLocales.has(s.origen.huella));
 
-    // Los subidos con el script viejo no tienen huella. Si en la carpeta hay
-    // uno del mismo idioma (y forzado o no igual), es ese: se le apunta el
-    // origen en vez de subirlo otra vez, que saldría duplicado en el selector.
+    // Subidos sin huella (script viejo): uno del mismo idioma se adopta, o saldría duplicado.
     const sinOrigen = (entrada.subtitulos ?? []).filter((s) => !s.origen);
     const adoptarSubs = [];
     for (const s of [...nuevos]) {

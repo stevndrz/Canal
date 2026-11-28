@@ -26,16 +26,8 @@ import {
 import { esTelevisorUA } from "@/lib/dispositivo";
 
 /**
- * `/sistema`: el sistema de diseño de un vistazo.
- *
- * Todas las primitivas de `src/components/ui`, en todas sus variantes y en
- * los cinco estados (reposo, hover, foco, pulsado, deshabilitado), pintadas
- * por la propia app con su CSS de verdad: si algo cambia en `ui.css` o en
- * los tokens, aquí se ve al recargar. No hay enlace desde la navegación: es
- * una página de trabajo, no un destino.
- *
- * Los estados que dependen de la mano (hover, foco) se fuerzan con
- * `data-estado`, que `ui.css` atiende solo para esto.
+ * `/sistema`: las primitivas de `src/components/ui` en todas sus variantes y estados.
+ * Hover y foco se fuerzan con `data-estado`. Página de trabajo, sin enlace.
  */
 
 const VARIANTES: VarianteBoton[] = ["primario", "secundario", "fantasma", "peligro"];
@@ -120,13 +112,8 @@ export default function Sistema() {
   const [chip, setChip] = useState("Todos");
   const [borrados, setBorrados] = useState(0);
 
-  // «Simular mando» y «Simular tele» tocan <html> como lo harían
-  // `useRemoteInput` y el guion de arranque, para ver el foco y la escala de
-  // diez pies desde un PC.
-  // Solo mientras se simula: al apagarlo (o al salir de la página) <html>
-  // vuelve a lo que tenía. Antes, al cargar, «Simular mando» apagado ponía
-  // `pointer` a la fuerza, y en una tele de verdad el anillo del mando no
-  // salía nunca en esta página.
+  // «Simular mando/tele» tocan <html> como `useRemoteInput` y el guion de arranque.
+  // Solo mientras se simula: al apagarlo, <html> vuelve a lo que tenía.
   useEffect(() => {
     if (!mando) return;
     const raiz = document.documentElement;

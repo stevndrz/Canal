@@ -22,22 +22,13 @@ import {
   suscribirBusquedas,
 } from "@/lib/busquedas-recientes";
 
-/**
- * Cuántas fichas de canal se pintan como mucho. «a» casa con miles, y cada
- * ficha es un destino más que el mando mide en cada flecha: en una tele, mil
- * fichas son un segundo por pulsación. Lo más relevante va primero, así que
- * con 48 se ve lo que se busca; si no, se afina escribiendo.
- */
+/** Tope de fichas: cada una es un destino que el mando mide en cada flecha. */
 const MAX_FICHAS = 48;
 
 /** El User-Agent no cambia: no hay nada a lo que suscribirse. */
 const sinSuscripcion = () => () => {};
 
-/**
- * ¿Es una tele? Por el User-Agent, como el servidor (`esTelevisorUA`), y con
- * `false` en el servidor: el primer render es igual en los dos lados y no hay
- * fallo de hidratación.
- */
+/** Por User-Agent y `false` en el servidor, para que la hidratación coincida. */
 function useEsTele(): boolean {
   return useSyncExternalStore(
     sinSuscripcion,
@@ -56,11 +47,7 @@ const TIPOS: { id: TipoBusqueda; label: string }[] = [
   { id: "tv", label: "Series" },
 ];
 
-/**
- * «Explorar», con el campo vacío. Son enlaces a secciones y géneros, no
- * búsquedas: el buscador encuentra por nombre, así que «comedia para ver en
- * familia» —lo que traía el diseño— no encontraría nada. Esto sí lleva a algo.
- */
+/** Enlaces a secciones, no búsquedas: el buscador encuentra por nombre. */
 const EXPLORAR: { texto: string; href: string }[] = [
   { texto: "Películas en tendencia", href: "/peliculas" },
   { texto: "Series populares", href: "/series" },
@@ -71,24 +58,8 @@ const EXPLORAR: { texto: string; href: string }[] = [
 ];
 
 /**
- * Buscar canales y catálogo a la vez.
- *
- * Los dos orígenes se consultan de forma distinta a propósito: los canales ya
- * están enteros en el cliente desde la primera carga, así que se buscan en
- * memoria (`buscar-canales.ts`, por relevancia y con índice) y responden en la
- * misma pulsación; las películas viven en TMDB y pasan por `/api/buscar` con
- * antirrebote, porque la credencial no sale al navegador.
- *
- * Tres formas de escribir, y las tres hacen falta: el campo, el teclado en
- * pantalla —sin él, un mando delante de un campo de texto es un callejón sin
- * salida— y el dictado, que solo aparece donde el navegador sabe hacerlo.
- *
- * **En la tele se entra por el teclado, no por el campo.** El campo tenía
- * `autoFocus`, y como las flechas no salían de un `<input>`, el mando quedaba
- * atrapado en él sin llegar nunca al teclado. Ahora, con UA de tele, el campo
- * es de solo lectura (no despierta el teclado del sistema) y la entrada de la
- * vista (`data-nav-entrada`) es la tecla «A». En el PC y el teléfono, el campo,
- * como siempre.
+ * Canales en memoria (ya están en el cliente) y catálogo por `/api/buscar`. En la tele se
+ * entra por el teclado en pantalla: el campo atrapaba al mando.
  */
 export function BuscarView({
   canales,
@@ -136,17 +107,11 @@ export function BuscarView({
   // continúa la anterior. Concatenar dejaría «batmanguardianes de la galaxia».
   const { soportado: hayVoz, escuchando, error: errorVoz, escuchar } = useDictado(onSearchChange);
 
-  /**
-   * Lo que hacía `autoFocus`, fuera de la tele: abrir Buscar y escribir. Con
-   * el teléfono o el ratón el foco del mando no entra en juego (`focusFirst`
-   * no actúa), así que lo pone esta vista.
-   */
+  /** Fuera de la tele, abrir Buscar y escribir: el foco lo pone esta vista. */
   useEffect(() => {
     if (esTele) return;
     if (document.activeElement && document.activeElement !== document.body) {
-      // Si se llegó con el mando desde la barra, `focusFirst` lo trae aquí
-      // igualmente (`data-nav-entrada`); con el ratón, el clic en la pestaña
-      // no debe quedarse sin campo donde escribir.
+      // Con el ratón, el clic en la pestaña no debe quedarse sin campo donde escribir.
       if (!document.activeElement.closest("[data-nav-chrome]")) return;
     }
     campo.current?.focus({ preventScroll: true });
@@ -162,14 +127,7 @@ export function BuscarView({
   const lista = buscando ? encontrados : sugeridos;
   const mostrados = useMemo(() => lista.slice(0, MAX_FICHAS), [lista]);
 
-  /**
-   * Tarjetas e índice por clave, en una pasada y memorizados.
-   *
-   * Sin memorizar, cada pulsación del buscador creaba tarjetas nuevas y el
-   * `memo` de `MediaCard` no acertaba nunca: se repintaba la rejilla entera por
-   * cada letra, que es justo cuando menos margen hay. Y el índice evita
-   * recorrer los resultados otra vez al pulsar una.
-   */
+  /** Memoizados: si no, cada letra repintaba la rejilla entera. */
   const { tarjetasCanal, canalPorClave } = useMemo(() => {
     const tarjetasCanal = mostrados.map(channelToCard);
     const canalPorClave = new Map(tarjetasCanal.map((t, i) => [t.key, mostrados[i]]));

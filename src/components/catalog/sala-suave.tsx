@@ -11,17 +11,8 @@ import { leerPerfil, leerSalaRecordada, leerUltimaSala, type Perfil } from "@/li
 import { leerMinuto, type TituloDeSala } from "@/lib/ver-juntos/reloj";
 
 /**
- * Sincronía suave, en la ficha: una franja bajo el reproductor de un servidor
- * que no se puede mandar (Vimeus y los demás iframes).
- *
- * Discreta a propósito: lo bueno de Ver juntos son «Nuestras películas», que
- * van sin anuncios y sincronizadas de verdad. Esto no se anuncia: solo aparece
- * si este aparato ya tiene una sala (se crea en Mi enlace), como un enlace de
- * texto, y no hace nada hasta que se pulsa.
- *
- * El guion: cada uno pasa sus anuncios y pulsa «Listo»; alguien pulsa
- * «Empezar», cuenta atrás, y todos dan play a la vez. Desde ahí la franja dice
- * por dónde deberían ir.
+ * Sincronía suave bajo un iframe que no se puede mandar: cada uno pasa sus anuncios,
+ * «Listo», cuenta atrás y play a la vez. Discreta: solo si el aparato ya tiene sala.
  */
 export function SalaSuave({ titulo }: { titulo: TituloDeSala }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);

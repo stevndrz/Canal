@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 /**
- * Un rclone de mentira para probar el programa ENTERO (`sincronizar.mjs`),
- * no solo su lógica: la «nube» es la carpeta de `RCLONE_FALSO_NUBE`, y cada
- * llamada se apunta en `RCLONE_FALSO_REGISTRO` para poder comprobar qué se le
- * pidió exactamente — sobre todo, que en automático nunca se le pida borrar.
- *
- * Entiende solo las órdenes que usa `lib/nube.mjs`.
+ * rclone de mentira: la nube es `RCLONE_FALSO_NUBE` y cada llamada se apunta en
+ * `RCLONE_FALSO_REGISTRO`, para comprobar que en automático nunca se pide borrar.
  */
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";

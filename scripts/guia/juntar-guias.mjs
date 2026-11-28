@@ -1,14 +1,9 @@
 #!/usr/bin/env node
 /**
- * Junta las guías de cada ronda (`armar-canales.mjs`) en una sola, comprimida.
+ * Junta las guías de cada ronda en una, comprimida; un canal sale una vez (manda la primera).
+ * Si sale casi vacía, falla sin escribir: se queda la del día anterior.
  *
  *   node scripts/guia/juntar-guias.mjs guia-1.xml guia-2.xml … --salida publicar/guia.xml.gz
- *
- * - Un canal sale una sola vez: manda la primera guía que le trae programas.
- *   Mezclar dos sitios en el mismo canal daría programas solapados.
- * - Si el resultado es casi nada (un sitio caído, un cambio en iptv-org), sale
- *   con error y NO escribe: la guía publicada del día anterior se queda, que
- *   todavía cubre unas horas, en vez de pisarla con una vacía.
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";

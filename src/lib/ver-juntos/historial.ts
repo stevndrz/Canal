@@ -1,14 +1,4 @@
-/**
- * «Seguir viendo juntos»: por dónde iba cada película que se vio en una sala.
- *
- * Lo guarda **cada aparato** de la sala mientras se ve (`localStorage`): no
- * hay servidor ni base de datos. Como todos van sincronizados, todos apuntan
- * lo mismo, y al día siguiente cualquiera de ellos puede ofrecer «Retomar en
- * 47:10», dirija quien dirija. Un aparato que no estuvo aquel día no lo sabe:
- * se entera cuando el otro pulsa «Retomar», que mueve a toda la sala.
- *
- * Sin React ni `localStorage` aquí dentro, para poder probarlo.
- */
+/** Por dónde iba cada película vista en sala, en cada aparato (van sincronizados, apuntan lo mismo). */
 
 export interface VistaJuntos {
   url: string;

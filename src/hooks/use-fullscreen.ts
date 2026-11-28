@@ -4,17 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { girarAHorizontal, soltarOrientacion } from "@/lib/orientacion";
 
 /**
- * Pantalla completa que funciona también en iPhone.
- *
- * Safari en iPhone NO implementa la Fullscreen API sobre elementos normales
- * (`document.fullscreenEnabled` es false y `requestFullscreen` no existe en un
- * div), que es justo por lo que el botón no hacía nada en el teléfono. Ahí la
- * única vía es `video.webkitEnterFullscreen()`, que abre el reproductor nativo
- * del sistema.
- *
- * Orden de intentos: estándar -> WebKit sobre el contenedor -> WebKit sobre el
- * <video> (iPhone). Si ninguna existe, `isSupported` es false y la UI esconde
- * el botón.
+ * Pantalla completa también en iPhone, donde solo existe `video.webkitEnterFullscreen()`.
+ * Orden: estándar, WebKit en el contenedor, WebKit en el `<video>`.
  */
 
 interface FullscreenElement extends HTMLElement {
@@ -59,9 +50,7 @@ export function useFullscreen(
     const syncFromDocument = () => {
       const dentro = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
       setIsFullscreen(dentro);
-      // Salir con el gesto Atrás de Android no pasa por ningún botón nuestro:
-      // solo llega este evento. Sin soltar aquí, el teléfono se quedaba
-      // girado en Inicio.
+      // El gesto Atrás de Android solo dispara este evento: si no se suelta aquí, queda girado.
       if (!dentro) soltarOrientacion();
     };
     // En iPhone la salida no dispara fullscreenchange: hay eventos propios.
@@ -101,16 +90,8 @@ export function useFullscreen(
       return;
     }
 
-    // Entrar. Preferimos el contenedor para conservar nuestros controles encima.
-    //
-    // Antes, si esta llamada fallaba (algunos navegadores de TV la rechazan
-    // sobre un <div> normal, solo la aceptan sobre <html>), el error se
-    // TRAGABA en un catch vacío y se caía directo al modo nativo del
-    // <video> — que en Chrome/TV no existe, así que no pasaba nada visible
-    // salvo el vídeo agrandándose por CSS, con la barra del navegador
-    // seguía ahí. Ahora, si el contenedor falla, se reintenta sobre
-    // `document.documentElement`: eso es lo que de verdad oculta el marco
-    // del navegador en una televisión.
+    // Entrar sobre el contenedor, para conservar nuestros controles. Si lo rechaza (algunas
+    // teles), sobre `document.documentElement`, que es lo que oculta el marco del navegador.
     try {
       // Tras cada `await` concedido, girar el Android a horizontal: Chrome
       // solo deja bloquear la orientación con la pantalla completa ya dada.

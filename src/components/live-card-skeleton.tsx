@@ -1,10 +1,6 @@
 /**
- * Marcador del mismo tamaño mientras carga el reproductor. Evita el salto.
- *
- * Vive en archivo propio y no en `live-card.tsx`: `dashboard.tsx` lo importa
- * de forma ESTÁTICA como `loading` del `dynamic()` de `LiveCard`, y si
- * viviera en ese módulo arrastraría `StreamPlayer` y los motores de vídeo al
- * bundle inicial —anulando el `dynamic` que los aparta—.
+ * Marcador del mismo tamaño mientras carga. En su propio archivo: en `live-card.tsx`
+ * arrastraría los motores de vídeo al bundle inicial y anularía el `dynamic`.
  */
 export function LiveCardSkeleton() {
   return (

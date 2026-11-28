@@ -1,19 +1,6 @@
 /**
- * Qué canales han dejado de responder, y cómo apartarlos.
- *
- * De 7.822 canales de una lista IPTV pública, muchos no responden nunca. El
- * reproductor ya sabe cuándo uno falla —`StreamPlayer` levanta `streamError`—
- * pero ese dato no se guardaba en ningún sitio, así que cada quien tropezaba
- * con los mismos canales muertos una y otra vez.
- *
- * Aquí solo vive la aritmética, sin DOM ni React, para poder probarla.
- *
- * **Se indexa por la URL del stream, no por el `id` del canal.** El id es la
- * posición en la lista (ver `canales-empaquetados.ts`), así que en cuanto la
- * M3U cambie de tamaño un registro viejo estaría apartando un canal que sí
- * funciona. La URL es estable aunque la lista se reordene. Se guarda un hash
- * corto y no la URL entera: solo entran los que fallan, pero con 7.822
- * candidatos conviene que `localStorage` no crezca sin control.
+ * Canales que dejaron de responder en este aparato, para apartarlos. Por hash de la URL
+ * y no por `id`, que es la posición y cambia con la lista.
  */
 
 /** Fallos seguidos antes de dar un canal por caído. */
@@ -35,14 +22,7 @@ export interface Caido {
 
 export type MemoriaCaidos = Record<string, Caido>;
 
-/**
- * Clave corta y estable a partir de la URL.
- *
- * FNV-1a de 32 bits en base 36: seis o siete caracteres por canal. No es
- * criptográfico y no hace falta que lo sea — lo peor que puede pasar con una
- * colisión es que un canal herede la mala fama de otro, y a los siete días se
- * olvida igual.
- */
+/** FNV-1a en base 36: una colisión solo hereda mala fama unos días, no hace falta más. */
 export function claveDeCanal(streamUrl: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < streamUrl.length; i += 1) {
@@ -53,12 +33,7 @@ export function claveDeCanal(streamUrl: string): string {
   return hash.toString(36);
 }
 
-/**
- * Un fallo más.
- *
- * **Hacen falta dos seguidos**, no uno: un corte puntual del proveedor, o un
- * segundo malo de wifi, no convierten a un canal en un cadáver.
- */
+/** Dos fallos seguidos y no uno: un corte puntual no hace cadáver a un canal. */
 export function registrarFallo(memoria: MemoriaCaidos, clave: string, ahora: number): MemoriaCaidos {
   const previo = memoria[clave];
   const siguiente: MemoriaCaidos = {
@@ -84,16 +59,7 @@ export function estaCaido(memoria: MemoriaCaidos, clave: string, ahora: number):
   return caido.fallos >= FALLOS_PARA_APARTAR;
 }
 
-/**
- * Los sanos delante, los caídos detrás, **sin perder ninguno**.
- *
- * Apartar y no esconder es deliberado: estos canales resucitan continuamente y
- * esconderlos en silencio ya fue un error antes en este proyecto. Quien quiera
- * probar uno lo tiene al final de su lista, con su marca.
- *
- * El orden relativo se conserva dentro de cada grupo, así que la numeración
- * por categorías y el zapeo siguen teniendo sentido.
- */
+/** Caídos al final, sin perder ninguno (resucitan a menudo) y conservando el orden relativo. */
 export function ordenarPorSalud<T extends { streamUrl: string }>(
   canales: T[],
   memoria: MemoriaCaidos,

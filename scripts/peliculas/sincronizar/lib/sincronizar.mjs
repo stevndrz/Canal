@@ -5,25 +5,9 @@ import { analizar, argumentosHls, argumentosVideo, esUtf8, filtrosDeVideo, maest
 import { carpetaDe, describir, planificar } from "./plan.mjs";
 
 /**
- * Sincronizar: dejar la nube como la carpeta.
- *
- * Recibe todo lo que toca el mundo de fuera —la nube, cómo lanzar programas,
- * cómo preguntar y cómo contar— para que una prueba pueda pasarle una nube
- * que es una carpeta y un `preguntar` que contesta solo.
- *
- * Reglas que no se saltan:
- *   - NADA se borra de la nube sin preguntar, y por defecto la respuesta es no.
- *   - Una película se sube a una carpeta NUEVA (`<id>-<huella>`), se comprueba
- *     que llegó entera y solo entonces se apunta en el catálogo. Si algo se
- *     corta a la mitad, la app no ve una película rota: ve la de antes, o nada.
- *   - El catálogo se guarda después de cada paso: si el quinto falla, los
- *     cuatro primeros quedan hechos.
- *
- * Con `automatico` (la tarea programada, sin nadie al teclado) no se pregunta
- * nada: lo que solo AÑADE —subir, renombrar, subtítulos nuevos— se hace, y
- * todo lo que quitaría algo de la nube —una película que ya no está, un
- * reemplazo, un subtítulo borrado, pasarse del plan gratis— se deja como
- * estaba y se devuelve en `pendientes`, para hacerlo a mano.
+ * Deja la nube como la carpeta, con el mundo inyectado para las pruebas. Nada se borra sin
+ * preguntar (por defecto, no); se sube a carpeta nueva y se apunta al llegar entera; el
+ * catálogo se guarda tras cada paso. En `automatico` solo lo que añade; lo demás, a `pendientes`.
  */
 
 /** El plan gratis de R2: 10 GB. Se avisa antes de pasarse. */
@@ -113,10 +97,7 @@ export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, de
   return { ...resumen, plan };
 }
 
-/**
- * Del plan, lo que se puede hacer sin preguntar: lo que no quita nada de la
- * nube. Lo demás se describe en `pendientes` y no se toca.
- */
+/** Lo que no quita nada de la nube; lo demás va a `pendientes` sin tocarse. */
 export function soloLoQueAnade(plan, pendientes) {
   const hacer = [];
   for (const a of plan) {
@@ -196,12 +177,7 @@ async function ejecutarAccion(accion, ctx) {
   }
 }
 
-/**
- * Quita una película de la nube: primero del catálogo (la app deja de verla
- * al momento) y después sus archivos. En ese orden, si lo segundo falla,
- * queda una carpeta suelta que la siguiente vuelta ofrece borrar; nunca una
- * entrada que apunta a nada.
- */
+/** Primero del catálogo y luego los archivos: si falla, queda una carpeta suelta, nunca una entrada rota. */
 export async function borrarDeLaNube(entrada, { catalogo, nube, decir }) {
   const i = catalogo.indexOf(entrada);
   if (i >= 0) catalogo.splice(i, 1);

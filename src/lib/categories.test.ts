@@ -3,9 +3,7 @@ import { CATEGORY_ORDER, classifyChannel, compareByCategory } from "./categories
 
 describe("classifyChannel", () => {
   it("manda el país declarado por encima del nombre", () => {
-    // El caso que motivó la regla: hay un "Canal 3" en Formosa y un "Tigo
-    // Sports" en Bolivia. Si la lista dice de qué país son, el nombre no se
-    // consulta, o acaban los dos en la categoría de Guatemala.
+    // Con país en la lista, el nombre no se consulta: si no, el «Canal 3» de Formosa sería de Guatemala.
     expect(classifyChannel({ name: "Canal 3", country: "AR" })).not.toBe("Guatemala");
     expect(classifyChannel({ name: "Tigo Sports", country: "BO" })).not.toBe("Guatemala");
     expect(classifyChannel({ name: "Canal 3", country: "GT" })).toBe("Guatemala");
