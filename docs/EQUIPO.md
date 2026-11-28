@@ -65,8 +65,16 @@ lea. Con cinco agentes trabajando, eso pasaría de incómodo a peligroso.
 
 ### 2. Cada agente escribe su memoria
 
-En `docs/equipo/<nombre>.md`. Qué hizo, qué decidió y qué aprendió. Es lo que
-hace que la sesión siguiente no empiece de cero.
+En `docs/equipo/<nombre>.md`. Es lo que hace que la sesión siguiente no
+empiece de cero. Cada memoria tiene cuatro apartados, y nada más:
+
+- **Estado actual**: cómo está hoy lo de su zona.
+- **Decisiones tomadas**: lo que no hay que volver a discutir, con su porqué.
+- **Trampas conocidas**: lo que ya mordió una vez.
+- **Pendientes**: lo que falta, y lo que espera una decisión del dueño.
+
+No es un diario: al terminar, el agente **corrige** esos apartados (lo hecho
+sale de pendientes, lo que cambió se reescribe). La historia ya está en los PR.
 
 **Lo primero que hace un agente es leer su documento. Lo último, actualizarlo.**
 
@@ -149,5 +157,8 @@ interpretar. Ya se retiraron cuatro campos por esto: sumaban 1,4 MB.
 | [`ARQUITECTURA.md`](ARQUITECTURA.md) | Dónde vive cada cosa y por qué. **Lectura obligatoria.** |
 | [`SALUD-CODIGO.md`](SALUD-CODIGO.md) | Informe de CodeScene y hoja de ruta |
 | [`FUENTE-PROPIA.md`](FUENTE-PROPIA.md) | El contrato de «Mi enlace» |
+| [`PELICULAS-JUNTOS.md`](PELICULAS-JUNTOS.md) | Nuestras películas: preparar el PC y R2, sincronizar, Ver juntos |
+| [`VIMEUS-JUNTOS.md`](VIMEUS-JUNTOS.md) | Qué se puede y qué no con el reproductor de Vimeus |
+| [`EMPAQUETADO.md`](EMPAQUETADO.md) | Instalar la app en la tele (Tizen y Android TV) |
 | [`SEGURIDAD.md`](SEGURIDAD.md) | Qué se protege, qué **no**, y por qué |
-| `equipo/<nombre>.md` | La memoria de cada agente |
+| `equipo/<nombre>.md` | La memoria de cada rol. `reproduccion.md` y `epg-guia.md` son de `canales` |

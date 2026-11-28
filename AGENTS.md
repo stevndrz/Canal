@@ -38,12 +38,13 @@ explícale en simple qué haces y por qué, y dile si hay una forma mejor.
 Un rol es un papel, no una rama. Si te dicen «Rol: X» (o «eres el agente X»),
 lee **entera** su definición en `.claude/agents/X.md` y su memoria en
 `docs/equipo/X.md` antes de tocar nada, y quédate en su zona. Al terminar,
-anota en su memoria qué hiciste, qué decidiste y qué quedó pendiente.
+actualiza su memoria: estado actual, decisiones tomadas, trampas conocidas
+y pendientes. Corrige lo que cambió; no es un diario (ver `docs/EQUIPO.md`).
 
 | Rol | Zona | Memorias extra |
 |---|---|---|
-| `canales` | Tele en directo: `livetv/`, reproductores, M3U, EPG | `reproduccion.md`, `datos-m3u.md`, `epg-guia.md` |
-| `catalogo` | Películas, series, ficha, proveedores, Mi enlace | `fuente-propia.md` |
+| `canales` | Tele en directo: `livetv/`, reproductores, M3U, EPG | `reproduccion.md`, `epg-guia.md` |
+| `catalogo` | Películas, series, ficha, proveedores, Mi enlace | |
 | `diseno` | Cómo se ve todo. **Único que edita `shell.css` y `globals.css`** | |
 | `calidad` | Pruebas, CI, código muerto, refactors **sin cambiar comportamiento** | |
 | `config-seguridad` | Credenciales, cabeceras, CSP, `next.config.ts` | |

@@ -29,9 +29,12 @@ src/
 ├── app/                      Rutas de Next (App Router)
 │   ├── layout.tsx            Fuente, metadatos, <html>
 │   ├── page.tsx              Inicio. Server Component: descarga M3U y EPG
-│   ├── peliculas/            Catálogo y ficha de un título
+│   ├── peliculas/ · series/ · anime/   Catálogo y ficha de un título
+│   ├── api/                  canales, guia, buscar, stream, salud, pusher
 │   ├── globals.css           Tokens, restablecimientos, foco, pantallas propias
-│   └── shell.css             El armazón visual: barra, rieles, tarjetas, canales
+│   ├── shell.css             El armazón visual y los tokens de color
+│   ├── ui.css                Las primitivas de components/ui/
+│   └── catalogo.css          Cine y series: portada, búsqueda, ficha
 │
 ├── components/
 │   ├── shell/                Cromo común (barra superior)
@@ -39,7 +42,7 @@ src/
 │   ├── media/                Tarjeta y riel, compartidos por todas las pantallas
 │   ├── livetv/               La pantalla de Canales y su fila
 │   ├── catalog/              Ficha de película, selector de servidor, buscador
-│   ├── player/               Controles del reproductor
+│   ├── player/               Controles, rótulo y guía del reproductor
 │   ├── stream-player.tsx     Directo (hls.js / mpegts.js)
 │   ├── native-player.tsx     Enlace propio (<video> nuestro, audio y subtítulos)
 │   └── fullscreen-player.tsx Pantalla completa
@@ -47,7 +50,8 @@ src/
 ├── hooks/                    Estado con ciclo de vida (foco, cast, fuentes)
 ├── lib/                      Lógica pura: sin React, sin DOM, sin red donde se pueda
 │   ├── config.ts             ⭐ Configuración pública (la de servidor: config.server.ts)
-│   ├── channels.ts           Filtrar, agrupar y numerar canales
+│   ├── channels.ts           Zapeo, canal de arranque, canales de casa
+│   ├── numeracion.ts         El número de cada canal (fijos + bloque por región)
 │   ├── categories.ts         A qué categoría pertenece un canal
 │   ├── m3u.ts                Descargar e interpretar la lista
 │   ├── epg.ts                Guía XMLTV
@@ -56,6 +60,7 @@ src/
 │   ├── reproduccion/         Qué librería reproduce cada enlace
 │   ├── catalog/              TMDB, proveedores de iframe, catálogo propio
 │   ├── fuente-propia/        Mi enlace: clasificar URLs, leer magnets
+│   ├── ver-juntos/           La sala: mensajes, conexión, reloj, historial
 │   ├── resolvers/            Contrato de /api/stream (tipos compartidos)
 │   ├── parrilla.ts           Las cuentas de la guía en rejilla
 │   └── progreso.ts           Por dónde iba cada cosa que se estaba viendo
@@ -82,13 +87,15 @@ Las variables `NEXT_PUBLIC_*` se escriben **literalmente**, nunca con índice
 calculado: Next las sustituye en tiempo de compilación buscando el texto
 exacto, así que `process.env[clave]` se quedaría vacío en el navegador.
 
-### 2. Dos hojas de estilo, con un reparto claro
+### 2. Las hojas de estilo, con un reparto claro
 
 - **`shell.css`** — lo que se repite en todas las pantallas: barra, rieles,
   tarjetas, encabezados, rejillas, Canales, teléfono.
 - **`globals.css`** — tokens de Tailwind, restablecimientos de elemento,
   sistema de foco, y las pantallas propias (ficha, Mi enlace, ajustes,
-  reproductor, buscador, categorías).
+  reproductor, buscador, categorías). Importa a las otras tres.
+- **`ui.css`** y **`catalogo.css`** — las primitivas de `components/ui/` y
+  Cine y series. Sin capa, solo tokens de `shell.css`.
 
 **El orden de capas no es cosmético.** En CSS una regla *sin capa* gana a
 cualquier regla *en capa*, pase lo que pase con la especificidad. Tailwind
