@@ -1,1 +1,0 @@
-# Memoria: Agente fuente-propia
