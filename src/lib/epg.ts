@@ -21,13 +21,7 @@ export interface EpgGuide {
   // Normaliza nombre de canal -> id XMLTV. Sirve de respaldo cuando la
   // lista M3U no trae tvg-id (caso común en listas públicas grandes).
   idByName: Map<string, string>;
-  /**
-   * `pais|nombre` → id XMLTV, con el nombre ya limpio de lo que las guías le
-   * cuelgan: «Canal 7 - Televisiete.gt» se guarda como `gt|canal7`. Va aparte
-   * y con el país delante porque, limpio, «Canal 7» hay en cinco países: solo
-   * se usa cuando el canal de la lista es de ese mismo país. Varios ids por
-   * clave: al juntar guías, dos pueden limpiar al mismo nombre.
-   */
+  /** `pais|nombre` limpio → ids XMLTV: «Canal 7» hay en cinco países, así que solo casa en el mismo. */
   idPorPais: Map<string, string[]>;
 }
 
@@ -42,22 +36,13 @@ const MAX_CHANNELS = 50_000;
 /** Cuánto se reutiliza la guía ya interpretada antes de volver a descargarla. */
 const EPG_CACHE_MS = 10 * 60 * 1000;
 
-/**
- * Corto a propósito: los horarios son un adorno y la lista tiene que salir
- * aunque el EPG no conteste. Muchas listas apuntan a servicios gratuitos que se
- * duermen medio minuto. Un fallo se cachea igual que un acierto.
- */
+/** Corto: la guía es un adorno y la lista tiene que salir aunque no conteste. Un fallo se cachea igual. */
 const EPG_TIMEOUT_MS = 5000;
 
 /** Interpretar un XMLTV de miles de canales cuesta, y cambia cada pocos minutos. */
 const cachedEpg = new Map<string, { guide: EpgGuide | null; expiresAt: number }>();
 
-/**
- * `deLaLista` es una diferencia de confianza, no de forma: `false` la puso
- * quien despliega en `EPG_URL` y puede apuntar donde quiera, incluida la red
- * local; `true` venía dentro del M3U y **la eligió quien controla esa lista**,
- * que con una lista pública no es quien despliega. Solo esa se comprueba.
- */
+/** `deLaLista`: la eligió quien controla la lista, no quien despliega; solo esa se comprueba. */
 export async function fetchEpg(url: string, deLaLista = false): Promise<EpgGuide | null> {
   const guardada = cachedEpg.get(url);
   if (guardada && guardada.expiresAt > Date.now()) return guardada.guide;
@@ -73,20 +58,13 @@ export interface FuenteDeGuia {
   deLaLista: boolean;
 }
 
-/**
- * Descarga varias guías a la vez y las junta en una. Ninguna puede tumbar a
- * las demás: la que falle o no conteste a tiempo simplemente no aporta.
- */
+/** Varias guías a la vez; la que falle no tumba a las demás. */
 export async function fetchGuias(fuentes: readonly FuenteDeGuia[]): Promise<EpgGuide | null> {
   const guias = await Promise.all(fuentes.map((f) => fetchEpg(f.url, f.deLaLista)));
   return combinarGuias(guias.filter((g): g is EpgGuide => g !== null));
 }
 
-/**
- * Junta guías **sin mezclar canales**: si dos traen el mismo id, manda la
- * primera entera. Mezclar los programas de dos fuentes del mismo canal daría
- * solapes (cada una corta los programas a su manera).
- */
+/** Sin mezclar canales: con el mismo id manda la primera, o los programas se solaparían. */
 export function combinarGuias(guias: readonly EpgGuide[]): EpgGuide | null {
   if (guias.length === 0) return null;
   if (guias.length === 1) return guias[0];
@@ -102,11 +80,8 @@ export function combinarGuias(guias: readonly EpgGuide[]): EpgGuide | null {
 }
 
 /**
- * Solo mira el texto. **No resuelve DNS**, así que un nombre público cuyo
- * registro A apunte a `10.0.0.5` pasa, y el reenlace de DNS también; cerrarlo
- * de verdad exige fijar la IP resuelta en la conexión, y `fetch` no deja
- * hacerlo sin un agente propio. Lo que zanja el asunto es poner `EPG_URL`, y
- * entonces el `url-tvg` de la lista no se usa.
+ * Solo mira el texto, no resuelve DNS: un nombre público que apunte a una IP interna pasa.
+ * Lo que lo zanja es poner `EPG_URL`, y entonces el `url-tvg` de la lista no se usa.
  */
 function hostInterno(hostname: string): boolean {
   // IPv6 llega entre corchetes en `hostname`; se quitan para poder mirarlo.
@@ -135,13 +110,7 @@ function hostInterno(hostname: string): boolean {
 }
 
 async function downloadAndParseEpg(url: string, deLaLista: boolean): Promise<EpgGuide | null> {
-  /**
-   * Solo `https:`. Es el ÚNICO punto donde contenido remoto —el `url-tvg` de
-   * dentro del M3U— decide a dónde sale una petición del servidor: quien
-   * controle esa lista tendría si no un primitivo de petición saliente, y los
-   * títulos que devuelva se pintan en la guía. El riesgo aparece al apuntar
-   * `M3U_URL` a una lista pública, que es lo que invita a hacer el README.
-   */
+  /** Solo `https:`: aquí el `url-tvg` de una lista ajena decide a dónde sale el servidor. */
   let destino: URL;
   try {
     destino = new URL(url);
@@ -154,11 +123,7 @@ async function downloadAndParseEpg(url: string, deLaLista: boolean): Promise<Epg
     return null;
   }
 
-  /**
-   * `https:` sola no basta: dentro de https queda toda la red interna. Y no es
-   * ciego del todo — lo que responda se interpreta como XMLTV y **sus títulos
-   * se pintan en la guía**, así que parte del contenido vuelve a verse.
-   */
+  /** Dentro de https queda la red interna, y sus títulos se pintarían en la guía. */
   if (deLaLista && hostInterno(destino.hostname)) {
     console.error(
       `❌ Guía EPG rechazada: la lista M3U apunta a una dirección interna — ${paraRegistro(url)}. ` +
@@ -230,13 +195,7 @@ function extractTitle(inner: string): string {
 }
 
 // Formato XMLTV: YYYYMMDDHHmmss seguido de un offset opcional (+HHMM/-HHMM).
-/**
- * Una marca de tiempo de XMLTV a milisegundos.
- *
- * El formato es `20260821183000 -0600`: catorce dígitos y, opcionalmente, un
- * desfase horario. Sin desfase se interpreta como UTC, que es lo que hacen los
- * lectores de XMLTV cuando la guía no lo dice.
- */
+/** `20260821183000 -0600` a milisegundos; sin desfase, UTC, como el resto de lectores XMLTV. */
 function parseXmltvTime(value: string): number | null {
   const match = value.trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?$/);
   if (!match) return null;
@@ -254,14 +213,7 @@ function desfaseEnMs(tz: string | undefined): number {
   return signo * minutos * 60_000;
 }
 
-/**
- * Interpreta una guía XMLTV, en dos pasadas separadas porque son dos trabajos:
- * el índice de **nombre → id** y la lista de programas por canal.
- *
- * Con expresiones regulares y no con un analizador de XML a propósito: estas
- * guías pesan decenas de megabytes y montar un DOM para sacar cuatro atributos
- * por nodo costaría más memoria de la que tiene un televisor.
- */
+/** Con regex y no con un parser XML: son decenas de MB y un DOM no cabe en la memoria de una tele. */
 export function parseXmltv(xml: string): EpgGuide {
   const { idPorNombre, idPorPais } = indexarCanales(xml);
   return {
@@ -277,25 +229,14 @@ function paisDelId(id: string): string {
   return match ? match[1].toLowerCase() : "";
 }
 
-/**
- * Las formas limpias de un nombre de guía, para emparejar con el de la lista:
- * sin el país del final, sin lo que va tras « - » y sin paréntesis.
- * «Canal 7 - Televisiete.gt» → «Canal 7 - Televisiete», «Canal 7».
- */
+/** Sin país, sin lo que va tras « - » y sin paréntesis, para casar con el nombre de la lista. */
 export function nombresLimpios(nombre: string): string[] {
   const sinPais = nombre.replace(/\.[a-z]{2}$/i, "").replace(/\./g, " ").trim();
   const formas = [sinPais, sinPais.split(" - ")[0], sinPais.replace(/\s*\([^)]*\)/g, "")];
   return [...new Set(formas.map((f) => f.trim()).filter(Boolean))];
 }
 
-/**
- * Nombre normalizado → id de canal.
- *
- * Hace falta porque la mayoría de listas M3U públicas no traen `tvg-id`, así
- * que la única forma de emparejar un canal con su guía es por el nombre.
- * **Gana el primero**: una guía puede declarar varios `display-name` para el
- * mismo canal, y el primero es el principal.
- */
+/** Casi ninguna lista trae `tvg-id`: se empareja por nombre. Gana el primer `display-name`, el principal. */
 function indexarCanales(xml: string): { idPorNombre: Map<string, string>; idPorPais: Map<string, string[]> } {
   const idPorNombre = new Map<string, string>();
   const idPorPais = new Map<string, string[]>();
@@ -353,13 +294,7 @@ function indexarProgramas(xml: string): EpgByChannel {
   return porCanal;
 }
 
-/**
- * Un `<programme>`, o `null` si le falta algo imprescindible.
- *
- * Sin canal, sin horas o sin título no se puede pintar nada: se descarta en
- * vez de guardar una entrada a medias que luego habría que comprobar en cada
- * sitio donde se lee.
- */
+/** Sin canal, horas o título se descarta, en vez de guardar algo a medias. */
 function leerPrograma(
   atributos: string,
   interior: string
@@ -373,13 +308,7 @@ function leerPrograma(
   return { canalId, programa: { title, start, stop } };
 }
 
-/**
- * Todas las listas de programas que pueden ser de este canal, de la más
- * segura a la menos: id exacto, id sin la señal, nombre, nombre limpio con
- * país. Devuelve todas y no la primera porque, con varias guías juntas, una
- * puede traer el canal con programas viejos y otra con los de hoy: quien
- * llama se queda con la primera que diga algo del momento pedido.
- */
+/** Todas las candidatas de más a menos segura: con varias guías, una puede traer programas viejos. */
 function candidatos(guide: EpgGuide, tvgId: string, channelName: string): EpgProgramme[][] {
   const encontrados: EpgProgramme[][] = [];
   const anadir = (id: string | undefined) => {
@@ -412,13 +341,7 @@ function candidatos(guide: EpgGuide, tvgId: string, channelName: string): EpgPro
   return encontrados;
 }
 
-/**
- * Lo que consume la parrilla: `getEpgEntry` responde «ahora y después», que
- * basta para una fila, pero una rejilla necesita varias horas de golpe.
- *
- * Cuenta **todo lo que toca la franja**, no solo lo que empieza dentro: el
- * programa que arrancó a las 19:30 sigue en pantalla a las 20:00.
- */
+/** Para la parrilla: todo lo que toca la franja, también lo que empezó antes. */
 export function programasEnFranja(
   guide: EpgGuide,
   tvgId: string,

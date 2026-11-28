@@ -1,11 +1,4 @@
-/**
- * Cómo se escriben los números del catálogo: como en Guatemala.
- *
- * En Guatemala (y en México y Centroamérica) el decimal va con punto y los
- * miles con coma: «6.5» y «4,816». Con el «es» genérico salía «6,5», como en
- * España, al lado de «4,816 canales» en la misma pantalla. Todas las cifras
- * de la app usan `es-GT`.
- */
+/** Números como en Guatemala (`es-GT`): «6.5» y «4,816», no «6,5» como en España. */
 const NOTA = new Intl.NumberFormat("es-GT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** «6.5»: una nota de TMDB (0–10) con un decimal. */

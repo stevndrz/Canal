@@ -1,25 +1,6 @@
 /**
- * Imagen en imagen (PiP): el vídeo en una ventanita que flota sobre las demás
- * apps mientras se hace otra cosa.
- *
- * Hay dos vías y hacen falta las dos:
- *
- * - **La estándar** (`requestPictureInPicture`): Chrome, Edge, Android y
- *   Safari de Mac.
- * - **La de WebKit** (`webkitSetPresentationMode`): Safari de iPhone y iPad.
- *   Solo con la estándar, en el iPhone el botón no hacía nada.
- *
- * Antes el botón salía también donde no hay ninguna de las dos (Firefox, las
- * teles con Chromium viejo): un botón que no hace nada. Ahora solo sale si
- * alguna de las dos existe de verdad.
- *
- * **Salvo en la app instalada de iPhone y iPad.** Ahí iOS no da imagen en
- * imagen, aunque la misma página la tenga en Safari (fallo de WebKit 303885,
- * abierto). Y engaña: `pictureInPictureEnabled` dice que sí y la petición
- * falla después. Ver `pipVetadaPorIOS`.
- *
- * Sin React a propósito: así se prueba con objetos de mentira y lo usan igual
- * el reproductor propio y el del directo (`use-imagen-en-imagen.ts`).
+ * PiP por la vía estándar o la de WebKit (iPhone); el botón solo sale si alguna existe.
+ * En la app instalada de iOS no hay PiP aunque diga que sí (WebKit 303885): `pipVetadaPorIOS`.
  */
 
 /** Lo que se usa de un `<video>`, incluidas las extensiones de WebKit. */
@@ -64,12 +45,7 @@ export interface AparatoPip {
   instalada: boolean;
 }
 
-/**
- * ¿Es la app instalada en la pantalla de inicio de un iPhone o un iPad? Ahí no
- * hay imagen en imagen: el botón no sirve, y al intentarlo (o al salir de la
- * app con un vídeo en pantalla completa) iOS lo rechaza y el vídeo se queda
- * en pausa. El iPad se presenta como un Mac, pero con pantalla táctil.
- */
+/** App instalada en iPhone/iPad: ahí iOS rechaza PiP y deja el vídeo en pausa. El iPad dice ser un Mac táctil. */
 export function pipVetadaPorIOS(aparato: AparatoPip): boolean {
   const esIOS =
     /iPhone|iPad|iPod/.test(aparato.userAgent) || (/Macintosh/.test(aparato.userAgent) && aparato.maxTouchPoints > 1);
@@ -88,16 +64,7 @@ export function estaEnImagenEnImagen(video: VideoPip | null, doc: DocumentoPip):
   return doc.pictureInPictureElement === video || video.webkitPresentationMode === "picture-in-picture";
 }
 
-/**
- * Entra o sale. Tiene que llamarse desde el toque o el clic (el navegador
- * exige un gesto) y con el vídeo ya cargando: sin metadatos, la estándar
- * rechaza la petición.
- *
- * Con WebKit disponible (Safari) va primero por WebKit, y en el mismo turno
- * del toque. Antes se probaba la estándar y WebKit solo si aquella fallaba,
- * pero eso ya era después de un `await`: Safari daba el gesto por terminado y
- * rechazaba también la segunda.
- */
+/** Desde el gesto y con metadatos. En Safari, WebKit primero y en el mismo turno: tras un `await` ya no hay gesto. */
 export async function alternarImagenEnImagen(video: VideoPip, doc: DocumentoPip): Promise<void> {
   if (estaEnImagenEnImagen(video, doc)) {
     if (doc.pictureInPictureElement === video && doc.exitPictureInPicture) await doc.exitPictureInPicture();

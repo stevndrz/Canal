@@ -1,9 +1,4 @@
-/**
- * Las decisiones puras de transmitir a una TV, fuera de `use-cast.ts` por lo
- * mismo que `motor.ts` salió de `stream-player.tsx`: se pueden probar sin
- * componente, sin SDK y sin un Chromecast delante. Que no se pudieran probar
- * es parte de por qué esto se «arregló» dos veces sin arreglarse.
- */
+/** Decisiones puras de transmitir, para probarlas sin SDK ni Chromecast. */
 
 /** Lo que se le declara al receptor sobre un medio HLS. */
 export interface FormatoHls {
@@ -11,12 +6,7 @@ export interface FormatoHls {
   video: string;
 }
 
-/**
- * Tipo de contenido para el receptor.
- *
- * Casi toda la lista es HLS, pero mandar `x-mpegurl` para un MPD hace que el
- * receptor lo rechace, y ese rechazo es justo lo que dejaba la sesión colgada.
- */
+/** `x-mpegurl` para un MPD hace que el receptor lo rechace y la sesión quede colgada. */
 export function tipoDeContenido(url: string): string {
   const ruta = url.split("?")[0].toLowerCase();
   if (ruta.endsWith(".mpd")) return "application/dash+xml";
@@ -30,16 +20,7 @@ export function esHls(tipoContenido: string): boolean {
   return tipoContenido === "application/x-mpegurl";
 }
 
-/**
- * Contenedor de los fragmentos HLS, para el receptor. **La pieza que faltaba
- * para las listas IPTV**: el receptor de Google (CAF) no adivina el contenedor,
- * así que con fragmentos MPEG-2 TS —lo que usa casi toda lista IPTV— sin
- * declarar, la carga falla con `load_failed`. Desde el sofá: sale el selector,
- * eliges la tele, y no pasa nada.
- *
- * Los enums no están en todas las versiones del SDK; los literales de respaldo
- * son los que el receptor espera igualmente.
- */
+/** El receptor no adivina el contenedor: sin declarar TS, las listas IPTV fallaban con `load_failed`. */
 export function formatoHls(
   enumSegmento?: Record<string, string>,
   enumVideo?: Record<string, string>,
@@ -56,16 +37,7 @@ export function esCancelacion(error: unknown): boolean {
   return /cancel/i.test(codigo);
 }
 
-/**
- * Traduce un fallo del SDK a algo que se pueda leer desde el sofá.
- *
- * Antes todo error acababa en la misma frase genérica y el motivo real solo
- * existía en la consola — que en una tele o en un teléfono no se abre. Sin el
- * código no hay forma de distinguir «esta pantalla no soporta el formato» de
- * «se cayó la red», que se arreglan de maneras distintas. El código va detrás
- * del mensaje, entre paréntesis, para poder decirlo por teléfono a quien
- * pueda hacer algo con él.
- */
+/** Con el código entre paréntesis: sin él no se distingue formato de red, y en la tele no hay consola. */
 export function describirErrorCast(error: unknown): string {
   const fallo = error as { code?: string; description?: string | null } | null;
   const codigo = fallo?.code ?? "";
@@ -85,29 +57,10 @@ export function describirErrorCast(error: unknown): string {
   return detalle ? `${base} (${detalle})` : base;
 }
 
-/**
- * En qué punto está Google Cast, sin las cadenas del SDK.
- *
- * `sin-pantallas` no es «desconectado»: es «Google Cast no tiene nada que
- * decir aquí», y eso importa porque AirPlay puede estar emitiendo por su
- * cuenta en ese mismo momento.
- */
+/** `sin-pantallas` no es «desconectado»: AirPlay puede estar emitiendo. */
 export type EstadoCast = "sin-pantallas" | "no-conectado" | "conectando" | "conectado";
 
-/**
- * ¿Sigue habiendo emisión después de un cambio de estado del SDK?
- *
- * **`conectado` NO significa que se esté viendo algo en la tele.** Significa
- * que el teléfono habló con el Chromecast. Confundir las dos cosas es lo que
- * dejaba el botón inservible: si la conexión se establecía y la carga del
- * canal fallaba, el botón pasaba a «Dejar de transmitir» sin haber transmitido
- * nada, y el siguiente toque cerraba una sesión muerta en lugar de volver a
- * abrir el selector de pantallas. Desde fuera, el botón había dejado de
- * funcionar y solo recargar la página lo devolvía a la vida.
- *
- * Así que la emisión solo se **enciende** cuando `loadMedia` termina bien.
- * Esta función únicamente decide cuándo se apaga.
- */
+/** `conectado` no es «se ve en la tele»: la emisión se enciende al terminar `loadMedia`; aquí solo se apaga. */
 export function emisionTrasEstado(emitiendo: boolean, estado: EstadoCast): boolean {
   // Google Cast no manda aquí: no se toca lo que haya puesto AirPlay.
   if (estado === "sin-pantallas") return emitiendo;

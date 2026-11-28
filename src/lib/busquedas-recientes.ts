@@ -1,10 +1,4 @@
-/**
- * Las últimas búsquedas de este aparato, para volver a ellas de un toque.
- *
- * Viven en `localStorage` como el tamaño de texto (`tamano-texto.ts`): son de
- * quien usa este aparato, no de la familia entera, y no merecen servidor.
- * La lógica es pura y se prueba aparte; lo del navegador va al final.
- */
+/** Últimas búsquedas de este aparato, en `localStorage`: son de quien lo usa, no de la familia. */
 export const CLAVE_BUSQUEDAS = "canalcasa:busquedas";
 
 /** Cuántas se recuerdan: las que caben en dos líneas de fichas. */
@@ -38,11 +32,7 @@ export function interpretarBusquedas(crudo: string | null): string[] {
 
 const EVENTO = "canalcasa:busquedas";
 
-/**
- * Para `useSyncExternalStore`: el texto guardado tal cual. Se devuelve la
- * cadena y no la lista porque la instantánea tiene que ser estable entre
- * lecturas; quien la usa la interpreta con `useMemo`.
- */
+/** La cadena tal cual: la instantánea de `useSyncExternalStore` tiene que ser estable. */
 export function leerBusquedasCrudas(): string | null {
   try {
     return localStorage.getItem(CLAVE_BUSQUEDAS);

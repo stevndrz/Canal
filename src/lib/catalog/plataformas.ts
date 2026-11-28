@@ -1,16 +1,6 @@
-/**
- * Las plataformas de «Explorar por plataforma» y el logo del título del
- * héroe. Lógica pura: sin red ni React, para poder probarla.
- */
+/** Plataformas de «Explorar por plataforma» y logo del héroe, en lógica pura. */
 
-/**
- * Las que se ofrecen, en este orden, si TMDB dice que existen en Guatemala.
- *
- * Lista cerrada a propósito: `/watch/providers` devuelve más de cien
- * (tiendas de alquiler, canales de nicho, duplicados «con anuncios»), y una
- * fila de cien logos no se recorre con un mando. Los ids son los de TMDB; Max
- * tiene dos (1899 el nuevo y 384 el de HBO Max) según la región.
- */
+/** Lista cerrada: TMDB devuelve más de cien y no se recorren con mando. Max tiene dos ids. */
 export const PLATAFORMAS: readonly { id: number; nombre: string }[] = [
   { id: 8, nombre: "Netflix" },
   { id: 119, nombre: "Prime Video" },
@@ -40,11 +30,7 @@ export interface ProveedorTmdb {
   logo_path?: string | null;
 }
 
-/**
- * Cruza lo que TMDB tiene en la región con la lista curada: solo las
- * conocidas, en el orden de la lista, sin repetir nombre (si llegan los dos
- * ids de Max, gana el primero).
- */
+/** Solo las conocidas, en el orden de la lista y sin repetir nombre (si llegan los dos Max, gana el primero). */
 export function plataformasDeLaRegion(proveedores: readonly ProveedorTmdb[]): Plataforma[] {
   const porId = new Map(proveedores.map((p) => [p.provider_id, p]));
   const vistas = new Set<string>();
@@ -64,11 +50,7 @@ export function plataformaValida(valor: string | undefined | null): number | nul
   return Number.isInteger(id) && PLATAFORMAS.some((p) => p.id === id) ? id : null;
 }
 
-/**
- * El trozo de consulta de `/discover` para filtrar por plataforma: solo por
- * suscripción (`flatrate`) o gratis, no alquiler ni compra — lo que se quiere
- * saber es «qué puedo ver con lo que ya pago».
- */
+/** Solo suscripción o gratis: «qué puedo ver con lo que ya pago». */
 export function consultaDePlataforma(id: number | null): string {
   if (id === null) return "";
   return `&with_watch_providers=${id}&watch_region=${REGION_PLATAFORMAS}&with_watch_monetization_types=flatrate|free|ads`;
@@ -81,12 +63,7 @@ export interface LogoTmdb {
   vote_average?: number;
 }
 
-/**
- * El logo del título para el héroe: en español, o sin idioma (los que son
- * solo dibujo). Nunca en otro idioma: un «The Dark Knight» encima de una
- * sinopsis en español se lee como un error. Sin ninguno válido, `null` y el
- * héroe pinta el título en texto, como siempre.
- */
+/** En español o sin idioma, nunca en otro: un logo en inglés sobre una sinopsis en español parece error. */
 export function elegirLogo(logos: readonly LogoTmdb[] | undefined): string | null {
   if (!logos?.length) return null;
   const mejor = (lista: readonly LogoTmdb[]) =>

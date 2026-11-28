@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { girarAHorizontal, puedeGirar, soltarOrientacion } from "./orientacion";
 
-/**
- * Las pruebas corren en Node (ver `vitest.config.ts`): se monta a mano un
- * navegador mínimo con lo único que miran las guardas. Por defecto es el caso
- * que SÍ gira —un Android en la mano, con la pantalla completa ya concedida—,
- * y cada prueba rompe una sola condición para ver que basta para no girar.
- */
+/** Navegador mínimo a mano (Node). Por defecto el caso que gira; cada prueba rompe una condición. */
 const UA_ANDROID =
   "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36";
 const UA_IPHONE =

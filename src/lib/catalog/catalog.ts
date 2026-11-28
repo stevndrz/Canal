@@ -11,13 +11,7 @@ import type {
   ResolvedEpisode,
 } from "./types";
 
-/**
- * Combina el catálogo escrito a mano con los metadatos de TMDB.
- *
- * Regla en todo el módulo: **lo que el usuario escribe en catalog.json manda**.
- * TMDB solo rellena huecos. Así se puede corregir un título o poner el póster
- * de un doblaje concreto sin pelearse con la API.
- */
+/** Catálogo a mano + TMDB: lo escrito en `catalog.json` manda, TMDB solo rellena huecos. */
 
 const catalog = catalogData as CatalogItem[];
 
@@ -25,10 +19,7 @@ export function findCatalogItem(mediaType: MediaType, id: string): CatalogItem |
   const own = catalog.find((item) => item.id === id && item.mediaType === mediaType);
   if (own) return own;
 
-  // Las fichas que vienen de TMDB no están en el JSON: son miles y cambian
-  // solas. Se reconstruyen a partir del id (`tmdb-550`), que es todo lo que
-  // hace falta para pedir los datos y armar la URL del reproductor. Sin esto,
-  // cada tarjeta del catálogo daría 404 al abrirla.
+  // Las de TMDB no están en el JSON: se reconstruyen desde `tmdb-550`, o cada tarjeta daría 404.
   const tmdbId = tmdbIdFromCatalogId(id);
   return tmdbId ? { id, mediaType, tmdbId, source: { kind: "embed" } } : null;
 }
@@ -38,15 +29,7 @@ export async function resolveItem(item: CatalogItem): Promise<ResolvedCatalogIte
   return (await resolverFicha(item)).ficha;
 }
 
-/**
- * Como `resolveItem`, pero diciendo si de verdad se encontró el título.
- *
- * Un id `tmdb-N` cualquiera se acepta sin preguntar (ver `findCatalogItem`), y
- * si TMDB no lo tiene —o no contesta— la ficha salía titulada «Sin título»,
- * con un reproductor buscando algo que no existe. Sin título propio en
- * `catalog.json` y sin respuesta de TMDB, no hay nada que enseñar: la página
- * dice «No encontramos este título» y ofrece volver.
- */
+/** Dice si se encontró: sin título propio ni respuesta de TMDB, la ficha salía «Sin título». */
 export async function resolverFicha(
   item: CatalogItem,
 ): Promise<{ ficha: ResolvedCatalogItem; encontrada: boolean }> {
@@ -102,32 +85,12 @@ function groupByCollection(items: ResolvedCatalogItem[]): CatalogSection[] {
   return Array.from(groups, ([title, groupItems]) => ({ title, items: groupItems }));
 }
 
-/**
- * Todo lo que se pinta en /peliculas: primero lo escrito a mano, después el
- * catálogo de TMDB.
- *
- * El orden no es casual y es el mismo criterio de todo el módulo: **lo que tú
- * escribes manda**, así que tus colecciones salen arriba y el catálogo
- * automático va debajo, sin poder desplazarlas.
- *
- * Inicio la sigue usando tal cual —solo quiere las filas, y sin catálogo se
- * queda con los canales—; `/peliculas` usa `getCatalogo`, que además dice
- * POR QUÉ está vacío.
- */
+/** Lo escrito a mano arriba y TMDB debajo. `/peliculas` usa `getCatalogo`, que además dice por qué está vacío. */
 export async function getCatalogSections(): Promise<CatalogSection[]> {
   return (await getCatalogo()).filas;
 }
 
-/**
- * La pista para quien despliega va al registro del servidor, no a la
- * pantalla de quien mira: a la familia «falta TMDB_API_KEY» no le dice nada,
- * y en producción era un aviso amarillo de desarrollador en mitad del
- * catálogo. Aquí lo ve quien puede arreglarlo.
- *
- * Una vez por proceso y no en cada visita: Inicio también pide el catálogo,
- * y repetirlo en cada carga enterraba el resto del registro (y en `next dev`
- * encendía el aviso de errores en todas las pantallas).
- */
+/** La pista va al registro, una vez por proceso: en pantalla no le servía a la familia. */
 let sinClaveAvisado = false;
 function avisarSinClave() {
   if (sinClaveAvisado) return;
@@ -140,10 +103,7 @@ export interface Catalogo {
   estado: EstadoCatalogo;
 }
 
-/**
- * Las filas y el estado del catálogo. Ver `estado.ts` para qué significa cada
- * estado y por qué una lista vacía no bastaba para decirlo.
- */
+/** Filas y estado; una lista vacía no bastaba para decir por qué. Ver `estado.ts`. */
 export async function getCatalogo(seccion?: SeccionCatalogo): Promise<Catalogo> {
   const configurado = isTmdbConfigured();
   const [todas, rows] = await Promise.all([resolveCatalog(), fetchCatalogRows(seccion)]);
@@ -162,10 +122,7 @@ export async function getCatalogo(seccion?: SeccionCatalogo): Promise<Catalogo> 
   return { filas: [...groupByCollection(own), ...rows], estado };
 }
 
-/**
- * Episodios de una temporada. TMDB pone la estructura; el JSON puede
- * sobrescribir título, sinopsis o la fuente de cualquier episodio suelto.
- */
+/** TMDB pone la estructura; el JSON puede sobrescribir cualquier episodio suelto. */
 export async function resolveSeason(item: CatalogItem, season: number): Promise<ResolvedEpisode[]> {
   const overrides = new Map(
     (item.episodes ?? [])

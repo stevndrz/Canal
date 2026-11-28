@@ -1,15 +1,6 @@
-/**
- * Lo que la portada de la sala enseña de una película: sus audios, su
- * duración y su arte de TMDB. Funciones puras; la red va en los hooks.
- */
+/** Audios, duración y arte de una película para la portada; puro, la red va en los hooks. */
 
-/**
- * Los audios de un HLS, leídos de su `master.m3u8`.
- *
- * El catálogo de R2 no los apunta, y el script de subida los mete en el HLS
- * como `#EXT-X-MEDIA:TYPE=AUDIO,…,NAME="Inglés"`. Leer ese texto (unos pocos
- * cientos de bytes) da los nombres sin cargar la película.
- */
+/** Del `#EXT-X-MEDIA` del master: los nombres sin cargar la película. */
 export function audiosDelMaster(texto: string): string[] {
   const nombres: string[] = [];
   for (const linea of texto.split(/\r?\n/)) {
@@ -47,12 +38,7 @@ const comparable = (s: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-/**
- * De lo que devuelve `/api/buscar`, el arte de la película que se llama así.
- *
- * Solo películas, y primero la que coincide en título exacto: buscar
- * «Coco» trae también series y documentales con «Coco» en el nombre.
- */
+/** Solo películas y primero el título exacto: «Coco» trae series y documentales. */
 export function arteDe(resultados: unknown, titulo: string): Arte | null {
   if (!Array.isArray(resultados)) return null;
   const peliculas = (resultados as Resultado[]).filter((r) => r && r.mediaType === "movie");

@@ -14,28 +14,8 @@ import { publicConfig } from "@/lib/config";
 import { numerarCanales } from "@/lib/numeracion";
 
 /**
- * Cómo viajan los canales del servidor al navegador.
- *
- * La lista se serializa dentro del HTML de la portada: medido sobre el sitio
- * en vivo, **1,88 MB para 7.822 canales**, y la mitad no era información:
- *
- * | Campo                  | Peso    | Qué era                                |
- * |------------------------|---------|----------------------------------------|
- * | claves JSON repetidas  | ~850 KB | `\\"streamUrl\\":\\"` ×7.822, escapado dos veces |
- * | `streamUrl`            | 492 KB  | información de verdad                  |
- * | `logoUrl`              | 328 KB  | información de verdad                  |
- * | `name`                 | 111 KB  | información de verdad                  |
- * | `category`             |  93 KB  | **12 cadenas distintas, repetidas 7.822 veces** |
- * | `number`               |  30 KB  | **el cliente lo sobrescribe entero nada más llegar** |
- * | `id`                   |  30 KB  | **es `index + 1`: se deduce de la posición** |
- *
- * Así que el transporte deja de ser un objeto por canal y pasa a ser una
- * tupla: sin nombres de clave, sin lo deducible y con la categoría como índice
- * a una tabla que viaja una vez.
- *
- * `Channel` no cambia — solo cambia **lo que cruza el cable**. Encima de esto
- * va el recorte grande: un paquete no tiene por qué traerlos todos. Ver
- * `recortarPaquete`.
+ * Transporte de canales: tuplas sin nombres de clave ni lo deducible, con la categoría como
+ * índice. Las claves repetidas eran ~850 KB de los 1,88 MB. `Channel` no cambia.
  */
 
 /** Los datos de guía, que solo existen si hay EPG configurado. */
@@ -45,15 +25,8 @@ export type GuiaEmpaquetada = Pick<
 >;
 
 /**
- * Un canal, en el orden en que se empaqueta.
- *
- * El quinto hueco es polimorfo a propósito: sin guía es la URL de respaldo
- * (`string`) cuando la hay, y con guía es el objeto de guía. Con guía Y
- * respaldo, el respaldo va en el sexto. Así el canal normal sigue siendo
- * cuatro valores y el respaldo solo cuesta donde existe.
- *
- * El segundo hueco depende de la versión del paquete: en la 1 apunta a
- * `categorias`; en la 2, a `pares`. Ver `PaqueteCanales.v`.
+ * El quinto hueco es polimorfo: respaldo (`string`) sin guía, objeto de guía con ella.
+ * Así un canal normal son cuatro valores. El segundo hueco depende de `PaqueteCanales.v`.
  */
 export type CanalEmpaquetado =
   | [nombre: string, grupo: number, logoUrl: string, streamUrl: string]
@@ -61,70 +34,33 @@ export type CanalEmpaquetado =
   | [nombre: string, grupo: number, logoUrl: string, streamUrl: string, respaldo: string];
 
 /**
- * Tema y país de un grupo de canales, más la categoría de numeración.
- *
- * Es la forma de mandar el tema y el país **sin un campo nuevo por canal**
- * (decisión cerrada: cada campo viaja con cada uno de los 7.822). La tupla ya
- * tenía un hueco con un número —el índice de la categoría—; ahora ese número
- * apunta aquí, a una combinación que viaja una sola vez. En la lista por
- * defecto son unas quinientas combinaciones para 4.816 canales.
- *
- * La categoría vieja sigue dentro porque de ella salen el NÚMERO de canal y la
- * posición —y la posición es el `id` que guardan los favoritos—. Renumerar es
- * decisión del dueño (§2.5 del informe); hasta entonces no se mueve nada.
+ * Tema, país y categoría de numeración por grupo, sin un campo nuevo por canal.
+ * La categoría sigue porque de ella salen el número y la posición (el `id` de favoritos).
  */
 export type ParEmpaquetado = [tema: number, pais: string, categoria: number];
 
-/**
- * Lo que hace falta para reconstruir un canal que **no viaja solo**: en un
- * paquete recortado faltan canales por el camino, así que ni la posición ni el
- * número IPTV se pueden deducir y los dos viajan.
- *
- * Arrays paralelos y no dos huecos por tupla: así son mil bytes que solo
- * existen en el paquete pequeño y ni uno en el completo, que es el que pesa.
- */
+/** En un recorte no se deducen posición ni número, así que viajan; arrays paralelos, solo en el pequeño. */
 export interface RecorteCanales {
   /** Posición de cada canal dentro de la lista completa. De ahí sale el `id`. */
   posiciones: number[];
-  /**
-   * Cuántos canales de su categoría le preceden, más uno: la numeración vieja.
-   * Se sigue mandando para el JS de antes, que puede convivir unos minutos con
-   * este paquete por la caché del borde.
-   */
+  /** Numeración vieja, para el JS anterior que puede convivir con esto por la caché del borde. */
   ordinales: number[];
-  /**
-   * El número de cada canal del recorte con la numeración nueva
-   * (`numeracion.ts`). Hace falta la lista COMPLETA para calcularlo (el orden
-   * por nombre dentro de cada región), así que lo pone el servidor.
-   */
+  /** Numeración nueva (`numeracion.ts`); necesita la lista completa, así que la pone el servidor. */
   numeros?: number[];
 }
 
 export interface PaqueteCanales {
-  /**
-   * Versión del formato. Sin ella es la 1: el segundo hueco de cada tupla
-   * apunta a `categorias`. Con `2`, apunta a `pares`.
-   *
-   * `/api/canales` se cachea en el borde (cinco minutos, y hasta una hora
-   * sirviendo la copia vieja), así que un JS nuevo puede recibir un paquete
-   * viejo y al revés: `desempaquetarCanales` entiende los dos.
-   */
+  /** Sin ella es la 1. El borde cachea `/api/canales`, así que JS y paquete pueden ser de versiones distintas. */
   v?: 2;
   /** Las categorías de numeración, una sola vez. */
   categorias: string[];
-  /**
-   * Cuántos canales tiene cada categoría **en la lista completa**, aunque este
-   * paquete solo traiga unos pocos. Es lo que pinta la columna de categorías.
-   */
+  /** Recuento de la lista completa aunque el paquete traiga pocos. */
   cuentas: number[];
   /** v2: los temas que aparecen, una vez. `pares[i][0]` apunta aquí. */
   temas?: string[];
   /** v2: tema × país × categoría. El segundo hueco de cada tupla apunta aquí. */
   pares?: ParEmpaquetado[];
-  /**
-   * v2: cuántos canales de cada par hay **en la lista completa**. De aquí sale
-   * «Ver los 527 de Sudamérica» aunque solo hayan viajado doce.
-   */
+  /** v2: recuento por par en la lista completa («Ver los 527» con doce viajando). */
   cuentasPares?: number[];
   /** Cuántos canales hay en total en la lista completa. */
   total: number;
@@ -133,21 +69,10 @@ export interface PaqueteCanales {
   recorte?: RecorteCanales;
 }
 
-/**
- * Lo que hace falta de un canal para empaquetarlo. `tema` y `pais` los pone
- * `m3u.ts` y solo existen en el servidor; aquí `category` es todavía la
- * categoría de numeración.
- */
+/** `tema` y `pais` solo existen en el servidor; `category` aún es la de numeración. */
 export type CanalDeOrigen = Omit<Channel, "id" | "number"> & { tema?: string; pais?: string };
 
-/**
- * Del lado del servidor: objetos → tuplas.
- *
- * Las categorías salen de las que de verdad aparecen, no de `CATEGORY_ORDER`
- * entera: una lista M3U puede traer una categoría que no esté en el orden
- * conocido, y perderla al empaquetar cambiaría la clasificación. Lo mismo con
- * los temas y los pares.
- */
+/** Objetos → tuplas. Categorías, temas y pares salen de lo que aparece, para no perder ninguno desconocido. */
 export function empaquetarCanales(canales: CanalDeOrigen[]): PaqueteCanales {
   const indices = new Map<string, number>();
   const categorias: string[] = [];
@@ -207,20 +132,13 @@ export function empaquetarCanales(canales: CanalDeOrigen[]): PaqueteCanales {
   };
 }
 
-/**
- * La categoría de numeración de una tupla, sea cual sea la versión: en la 1
- * el hueco ES la categoría; en la 2 hay que pasar por el par.
- */
+/** En la v1 el hueco es la categoría; en la v2 se pasa por el par. */
 function categoriaDeTupla(paquete: PaqueteCanales, grupo: number): number {
   if (paquete.v === 2) return paquete.pares?.[grupo]?.[2] ?? -1;
   return grupo;
 }
 
-/**
- * Las categorías viejas que sí eran un tema, para entender un paquete v1. Las
- * demás —Guatemala, Español, Inglés, Internacional, General— decían de dónde
- * era el canal o nada, y ahí se pregunta al nombre.
- */
+/** Categorías v1 que eran un tema; las demás no lo decían y se pregunta al nombre. */
 const TEMA_DE_CATEGORIA_V1: Record<string, Tema> = {
   Deportes: "Deportes",
   Noticias: "Noticias",
@@ -264,32 +182,15 @@ function guiaDe(canal: CanalDeOrigen): GuiaEmpaquetada | undefined {
   return Object.keys(guia).length > 0 ? guia : undefined;
 }
 
-/**
- * Posición de una categoría dentro del orden conocido. Solo la usa el
- * respaldo de la numeración VIEJA (centenas por categoría), para un recorte
- * de un servidor anterior que aún no traiga `numeros`.
- *
- * Las que no estén en `CATEGORY_ORDER` van al final.
- */
+/** Solo para el respaldo de la numeración vieja; las desconocidas van al final. */
 function ordenDeCategoria(categoria: string): number {
   const indice = CATEGORY_ORDER.indexOf(categoria as (typeof CATEGORY_ORDER)[number]);
   return indice + 1 || CATEGORY_ORDER.length;
 }
 
 /**
- * Del lado del navegador: tuplas → `Channel[]`, numerando por el camino y en
- * **una sola pasada**. Antes eran dos, y la segunda clonaba los 7.822 objetos
- * enteros solo para reescribirles el número recién recibido.
- *
- * **El `id` que sale es el mismo con paquete completo y recortado**, y no es un
- * detalle: favoritos e historial se guardan por `id` en `localStorage`, así que
- * si el recorte cambiara la numeración cada favorito apuntaría a otro canal.
- *
- * **`category` sale con el TEMA** («Noticias», «Generalista»…), no con la
- * categoría de numeración: es lo que todas las pantallas enseñan junto al
- * canal, y la vieja enseñaba «Internacional» en la mitad de la lista. La de
- * numeración solo sirve para el número, y se usa aquí mismo. El país no tiene
- * campo: se apunta aparte con `anotarPais` (ver `origenes.ts`).
+ * Tuplas → `Channel[]` numerando en una sola pasada. El `id` es igual con paquete completo
+ * o recortado (los favoritos son ids). `category` sale con el tema.
  */
 /** Una cuenta por paquete: numerar ordena 4.816 nombres. */
 const NUMEROS_DEL_PAQUETE = new WeakMap<PaqueteCanales, number[]>();
@@ -358,35 +259,21 @@ export function desempaquetarCanales(paquete: PaqueteCanales): Channel[] {
   return canales;
 }
 
-/**
- * Los recuentos de la lista COMPLETA, colgados del array que devolvió
- * `desempaquetarCanales`. Inicio recibe los canales y no el paquete, y aun así
- * tiene que decir «Ver los 27 ›» con el recorte del HTML en la mano.
- */
+/** Colgados del array: Inicio recibe canales, no el paquete, y necesita «Ver los 27 ›». */
 const RECUENTOS_DE_LISTA = new WeakMap<Channel[], Map<string, number>>();
 
 export function recuentosDeLista(canales: Channel[]): Map<string, number> | undefined {
   return RECUENTOS_DE_LISTA.get(canales);
 }
 
-/**
- * Quedarse con unos pocos canales sin perder de vista la lista entera. Es el
- * recorte grande de peso: el HTML llevaba 7.822 canales para pintar unos 200.
- * El resto llega por `/api/canales`, cacheable en el borde.
- *
- * **No** se recortan `categorias`, `cuentas`, `pares` ni `total`: son pocos
- * números y son lo que hace que una sección diga «Ver los 527» y no «Ver los
- * 12».
- */
+/** Unos pocos canales sin perder los recuentos de la lista entera (son pocos números). */
 export function recortarPaquete(paquete: PaqueteCanales, posiciones: number[]): PaqueteCanales {
   const buscadas = new Set(
     posiciones.filter((posicion) => posicion >= 0 && posicion < paquete.canales.length),
   );
   const orden = [...buscadas].sort((a, b) => a - b);
 
-  // El ordinal hay que contarlo sobre la lista COMPLETA: es lo que da el número
-  // de canal, y contarlo sobre el recorte daría 101, 102, 103… para canales que
-  // en la lista de verdad son el 101, el 340 y el 512.
+  // El ordinal sobre la lista completa: sobre el recorte daría 101, 102… para el 101, 340 y 512.
   const ordinales = new Map<number, number>();
   const vistos = new Map<number, number>();
   paquete.canales.forEach(([, grupo], posicion) => {
@@ -413,14 +300,7 @@ export function recortarPaquete(paquete: PaqueteCanales, posiciones: number[]): 
   };
 }
 
-/**
- * Cuántos canales pintan de verdad las dos pantallas nada más abrir.
- *
- * Vive aquí, y no en cada componente, porque es **lo que el servidor decide
- * mandar**. Si Canales subiera sus filas por sección y esto se quedara atrás,
- * la lista abriría corta hasta que llegara el resto; con un solo sitio, no
- * puede pasar.
- */
+/** Lo que el servidor manda: en un solo sitio, para que las pantallas no pidan más de lo que viaja. */
 export const QUE_SE_PINTA: CanalesQuePintan = { porSeccion: 8, grupos: 6, porGrupo: 20 };
 
 export interface CanalesQuePintan {
@@ -434,23 +314,13 @@ export interface CanalesQuePintan {
   ademas?: number[];
 }
 
-/**
- * Margen por sección sobre `porSeccion`. Lo que va arriba depende de cosas que
- * el servidor no sabe —qué canales han caído en este aparato y bajan al final,
- * y que la casa se salta en su región—, así que se mandan unos pocos de más
- * para que la primera pantalla no abra con la sección corta.
- */
+/** Unos de más por sección: caídos y casa mueven el orden en el aparato y el servidor no lo sabe. */
 const HOLGURA_POR_SECCION = 4;
 
 /** Una sola cuenta por paquete: el paquete se reutiliza cinco minutos. */
 const POSICIONES_CALCULADAS = new WeakMap<PaqueteCanales, Map<string, number[]>>();
 
-/**
- * Las posiciones que las dos pantallas pintan al abrir, ni un canal más:
- * los de la casa, la cabeza de cada sección abierta de Canales y la de cada
- * riel de Inicio. Se ordenan con las MISMAS funciones que usan las pantallas
- * (`secciones-canales.ts`): si no, Inicio pediría canales que no viajaron.
- */
+/** Lo que se pinta al abrir, ordenado con las mismas funciones que las pantallas. */
 export function posicionesIniciales(
   paquete: PaqueteCanales,
   { porSeccion, grupos, porGrupo, ademas = [] }: CanalesQuePintan,
@@ -482,9 +352,7 @@ export function posicionesIniciales(
     for (const { posicion } of cabeza) posiciones.add(posicion);
   }
 
-  // Las secciones por tema de Canales (`TEMAS_DESTACADOS`), con el mismo
-  // orden y la misma holgura: de cualquier país, así que no las cubre lo de
-  // arriba.
+  // Las secciones por tema son de cualquier país: no las cubre lo de arriba.
   for (const tema of TEMAS_DESTACADOS) {
     const delTema = fichas.filter((item) => item.ficha.tema === tema);
     const cabeza = ordenarFichas(delTema, fichaDe, casa).slice(
@@ -505,11 +373,7 @@ export function posicionesIniciales(
   return resultado;
 }
 
-/**
- * Cuántos canales hay de cada cosa en la lista completa: por categoría de
- * numeración (como siempre) y, con un paquete v2, por región y tema con las
- * claves de `claveDeRecuento`.
- */
+/** Por categoría y, con v2, por región y tema (`claveDeRecuento`). */
 export function recuentosDe(paquete: PaqueteCanales): Map<string, number> {
   const recuentos = new Map(
     paquete.categorias.map((categoria, i) => [categoria, paquete.cuentas[i] ?? 0] as [string, number]),

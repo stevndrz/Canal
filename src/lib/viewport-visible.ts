@@ -1,27 +1,6 @@
 /**
- * Cuánto hay que mover las barras fijas del teléfono para que queden pegadas
- * a lo que de verdad se ve.
- *
- * Fallo de Safari en iOS 26 (Apple Developer Forums 800125, WebKit 300523):
- * tras abrir y cerrar el teclado —tocar «Buscar película o serie»—, el área
- * visible se queda desplazada dentro de la página (`visualViewport.offsetTop`
- * distinto de cero) y las barras `position: fixed`, que se anclan a la página
- * y no a lo visible, aparecen corridas: la de arriba a media pantalla y la de
- * abajo fuera. Lo vio el dueño en su iPhone.
- *
- * Una barra fija en lo alto de la página aparece en `-offsetTop` de lo
- * visible, así que basta con bajarla `offsetTop`. La de abajo, lo que falte
- * para que su borde coincida con el borde de abajo de lo visible.
- *
- * **Solo en ese caso.** Al principio se corregía siempre que lo visible se
- * moviera, y lo visible también se mueve cuando se tira de la página más allá
- * de su principio o de su final (el rebote de iOS): ahí Safari ya arrastra las
- * barras con la página, y corregirlas encima las dejaba flotando a media
- * pantalla —la de arriba tapando el contenido, la de abajo en el centro—. Lo
- * vio el dueño en su iPhone. Por eso ahora hace falta que haya habido teclado
- * (`trasTeclado`) y que la página no esté rebotando (`rebote`).
- *
- * Sin React ni DOM, para probarlo.
+ * Fallo de Safari iOS 26 (WebKit 300523): tras el teclado, `offsetTop` ≠ 0 y las barras fijas
+ * se corren. Solo tras teclado y sin rebote: corregir en el rebote las dejaba flotando.
  */
 export interface MedidasViewport {
   /** `visualViewport.offsetTop` */
@@ -32,10 +11,7 @@ export interface MedidasViewport {
   scale: number;
   /** `window.innerHeight` */
   innerHeight: number;
-  /**
-   * Hay un campo de texto con el foco, o lo hubo y la persona todavía no ha
-   * vuelto a mover la página. Fuera de eso no hay nada que corregir.
-   */
+  /** Hay un campo con foco, o lo hubo y no se ha vuelto a mover la página. */
   trasTeclado: boolean;
   /** La página está estirada más allá de su principio o de su final. */
   rebote: boolean;

@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GUION_ARRANQUE_PANTALLA } from "./tamano-texto";
 
-/**
- * El guion de arranque es una cadena que el navegador ejecuta tal cual, sin
- * compilador de por medio: un error de sintaxis ahí no lo ve `tsc` y deja la
- * app sin modo televisor. Se ejecuta aquí contra un documento de mentira.
- */
+/** El guion es una cadena que `tsc` no revisa: un error dejaría la app sin modo tele. */
 function ejecutar(userAgent: string, guardado: string | null) {
   const atributos: Record<string, string> = {};
   const documento = { documentElement: { setAttribute: (k: string, v: string) => (atributos[k] = v) } };

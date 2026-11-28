@@ -41,9 +41,7 @@ describe("servidoresConElTitulo", () => {
   });
 
   it("**si la petición falla, el servidor se queda**", async () => {
-    // A prueba de fallos abierta: un tiempo agotado o un bloqueo por IP no es
-    // una respuesta sobre el título. Esconder un servidor por un error de red
-    // sería peor que el problema que esto arregla.
+    // A prueba de fallos: un error de red no dice nada del título y no debe esconder un servidor.
     vi.stubGlobal("fetch", vi.fn(async () => {
       throw new Error("TimeoutError");
     }));

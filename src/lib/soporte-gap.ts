@@ -1,31 +1,10 @@
 /**
- * ¿Este navegador sabe separar con `gap` dentro de un flex?
- *
- * **El `gap` de flexbox es de Chromium 84.** El parque al que apunta esta app:
- *
- * | Sistema               | Chromium     | ¿`gap` en flex? |
- * |-----------------------|--------------|-----------------|
- * | webOS 4 / 5 / 6       | 53 / 68 / 79 | **no**          |
- * | Tizen 4.0 / 5.5 / 6.0 | 56 / 69 / 76 | **no**          |
- * | Tizen 6.5 / 7         | 85 / 94      | sí              |
- *
- * O sea: en los televisores de casa **todos los huecos de flex valen cero** y
- * los botones, las píldoras y los destinos de la barra se tocan entre sí. Hay
- * setenta y siete sitios así en el proyecto, y no se había visto nunca porque
- * no hay forma de probar en esos aparatos.
- *
- * `@supports` no sirve para averiguarlo: `gap` es válido para *grid* desde
- * mucho antes, así que un navegador sin `gap` en flex responde que sí lo
- * soporta. La única comprobación honesta es medirlo.
- *
- * Vive aparte del componente para poder ejecutarla contra un documento
- * simulado en las pruebas, sin navegador.
+ * `gap` en flex es de Chromium 84: en las teles de casa (webOS 4-6, Tizen 4-6) vale cero.
+ * `@supports` miente (vale para grid), así que se mide.
  */
 export function soportaGapEnFlex(documento: Document): boolean {
   const cuerpo = documento.body;
-  // Llamado antes de que exista el cuerpo no se puede medir nada. Se responde
-  // que sí: el respaldo solo AÑADE márgenes, y añadirlos de más en un
-  // navegador moderno se vería peor que no ponerlos en uno viejo.
+  // Sin cuerpo no se mide: se dice que sí, porque el respaldo solo añade márgenes.
   if (!cuerpo) return true;
 
   const caja = documento.createElement("div");

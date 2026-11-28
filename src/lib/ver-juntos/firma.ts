@@ -1,14 +1,7 @@
 import "server-only";
 import { createHmac } from "node:crypto";
 
-/**
- * Firma de suscripción a un canal privado de Pusher: HMAC-SHA256 de
- * `socket_id:canal` con el secreto de la app. Son tres líneas, así que no hace
- * falta el SDK de servidor de Pusher solo para esto.
- *
- * Vive fuera de la ruta porque un `route.ts` solo puede exportar los verbos
- * HTTP, y fuera de `sala.ts` porque eso lo importa el navegador.
- */
+/** HMAC-SHA256 de Pusher sin su SDK. Fuera de la ruta (solo exporta verbos) y de `sala.ts` (lo importa el navegador). */
 export function firmarCanal(secreto: string, socketId: string, canal: string, datosCanal?: string): string {
   // En un canal de presencia, quién eres (`channel_data`) entra en la firma:
   // así Pusher sabe que el nombre que enseña la sala lo puso el servidor.

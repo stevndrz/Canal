@@ -1,14 +1,4 @@
-/**
- * El estado del PC que sube las películas, visto desde cualquier aparato.
- *
- * Lo escribe el sincronizador en `peliculas/estado.json` del bucket
- * (`scripts/peliculas/sincronizar/lib/estado-publico.mjs`) y aquí solo se lee
- * y se pone en palabras: «Convirtiendo Buddy · 62 %», «Sincronizado hace
- * 5 min · 7,2 de 10 GB». Así se sabe sin ir al PC si la película ya casi está.
- *
- * Viene de fuera de la app, como el catálogo: lo que no tenga la forma
- * esperada se descarta entero.
- */
+/** El estado del PC que sube las películas, puesto en palabras; lo que no tenga forma se descarta. */
 
 export interface EstadoPc {
   /** Cuándo escribió el PC por última vez (ms). */
@@ -74,11 +64,7 @@ function gigas(bytes: number): string {
   return texto.replace(/\.0$/, "").replace(".", ",");
 }
 
-/**
- * Mientras trabaja, el PC escribe al menos una vez por minuto. Si lleva más
- * que esto callado a media película, es que se apagó o se cortó: decir
- * «Convirtiendo · 62 %» sería enseñar un dato muerto como si estuviera vivo.
- */
+/** Callado más de esto a media película, se apagó: no se enseña un dato muerto como vivo. */
 export const CALLADO_MS = 5 * 60_000;
 
 export interface FrasePc {

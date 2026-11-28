@@ -35,9 +35,7 @@ describe("claseDeEmision", () => {
   });
 
   it("coincide con `claseDeUrl` de Mi enlace en los casos compartidos", () => {
-    // Las dos clasifican por extensión y tienen que estar de acuerdo: si un
-    // día se separan, un mismo enlace se reproduciría distinto según por qué
-    // pantalla haya entrado.
+    // Si las dos se separan, un mismo enlace se reproduciría distinto según la pantalla.
     expect(claseDeEmision("https://a.com/v.m3u8")).toBe("hls");
     expect(claseDeEmision("https://a.com/v.mp4")).toBe("native");
   });
@@ -113,9 +111,7 @@ describe("fijarCalidad", () => {
 });
 
 describe("esFalloDeManifiesto", () => {
-  // Los textos son los valores de `Hls.ErrorDetails` en hls.js 1.7: si una
-  // versión nueva los cambiara, un canal muerto volvería a quedarse en
-  // «Conectando» para siempre.
+  // Son los textos de `Hls.ErrorDetails` 1.7: si cambian, un canal muerto vuelve a quedarse en «Conectando».
   it("reconoce los fallos del manifiesto: 404/CORS, tiempo agotado y lista rota", () => {
     expect(esFalloDeManifiesto("manifestLoadError")).toBe(true);
     expect(esFalloDeManifiesto("manifestLoadTimeOut")).toBe(true);

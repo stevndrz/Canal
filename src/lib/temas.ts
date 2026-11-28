@@ -1,26 +1,11 @@
 /**
- * De qué va un canal: su tema.
- *
- * Sustituye, para lo que se ENSEÑA, a la categoría de `categories.ts`. Aquella
- * mezclaba tres preguntas en una —¿de dónde es?, ¿en qué idioma?, ¿de qué
- * va?— y lo que no contestaba ninguna acababa en «Internacional»: 2.267
- * canales, casi la mitad de la lista, en un cajón que solo quería decir «no
- * sé». El país vive ahora en `origenes.ts`; aquí solo queda el tema.
- *
- * **La lista ya lo trae.** Las M3U de iptv-org llevan el tema en
- * `group-title` («News», «Sports», «Kids;Religious»…): tres de cada cuatro
- * canales lo dicen. Antes se ignoraba y se adivinaba con expresiones regulares
- * sobre el nombre. Ahora manda la lista, y el nombre queda de respaldo para los
- * «Undefined» y para las listas que traen otra cosa en ese campo.
+ * De qué va un canal. El país vive en `origenes.ts`: mezclarlo llenaba «Internacional» con media
+ * lista. Manda el `group-title` (tres de cada cuatro lo traen); el nombre es el respaldo.
  */
 
 import { normalizeText } from "./text";
 
-/**
- * Los temas, en el orden en que se ordena DENTRO de cada sección de Canales:
- * los generalistas primero —son los que la gente busca por su nombre—, y lo
- * menos visto al final.
- */
+/** Orden dentro de cada sección: los generalistas primero, que se buscan por nombre. */
 export const TEMAS = [
   "Generalista",
   "Noticias",
@@ -39,15 +24,8 @@ export const TEMAS = [
 export type Tema = (typeof TEMAS)[number];
 
 /**
- * `group-title` → tema. Las claves van normalizadas (minúsculas, sin tildes).
- *
- * Con las de iptv-org en inglés y también en español: una lista hecha a mano
- * suele traer «Deportes» o «Noticias» en ese campo, y no por eso hay que
- * tirarla al respaldo por nombre.
- *
- * Lo que NO es un tema no está: «Guatemala», «Latino» o «Español» en
- * `group-title` dicen de dónde es o en qué habla, y eso lo resuelve
- * `origenes.ts`. Si aparecen, se cae al nombre.
+ * `group-title` normalizado → tema, en inglés y en español. Lo que no es un tema
+ * («Guatemala», «Latino») no está: cae al nombre y el país lo resuelve `origenes.ts`.
  */
 const TEMA_DE_GRUPO: Record<string, Tema> = {
   general: "Generalista",
@@ -101,12 +79,7 @@ const TEMA_DE_GRUPO: Record<string, Tema> = {
   compras: "Compras",
 };
 
-/**
- * Con varios temas («Kids;Religious»), gana el que va antes en ESTE orden, que
- * es el de la tabla del informe y no el de `TEMAS`: un canal «General;News» es
- * un generalista con informativos, no un canal de noticias, y uno
- * «Entertainment;Sports» se busca en Deportes antes que en Variedades.
- */
+/** Con varios, este orden: «General;News» es un generalista, no un canal de noticias. */
 const PRIORIDAD_ENTRE_TEMAS: readonly Tema[] = [
   "Generalista",
   "Noticias",
@@ -121,10 +94,7 @@ const PRIORIDAD_ENTRE_TEMAS: readonly Tema[] = [
   "Compras",
 ];
 
-/**
- * El tema que declara la lista, o `null` si no declara ninguno que entendamos
- * («Undefined», vacío, o algo que no es un tema).
- */
+/** `null` si no declara ninguno que entendamos («Undefined», vacío…). */
 export function temaDeGrupo(grupo: string): Tema | null {
   const encontrados = grupo
     .split(/[;,|/]/)
@@ -137,15 +107,7 @@ export function temaDeGrupo(grupo: string): Tema | null {
   return encontrados[0];
 }
 
-/**
- * Respaldo por nombre, para los canales que no traen tema.
- *
- * Son las reglas de siempre de `categories.ts` con dos bajas a propósito:
- * - fuera `bbc|public|legislative` de Noticias, que metía «BBC Comedy» y
- *   «3Cat Càmeres» entre los informativos;
- * - fuera las reglas de idioma: «Español» o «Inglés» no dicen de qué va un
- *   canal.
- */
+/** Las reglas de `categories.ts` sin `bbc|public|legislative` (metía «BBC Comedy») ni las de idioma. */
 const REGLAS_POR_NOMBRE: { tema: Tema; patron: RegExp }[] = [
   { tema: "Deportes", patron: /\b(sport|sports|deporte|deportes|futbol|football|soccer|nba|nfl|mlb|tennis|ufc|espn|fox sports|tudn)\b/ },
   { tema: "Noticias", patron: /\b(news|noticias|noticiero|cnn|dw|teleprensa|telediario)\b/ },
@@ -181,11 +143,7 @@ export function ordenDeTema(tema: string): number {
   return indice === -1 ? TEMAS.length : indice;
 }
 
-/**
- * Los chips de la cabecera de Canales, en el orden del informe. Generalista no
- * tiene chip propio —es «la tele de siempre», lo que se ve en Todo— y los tres
- * de la cola van detrás de «Más».
- */
+/** Generalista sin chip (es lo de Todo); los tres últimos van tras «Más». */
 export const TEMAS_CON_CHIP: readonly Tema[] = [
   "Noticias",
   "Deportes",
@@ -199,10 +157,7 @@ export const TEMAS_CON_CHIP: readonly Tema[] = [
 
 export const TEMAS_DE_MAS: readonly Tema[] = ["Generalista", "Institucional", "Compras", "Otros"];
 
-/**
- * Para la URL (`?tema=deportes`) y para los atributos `data-*`: sin espacios
- * ni tildes, y reversible.
- */
+/** Para URL y `data-*`: sin espacios ni tildes. */
 export function claveDeTema(tema: Tema): string {
   return normalizeText(tema).replace(/\s+/g, "-");
 }

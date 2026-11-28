@@ -1,21 +1,6 @@
 /**
- * Cómo se reparte la lista de Canales en secciones, y en qué orden va cada una.
- *
- * Una lista plana de 4.816 canales en orden alfabético no se recorre con un
- * mando: hacían falta 28 ↓ para llegar a Deportes y la primera fila de
- * Deportes era «4× Sky Sports». Aquí se parte en lo que una familia de
- * Guatemala busca, en este orden: **lo mío → lo de aquí → lo que entiendo →
- * el mundo** (ver `origenes.ts` para las regiones y `temas.ts` para los
- * temas).
- *
- * Todo es aritmética sin DOM ni React, para poder probarlo. Lo usan tres
- * sitios que TIENEN que estar de acuerdo:
- * - `posicionesIniciales` en el servidor, para decidir qué canales viajan en el
- *   HTML (las cabezas de cada sección y de cada riel de Inicio);
- * - la pantalla de Canales, que pinta esas secciones;
- * - Inicio, que pinta los rieles.
- * Si dos de ellos ordenaran distinto, la primera pantalla abriría con huecos
- * hasta que llegara la lista completa.
+ * Reparto de Canales en secciones (lo mío, lo de aquí, lo que entiendo, el mundo), sin DOM.
+ * Servidor, Canales e Inicio lo usan y deben ordenar igual, o la primera pantalla sale con huecos.
  */
 
 import type { Channel } from "./types";
@@ -52,15 +37,7 @@ const colador = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 /** Sin rango curado: detrás de todos los que sí lo tienen. */
 const SIN_RANGO = Number.MAX_SAFE_INTEGER;
 
-/**
- * Lo que la casa y la lista de importantes ponen delante, en este orden:
- * 1. Los canales de la casa (`canalesDeCasa`), en su orden.
- * 2. Los importantes de su tema (`CHANNEL_PRIORITY`: ESPN, TUDN, CNN en
- *    Español…) y, si es de Guatemala, los de `FEATURED_CHANNEL_PATTERNS`.
- *
- * `casa` llega ya normalizada con `normalizeChannelName`, una vez por lista y
- * no una por canal.
- */
+/** Delante: la casa en su orden y luego los importantes del tema (y de Guatemala). */
 export function rangoCurado(ficha: Ficha, casa: readonly string[]): number {
   const enCasa = casa.indexOf(normalizeChannelName(ficha.nombre));
   if (enCasa !== -1) return enCasa;
@@ -74,16 +51,7 @@ export function normalizarCasa(nombres: readonly string[]): string[] {
   return nombres.map((nombre) => normalizeChannelName(nombre));
 }
 
-/**
- * Orden DENTRO de una sección (§2.4 del informe): lo curado primero, luego el
- * tema en su orden fijo (generalistas, noticias, deportes…) y luego el nombre.
- * Los caídos no se miran aquí: dependen de cada aparato y se apartan al final
- * en el cliente (`apartarCaidos`), sin volver a ordenar.
- *
- * El rango se calcula una vez por elemento y no dentro del comparador: son
- * expresiones regulares, y con miles de canales el comparador se llama decenas
- * de miles de veces.
- */
+/** Curado, tema y nombre; los caídos se apartan aparte en el cliente. El rango una vez por elemento. */
 export function ordenarFichas<T>(
   items: readonly T[],
   ficha: (item: T) => Ficha,
@@ -121,15 +89,7 @@ export function apartarCaidos(canales: readonly Channel[], caidos: ReadonlySet<n
 
 /* ── Recuentos ──────────────────────────────────────────────────────────── */
 
-/**
- * La clave con la que el paquete cuenta canales por región y tema EN LA LISTA
- * COMPLETA (ver `recuentosDe`). Hace falta porque la primera pantalla solo
- * tiene unos pocos canales y aun así tiene que decir «Ver los 527 de
- * Sudamérica», no «Ver los 12».
- *
- * Empieza por «§» para no chocar nunca con el nombre de una categoría, que
- * comparte el mismo mapa.
- */
+/** Recuento de la lista completa por región y tema; «§» para no chocar con una categoría. */
 export function claveDeRecuento(region: Region | null, tema: string | null): string {
   return `§${region ?? "*"}|${tema ?? "*"}`;
 }
@@ -157,12 +117,7 @@ function recuentoCompleto(
   return temas.reduce((suma, tema) => suma + (recuentos.get(claveDeRecuento(region, tema)) ?? 0), 0);
 }
 
-/**
- * Los temas que salen como sección propia en el resumen de «Todo», en este
- * orden. Por tema y no por región: lo que se busca al bajar es «qué hay de
- * deportes», venga de donde venga. Generalista no está: es casi todo
- * televisión local y ya tiene sus regiones debajo.
- */
+/** Por tema y no por región: al bajar se busca «qué hay de deportes». Generalista ya tiene sus regiones. */
 export const TEMAS_DESTACADOS: readonly Tema[] = [
   "Películas y series",
   "Deportes",
@@ -178,18 +133,10 @@ const MIN_POR_TEMA = 3;
 
 /* ── Índice ─────────────────────────────────────────────────────────────── */
 
-/**
- * Lo caro, hecho una vez por lista: cada canal en su región y en su orden, y
- * el texto en el que se busca ya normalizado. Buscar recorría 4.816 canales
- * llamando a `normalize()` en cada pulsación; en una Tizen eso se nota.
- */
+/** Lo caro, una vez por lista: región, orden y texto ya normalizado. */
 export interface IndiceSecciones {
   porRegion: Map<Region, Channel[]>;
-  /**
-   * Los de cada tema destacado, de cualquier país y ya en orden de
-   * importancia (`ordenarFichas`). Se hace aquí, una vez por lista, y no al
-   * pintar: son 4.816 canales y el resumen se recalcula en cada filtro.
-   */
+  /** Por tema destacado y ya ordenados, una vez por lista y no en cada filtro. */
   porTema: Map<Tema, Channel[]>;
   /** Todas, en el orden de las regiones: lo que se recorre al buscar. */
   enOrden: Channel[];
@@ -199,13 +146,7 @@ export interface IndiceSecciones {
 export function indexarCanales(canales: readonly Channel[], casa: readonly string[]): IndiceSecciones {
   const porRegion = new Map<Region, Channel[]>(REGIONES.map((region) => [region, []]));
   const textoDe = new Map<Channel, string>();
-  /**
-   * País, región y tema son unas pocas decenas de textos repetidos 4.816
-   * veces, y casi todos llevan tilde («México», «Religión»), lo que manda la
-   * cadena entera por el camino lento de `normalizeText`. Se normalizan una
-   * vez cada uno y el nombre —casi siempre ASCII— aparte. Mismo resultado:
-   * la normalización va letra a letra y el espacio separa los trozos.
-   */
+  /** Los textos repetidos (casi todos con tilde, el camino lento) se normalizan una vez cada uno. */
   const repetidos = new Map<string, string>();
   const normalizarRepetido = (texto: string) => {
     let hecho = repetidos.get(texto);
@@ -240,11 +181,7 @@ export function indexarCanales(canales: readonly Channel[], casa: readonly strin
   return { porRegion, porTema, enOrden: REGIONES.flatMap((region) => porRegion.get(region)!), textoDe };
 }
 
-/**
- * ¿Casa con lo escrito? Todas las palabras tienen que aparecer en el nombre, el
- * país, la región o el tema («noticias honduras» encuentra HCH), y un número
- * casa con el principio del número de canal.
- */
+/** Todas las palabras en nombre, país, región o tema; un número casa con el principio del número. */
 export function casaConBusqueda(indice: IndiceSecciones, canal: Channel, busqueda: string): boolean {
   const palabras = normalizeText(busqueda).trim().split(/\s+/).filter(Boolean);
   if (palabras.length === 0) return true;
@@ -257,19 +194,11 @@ export function casaConBusqueda(indice: IndiceSecciones, canal: Channel, busqued
 
 /* ── Filas de la lista ──────────────────────────────────────────────────── */
 
-/**
- * Lo que pinta la lista, ya aplanado. Cabeceras, filas de canal y botones van
- * en el MISMO array y miden lo mismo: así la ventana virtual de
- * `live-tv-view.tsx` sigue siendo una división (fila n → n × alto) y no hace
- * falta un índice de alturas.
- */
+/** Cabeceras, canales y botones en el mismo array y del mismo alto, para la ventana virtual. */
 export type Fila =
   | { tipo: "cabecera"; clave: string; titulo: string; detalle: string }
   | { tipo: "subcabecera"; clave: string; titulo: string; detalle: string }
-  /**
-   * `sinPais`: la sección ya dice el país (Guatemala, México, una subcabecera
-   * de país…) y repetirlo en cada fila es ruido que se come el ancho.
-   */
+  /** `sinPais`: la sección ya dice el país. */
   | { tipo: "canal"; clave: string; canal: Channel; sinPais?: boolean }
   | { tipo: "aviso"; clave: string; texto: string }
   | { tipo: "ver-todos"; clave: string; region: Region; total: number }
@@ -417,11 +346,7 @@ export function filasDeCanales(opciones: OpcionesFilas): Fila[] {
   return filas;
 }
 
-/**
- * Une la casa y los favoritos en «Mis canales», sin repetir. La casa delante,
- * en su orden configurado; los favoritos detrás, en el orden de la lista y no
- * en el que se marcaron, para que un mismo aparato los vea siempre igual.
- */
+/** La casa delante; los favoritos en el orden de la lista, para verlos siempre igual. */
 export function unirMisCanales(deLaCasa: readonly Channel[], favoritos: readonly Channel[]): Channel[] {
   const ids = new Set(deLaCasa.map((canal) => canal.id));
   return [...deLaCasa, ...favoritos.filter((canal) => !ids.has(canal.id))];
@@ -455,9 +380,7 @@ function filasDeSeccionAbierta(opciones: OpcionesFilas, region: Region): Fila[] 
     return filas;
   }
 
-  // Varios países: una subcabecera por país, por orden alfabético —quien busca
-  // «los de Honduras» los encuentra juntos y sabe dónde mirar—. Dentro de cada
-  // país se conserva el orden de la sección.
+  // Varios países: una subcabecera por país, alfabética, conservando el orden dentro.
   const porPais = new Map<string, Channel[]>();
   for (const canal of todos) {
     const pais = paisDe(canal);
@@ -518,11 +441,7 @@ export interface RielDeInicio {
   tema?: Tema;
 }
 
-/**
- * Los rieles de canales de Inicio: lo de aquí y lo que más se busca por tema.
- * Seis, como antes (`QUE_SE_PINTA.grupos`): cada riel son veinte destinos más
- * para el mando, y cada destino se mide en cada pulsación de flecha.
- */
+/** Seis rieles: cada uno son veinte destinos más que el mando mide en cada flecha. */
 export const RIELES_DE_INICIO: readonly RielDeInicio[] = [
   { clave: "guatemala", titulo: "Guatemala", region: "guatemala" },
   { clave: "centroamerica", titulo: "Centroamérica", region: "centroamerica" },
@@ -533,14 +452,8 @@ export const RIELES_DE_INICIO: readonly RielDeInicio[] = [
 ];
 
 /**
- * Los canales de cada riel, en orden, y cuántos tiene el riel en la lista que
- * se pasa. Genérico para que el servidor lo corra sobre las tuplas del paquete
- * y el cliente sobre `Channel`, con el mismo resultado.
- *
- * - El riel de Guatemala no repite los de la casa: van justo encima, en
- *   tarjetas grandes.
- * - Los de tema van por región (lo de aquí primero) después de lo curado: el
- *   riel de Deportes abre con ESPN y TUDN, no con «30A Golf Kingdom».
+ * Genérico para servidor (tuplas) y cliente (`Channel`). Guatemala sin repetir la casa; los
+ * de tema, curados y luego por región (Deportes abre con ESPN).
  */
 export function rielesDeInicio<T>(
   items: readonly T[],

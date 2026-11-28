@@ -2,15 +2,7 @@ import { publicConfig } from "@/lib/config";
 import type { Perfil } from "./recordar";
 import { canalDeSala } from "./sala";
 
-/**
- * Entrar en el canal de presencia de una sala: la conexión a Pusher, sin
- * nada de vídeo.
- *
- * La única conexión de sala que hay. La usan las dos formas de ver juntos:
- * `use-ver-juntos.ts` (Nuestras películas, que además mueve un `<video>`) y
- * `use-reloj-sala.ts` (la sincronía suave, que solo lleva un reloj). Cada una
- * con su evento, para no pisarse dentro de la misma sala.
- */
+/** La única conexión de sala (Pusher), sin vídeo; la usan `use-ver-juntos.ts` y `use-reloj-sala.ts`. */
 
 /** Por qué cambió la lista: se entró (o se volvió a entrar), llegó alguien o se fue alguien. */
 export type CambioDeMiembros = "entrada" | "alta" | "baja";
@@ -44,16 +36,9 @@ export interface CanalDeSala {
   enviar(dato: unknown): void;
   /** ¿Se puede mandar ahora mismo? */
   suscrito(): boolean;
-  /**
-   * Rehace la conexión a la fuerza. Safari en iPhone congela la página al
-   * cambiar de app y el socket muere sin avisar: `pusher-js` no lo nota hasta
-   * su propio ping, minutos después. `pusher-js` vuelve a suscribir solo.
-   */
+  /** Rehace a la fuerza: Safari congela la página en segundo plano y el socket muere sin avisar. */
   rehacer(): void;
-  /**
-   * Cuelga. `trasMs` deja salir un último mensaje antes: colgar en el mismo
-   * instante lo perdía (medido).
-   */
+  /** `trasMs` deja salir el último mensaje: colgar al instante lo perdía. */
   cerrar(trasMs?: number): void;
 }
 

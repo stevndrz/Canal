@@ -1,12 +1,6 @@
 /**
- * Catálogo híbrido de Películas y Series.
- *
- * Cada ficha se reproduce de una de dos formas:
- *  - `embed`  -> se incrusta el reproductor de un proveedor externo por iframe.
- *               Ese reproductor trae sus propios controles, así que aquí no
- *               añadimos nada encima.
- *  - `manual` -> enlace propio (.mp4 / .m3u8). Solo en este caso usamos el
- *               reproductor nativo con pistas de audio y subtítulos.
+ * Catálogo de Películas y Series. `embed`: iframe de un proveedor, con sus controles.
+ * `manual`: enlace propio, con nuestro reproductor.
  */
 
 export type MediaType = "movie" | "tv";
@@ -71,13 +65,7 @@ export interface CatalogItem {
   episodes?: CatalogEpisode[];
 }
 
-/**
- * Ficha ya combinada con los datos de TMDB, lista para pintar.
- *
- * Se omiten los campos opcionales del original porque aquí ya están resueltos:
- * `poster` pasa de "puede no venir" (`undefined`) a "se buscó y puede no haber"
- * (`null`), que son cosas distintas para la UI.
- */
+/** Ya resuelta: `null` es «se buscó y no hay», distinto de `undefined`. */
 export interface ResolvedCatalogItem extends Omit<CatalogItem, "title" | "poster" | "overview"> {
   title: string;
   poster: string | null;
@@ -87,14 +75,7 @@ export interface ResolvedCatalogItem extends Omit<CatalogItem, "title" | "poster
   rating: number | null;
   /** Números de temporada disponibles (vacío en películas). */
   seasons: number[];
-  /**
-   * Idioma en que se rodó, según TMDB (`es`, `en`…).
-   *
-   * Es la ÚNICA señal fiable sobre el audio: si es `es`, se oye en español sin
-   * depender de doblajes. Ningún proveedor de iframe publica qué pistas de
-   * audio tiene, así que cualquier otra promesa de "audio en español" sería
-   * inventada.
-   */
+  /** La única señal fiable del audio: ningún proveedor publica sus pistas. */
   originalLanguage: string | null;
   /** Frase de cartel; vacía en la mayoría de títulos. */
   tagline: string;
@@ -104,28 +85,11 @@ export interface ResolvedCatalogItem extends Omit<CatalogItem, "title" | "poster
   reparto: { nombre: string; personaje: string; foto: string | null }[];
   /** Dirección en películas, creación en series. */
   autoria: string[];
-  /**
-   * Id de IMDB («tt…»), para el enlace «Ver en IMDB» de la ficha.
-   *
-   * Solo llega poblado cuando el título se resolvió con `fetchTitle` (la
-   * ficha); las filas del catálogo (`toCatalogItem` en `discover.ts`) no lo
-   * piden —costaría una petición extra por cada título de cada fila— así que
-   * ahí siempre es `null`.
-   */
+  /** Solo con `fetchTitle` (la ficha); en las filas costaría una petición por título y es `null`. */
   imdbId: string | null;
-  /**
-   * Enlace a YouTube del primer tráiler, o `null` si no hay o no se pidió.
-   *
-   * Igual que `imdbId`: solo `fetchTitle` (la ficha) lo trae gratis con
-   * `append_to_response`. El héroe de `/peliculas` lo pide aparte para su
-   * único título elegido; ver `fetchTrailer` en `tmdb.ts`.
-   */
+  /** Como `imdbId`, solo en la ficha; el héroe lo pide aparte con `fetchTrailer`. */
   trailerUrl: string | null;
-  /**
-   * Ids de género, solo en los títulos que vienen de una lista (filas,
-   * búsqueda). Sirven para filtrar sin pedir la ficha: por ejemplo, que el
-   * héroe de la portada no sea una de terror. Ver `generos.ts`.
-   */
+  /** Solo en títulos de listas; filtran sin pedir la ficha. */
   generoIds?: number[];
 }
 
@@ -138,20 +102,10 @@ export interface ResolvedEpisode {
   source: PlaybackSource;
 }
 
-/**
- * Una fila del catálogo: un título y las fichas que van debajo.
- *
- * Existía ya como forma anónima devuelta por `getCatalogSections()`; tiene
- * nombre desde que Inicio también pinta estas filas y las dos pantallas
- * necesitan referirse al mismo tipo.
- */
+/** Una fila del catálogo; la comparten Inicio y `/peliculas`. */
 export interface CatalogSection {
   title: string;
   items: ResolvedCatalogItem[];
-  /**
-   * Enlace a la cuadrilla completa de esta fila (`?tipo=…&genero=…`), cuando la
-   * fila corresponde a un filtro real del catálogo. Las colecciones escritas a
-   * mano no lo traen: su título queda como texto, no como enlace.
-   */
+  /** Enlace a la cuadrícula de la fila si es un filtro real; las colecciones a mano no lo traen. */
   href?: string;
 }

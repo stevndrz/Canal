@@ -14,12 +14,7 @@ function canal(name: string, tema: string, pais: string): CanalDeOrigen {
   };
 }
 
-/**
- * Una lista pequeña con lo que hace daño en la de verdad: un canal chino al
- * principio (la búsqueda vieja respetaba el orden de la lista), varios
- * «Canal N» de países distintos y canales de Honduras que no dicen
- * «Honduras» en el nombre.
- */
+/** Lo que hace daño en la lista real: un canal chino al principio, varios «Canal N» y Honduras sin nombre. */
 const CANALES = desempaquetarCanales(
   empaquetarCanales([
     canal("集安综合", "Generalista", "cn"),

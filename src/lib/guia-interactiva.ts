@@ -1,12 +1,6 @@
 /**
- * Las cuentas de la guía interactiva del reproductor (la de pantalla completa,
- * como la de una caja de cable), sin DOM ni React para poder probarlas.
- *
- * Lo que la gobierna es un **cursor de tiempo**, no un índice de celda: al
- * subir o bajar de canal se queda el mismo instante y se elige el programa
- * que lo contiene en la fila nueva. Es lo que hace cualquier guía de cable, y
- * lo que evita que al bajar de un programa de las 20:00 se salte a uno de las
- * 18:30 solo porque es «el segundo de la fila».
+ * Cuentas de la guía de pantalla completa, sin DOM. Un cursor de tiempo y no un índice:
+ * al cambiar de canal se queda el instante, como en una guía de cable.
  */
 
 import { filaDeParrilla, inicioDeFranja, MARGEN_FRANJA_MS, PASO_MINUTOS, type BloqueParrilla, type ProgramaCrudo } from "./parrilla";
@@ -26,10 +20,7 @@ export function filasDeGuia(ancho: number, alto: number): number {
   return 6;
 }
 
-/**
- * Los bloques de una fila. Con un canal sin datos, la fila entera es un hueco
- * pulsable: también se puede ir a él desde la guía.
- */
+/** Un canal sin datos es un hueco pulsable. */
 export function bloquesDeFila(programas: readonly ProgramaCrudo[], desde: number, horas: number): BloqueParrilla[] {
   return filaDeParrilla([...programas], desde, desde + horas * HORA_MS);
 }
@@ -47,13 +38,7 @@ export function indiceEn(bloques: readonly BloqueParrilla[], t: number, desde: n
   return t < inicioVisible(bloques[0], desde) ? 0 : bloques.length - 1;
 }
 
-/**
- * El cursor tras pulsar ← o →: al principio del bloque anterior o siguiente.
- * Nunca antes de `ahora`: lo ya emitido no se puede ver.
- *
- * Un hueco largo (canal sin guía) se recorre de media hora en media hora: si
- * no, una fila vacía se saltaría de golpe dos horas.
- */
+/** Al bloque anterior o siguiente, nunca antes de `ahora`; un hueco largo va de media en media hora. */
 export function moverCursor(
   bloques: readonly BloqueParrilla[],
   t: number,
@@ -83,20 +68,13 @@ export function moverCursor(
   return Math.max(minimo, destino);
 }
 
-/**
- * La franja que hay que enseñar para que el cursor se vea. Solo se mueve si
- * el cursor se sale: moverla en cada pulsación haría bailar la cabecera.
- */
+/** Solo se mueve si el cursor se sale, o la cabecera bailaría. */
 export function franjaPara(desde: number, t: number, horas: number): number {
   const hasta = desde + horas * HORA_MS;
   return t >= desde && t < hasta ? desde : inicioDeFranja(t);
 }
 
-/**
- * Qué filas de canal se pintan: una ventana de `filas` alrededor del foco,
- * con el foco a un tercio desde arriba —el sitio donde una guía lo deja para
- * que se vea lo que viene debajo—.
- */
+/** Ventana con el foco a un tercio desde arriba, para ver lo que viene. */
 export function inicioDeVentana(total: number, foco: number, filas: number): number {
   if (total <= filas) return 0;
   const deseado = foco - Math.floor((filas - 1) / 3);
@@ -112,11 +90,7 @@ export function textoRestante(fin: number, ahora: number): string {
   return resto ? `Quedan ${horas} h ${resto} min` : `Quedan ${horas} h`;
 }
 
-/**
- * Las secciones de zapeo en una sola lista para la guía, sin repetir canales
- * (la casa sale en «Mis canales» y otra vez en Guatemala), con el título de
- * la sección de cada uno para la cabecera.
- */
+/** Sin repetir canales (la casa sale dos veces), con el título de sección de cada uno. */
 export function aplanarSecciones<T extends { id: number }>(
   secciones: readonly { titulo: string; canales: readonly T[] }[],
 ): { canales: T[]; seccionDe: string[] } {

@@ -1,20 +1,6 @@
 /**
- * Qué filas de una lista larga hace falta montar de verdad.
- *
- * El problema medido: la lista de canales pintaba por lotes de 60 y el lote
- * **solo crecía**. Bajando hasta el final de «Todas» se acababan montando los
- * 7.822 canales — unos 141.000 nodos y **15.650 elementos `[data-nav]`**. Y eso
- * no solo pesa: `use-spatial-nav` recorre todos los `[data-nav]` llamando a
- * `getBoundingClientRect()` **en cada pulsación de flecha del mando**. Cada
- * tecla se convertía en quince mil medidas de maquetación.
- *
- * `content-visibility` no vale como respuesta aquí, aunque `shell.css` la
- * llame «la mayor ganancia de todo el archivo»: necesita Chromium 85 y el
- * parque objetivo va de Chromium 53 (webOS 4) a 79 (webOS 6). Nunca estuvo
- * corriendo en las teles a las que apunta esta app. La ventana hay que
- * calcularla en JavaScript.
- *
- * Aquí solo vive la aritmética, sin DOM ni React, para poder probarla.
+ * Qué filas montar: montar las 7.822 eran 15.650 `[data-nav]` medidos en cada flecha.
+ * `content-visibility` no sirve: es de Chromium 85 y las teles van de 53 a 79.
  */
 
 /** Filas de más que se montan por arriba y por abajo de lo estrictamente visible. */
@@ -46,15 +32,7 @@ export interface MedidasLista {
   holgura?: number;
 }
 
-/**
- * La ventana a montar.
- *
- * **La holgura es lo que hace que esto sea usable con un mando.** Sin ella, la
- * fila justo debajo del borde no existiría en el DOM, así que el foco no
- * podría saltar a ella y la navegación se quedaría clavada en el último
- * elemento visible. Con doce filas de margen a cada lado, el mando siempre
- * tiene a dónde ir antes de que el desplazamiento monte las siguientes.
- */
+/** Con holgura, el mando siempre tiene una fila montada a la que saltar. */
 export function calcularVentana({
   desplazamiento,
   alto,
@@ -63,9 +41,7 @@ export function calcularVentana({
   total,
   holgura = HOLGURA,
 }: MedidasLista): Ventana {
-  // Sin una altura de fila creíble no se puede dividir: se monta todo, que es
-  // exactamente el comportamiento de antes. Pasa en el primer render, antes de
-  // haber podido medir nada.
+  // Sin un alto de fila creíble (primer render) se monta todo.
   if (!Number.isFinite(altoFila) || altoFila <= 0 || total <= 0) {
     return { desde: 0, hasta: total, huecoArriba: 0, huecoAbajo: 0 };
   }
@@ -88,13 +64,7 @@ export function calcularVentana({
   };
 }
 
-/**
- * ¿Merece la pena volver a pintar?
- *
- * El evento de desplazamiento se dispara decenas de veces por segundo, y en un
- * televisor lento cada `setState` cuesta. Solo interesa cuando la ventana
- * cambia de verdad.
- */
+/** Solo si cambia de verdad: el scroll se dispara decenas de veces por segundo. */
 export function ventanaCambio(anterior: Ventana, siguiente: Ventana): boolean {
   return anterior.desde !== siguiente.desde || anterior.hasta !== siguiente.hasta;
 }

@@ -8,12 +8,7 @@ function paraTipo(tipo: "movie" | "tv") {
   );
 }
 
-/**
- * El orden de los proveedores ES el producto: decide qué se ve al abrir una
- * ficha, antes de que nadie toque un botón. Lo decidió el dueño el
- * 2026-10-08: Vimeus (latino) primero y Vidzee de recaída, que es el que de
- * verdad le reproduce en el teléfono. Ver el comentario de `EMBED_PROVIDERS`.
- */
+/** El orden decide qué se ve al abrir una ficha: Vimeus (latino) y Vidzee de recaída, decisión del dueño. */
 describe("orden de los proveedores", () => {
   it("en PELÍCULAS manda Vimeus: es el del doblaje latino", () => {
     expect(paraTipo("movie")[0].id).toBe("vimeus");
@@ -76,9 +71,7 @@ describe("orden de los proveedores", () => {
   });
 
   it("`getProviders` numera sobre la lista COMPLETA, no por tipo", () => {
-    // Documenta el reparto: «vimeus-anime» no cubre películas y aun así se
-    // numera, y por eso `/api/stream` renumera después de filtrar y el
-    // respaldo de la ficha se llama «Servidor 1» a mano.
+    // «vimeus-anime» no cubre películas y aun así se numera: por eso `/api/stream` renumera.
     expect(getProviders().map((p) => p.label)).toEqual([
       "Servidor 1",
       "Servidor 2",

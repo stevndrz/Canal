@@ -1,18 +1,6 @@
 /**
- * Un canal de la lista.
- *
- * **Cada campo que se añada aquí viaja 7.822 veces al navegador.** La lista se
- * serializa entera dentro del HTML de la portada, así que un campo de treinta
- * caracteres son 230 KB más que hay que descargar y, sobre todo, interpretar
- * — que en un televisor barato es lo que se nota.
- *
- * Por eso ya no están: `description` (un "Señal en vivo de X" generado que no
- * leía nadie), `logoText` (`channelMark()` lo deriva del nombre), `isFavorite`
- * (el estado real vive en el aparato, por clave estable: `claves-canal.ts`) e `isLive`
- * (valía `true` en los 7.822). Entre los cuatro sumaban 1,4 MB.
- *
- * Regla: si un valor se puede calcular en el cliente, se calcula en el
- * cliente; si es constante, no se manda.
+ * Un canal. Cada campo aquí viaja 7.822 veces en el HTML (ya se quitaron cuatro que sumaban
+ * 1,4 MB). Si se puede calcular en el cliente, se calcula allí; si es constante, no se manda.
  */
 export interface Channel {
   id: number;
@@ -21,29 +9,12 @@ export interface Channel {
   category: string;
   logoUrl: string;
   streamUrl: string;
-  /**
-   * Segunda fuente del mismo canal, cuando la lista trae el mismo nombre dos
-   * veces con URLs distintas. Ausente —no vacía— cuando no la hay, por la
-   * regla del peso: cada campo viaja 7.822 veces.
-   */
+  /** Segunda fuente del mismo nombre; ausente, no vacía, cuando no la hay. */
   streamUrlBackup?: string;
-  /**
-   * Ausentes —no vacíos— cuando no hay guía EPG. Se omiten en vez de mandarse
-   * como cadena vacía justo por lo de arriba: una clave presente con valor
-   * vacío cuesta lo mismo que una con contenido.
-   */
+  /** Ausentes sin EPG: una clave vacía pesa lo mismo que una llena. */
   currentProgram?: string;
   nextProgram?: string;
-  /**
-   * Inicio y fin del programa actual, en milisegundos.
-   *
-   * Solo con el título no se puede dibujar cuánto lleva emitido: hace falta
-   * saber dónde empieza y dónde acaba. `epg.ts` ya los tiene; antes se
-   * descartaban al construir el canal porque nadie los usaba.
-   *
-   * Ausentes cuando no hay guía, que es lo que distingue "sin datos" de
-   * "empieza ahora mismo".
-   */
+  /** Inicio y fin en ms, para la barra; ausentes = «sin datos», no «empieza ahora». */
   currentStart?: number;
   currentEnd?: number;
   nextStart?: number;
@@ -64,33 +35,15 @@ export interface PlaybackSettings {
   liveBufferLatencyChasing: boolean;
   startUnmuted: boolean;
   engine: "auto" | "hls" | "mpegts";
-  /**
-   * Escalón de calidad para HLS. `auto` deja el ABR medir la conexión;
-   * cualquier otro valor lo limita por altura (ver `nivelMaxParaCalidad`).
-   *
-   * Sustituye a `calidadMaxima` (booleano), que se mantiene por compatibilidad
-   * con los ajustes ya guardados y se traduce en `resolverCalidad`.
-   */
+  /** `auto` deja medir al ABR; otro valor limita por altura. Sustituye a `calidadMaxima`. */
   calidad: "auto" | "480p" | "720p" | "1080p";
   /**
    * @deprecated Usar `calidad`. Se lee solo para migrar aparatos viejos.
    */
   calidadMaxima: boolean;
-  /**
-   * Controles más grandes y con todas las palabras a la vista.
-   *
-   * No es un ajuste de accesibilidad escondido: es la diferencia entre una app
-   * que usa quien ya conoce los iconos y una que usa cualquiera de la casa. Con
-   * él, hasta los controles secundarios llevan su etiqueta.
-   */
+  /** Controles grandes y con etiqueta: para que pueda usarlos cualquiera de la casa. */
   bigControls: boolean;
-  /**
-   * Cómo se encaja la imagen cuando su proporción no es la del marco.
-   *
-   * `contener` respeta la imagen entera y deja bandas; `llenar` recorta para
-   * ocupar todo el marco. Muchos canales emiten en 4:3 dentro de un contenedor
-   * 16:9, así que la elección es entre ver bandas o perder los bordes.
-   */
+  /** `contener` deja bandas; `llenar` recorta. Muchos canales emiten 4:3 dentro de 16:9. */
   ajusteImagen: "contener" | "llenar";
 }
 

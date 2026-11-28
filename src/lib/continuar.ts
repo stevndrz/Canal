@@ -1,27 +1,6 @@
 /**
- * Qué se estaba viendo, y por dónde va.
- *
- * Existe porque `progreso.ts` **no puede cubrir el caso normal de esta app**:
- * ahí la posición se lee del `<video>`, y el `<video>` solo es nuestro con «Mi
- * enlace» y los servidores «Directo». Lo que la gente usa a diario son los
- * proveedores por iframe (VidSrc, VidAPI…), otro dominio: ni posición ni
- * duración ni evento de fin. Con solo `progreso.ts`, «Seguir viendo» estaba
- * vacío para casi todo el catálogo, y la queja era exactamente esa — estar
- * viendo una serie y que Inicio no se enterara.
- *
- * Lo que sí se sabe siempre, venga de donde venga el vídeo, es **qué se abrió
- * y qué episodio se eligió**. Eso es lo que se guarda aquí. Es una señal más
- * pobre que un porcentaje, y a cambio funciona en todos los proveedores en vez
- * de en uno.
- *
- * Guarda también título y carátula. Es deliberado, y es lo que separa esta
- * fila de la que hacía `seguirViendo()` en `media-item.ts`: aquella solo podía
- * ofrecer lo que ya viniera en las filas curadas del servidor, así que una
- * serie encontrada por el buscador desaparecía de «Seguir viendo» en cuanto
- * salías de la ficha. Con la carátula guardada, la fila se pinta sin pedirle
- * nada a TMDB y sirve para cualquier título.
- *
- * Sin React ni `localStorage` para poder probarlo: `vitest` corre en `node`.
+ * Qué se estaba viendo: lo que se abrió y el episodio, que se sabe aunque el vídeo sea un
+ * iframe ajeno. Guarda título y carátula para pintar la fila sin pedir nada a TMDB.
  */
 
 /** Un título empezado, con lo justo para volver a pintarlo y volver a abrirlo. */
@@ -38,10 +17,7 @@ export interface EnCurso {
   temporada?: number;
   episodio?: number;
   tituloEpisodio?: string;
-  /**
-   * El porcentaje, cuando se puede saber (reproductor propio). `undefined` en
-   * los iframes, que es lo normal: la tarjeta simplemente no pinta barra.
-   */
+  /** Solo con reproductor propio; en un iframe no hay y la tarjeta no pinta barra. */
   porcentaje?: number;
   /** Cuándo fue la última vez. Ordena la fila y guía la poda. */
   visto: number;
@@ -49,28 +25,16 @@ export interface EnCurso {
 
 export type MemoriaEnCurso = Record<string, EnCurso>;
 
-/**
- * Tope de títulos en la fila. Bastante más bajo que el de `progreso.ts` (200):
- * aquí cada entrada guarda título y dos URLs de carátula, y esto es una fila
- * que se recorre con el dedo o con un mando, no un archivo histórico.
- */
+/** Más bajo que en `progreso.ts`: cada entrada guarda título y carátulas, y es una fila, no un archivo. */
 export const MAX_EN_CURSO = 24;
 
 /** Cuánto se recuerda algo que nadie ha vuelto a abrir. */
 export const OLVIDO_EN_CURSO_MS = 120 * 24 * 60 * 60 * 1000;
 
-/**
- * Anota que se está viendo esto.
- *
- * Una entrada por título, **no por episodio**: quien va por el cuarto capítulo
- * quiere una tarjeta que diga «T1 E4», no cuatro tarjetas de la misma serie
- * llenando la fila. El episodio se sobreescribe; la serie se queda.
- */
+/** Una entrada por título, no por episodio: una tarjeta «T1 E4», no cuatro de la misma serie. */
 export function anotar(memoria: MemoriaEnCurso, entrada: EnCurso): MemoriaEnCurso {
   const previa = memoria[entrada.clave];
-  // Reabrir la ficha sin tocar nada no debería reordenar la fila entera: si no
-  // cambia ni el episodio ni el porcentaje, se devuelve el mismo objeto y
-  // nadie repinta. Mismo criterio que `marcar` en `progreso.ts`.
+  // Sin cambios, el mismo objeto: reabrir la ficha no reordena ni repinta.
   if (
     previa &&
     previa.temporada === entrada.temporada &&
@@ -95,10 +59,7 @@ export function enCursoOrdenado(memoria: MemoriaEnCurso): EnCurso[] {
   return Object.values(memoria).sort((a, b) => b.visto - a.visto);
 }
 
-/**
- * Primero lo caducado, que es gratis; si aún no cabe, lo que lleva más tiempo
- * sin abrirse. Mismo criterio que `progreso.ts` y que `canales-caidos.ts`.
- */
+/** Primero lo caducado; si no cabe, lo más antiguo. */
 export function podarEnCurso(memoria: MemoriaEnCurso, ahora: number): MemoriaEnCurso {
   const vivas = Object.entries(memoria).filter(
     ([, entrada]) => ahora - entrada.visto <= OLVIDO_EN_CURSO_MS,
@@ -110,11 +71,7 @@ export function podarEnCurso(memoria: MemoriaEnCurso, ahora: number): MemoriaEnC
   return Object.fromEntries(recientes);
 }
 
-/**
- * La línea de debajo de la tarjeta: «T1 E4 · Título del capítulo», o el tipo a
- * secas en una película. Es lo único que distingue esta fila de las demás — sin
- * ella, una serie a medias se ve igual que una recomendación cualquiera.
- */
+/** «T1 E4 · Título» o «Película»: es lo que distingue esta fila de una recomendación. */
 export function resumen(entrada: EnCurso): string {
   if (entrada.mediaType !== "tv" || entrada.temporada === undefined) return "Película";
   const codigo = `T${entrada.temporada} E${entrada.episodio ?? 1}`;
