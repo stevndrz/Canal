@@ -8,9 +8,8 @@ import { normalizeChannelName, normalizeText } from "@/lib/text";
  * Antes salía de la centena de la categoría (Guatemala 1xx, Deportes 2xx…)
  * más el orden dentro de ella, y con 4.816 canales eso daba **885 números
  * repetidos**: las categorías de más de 99 se desbordaban a la centena
- * siguiente, y marcar «826» podía llevar a dos canales distintos. Propuesta y
- * tabla completa en `docs/equipo/numeracion.md`; aprobada por el
- * dueño el 2026-10-08.
+ * siguiente, y marcar «826» podía llevar a dos canales distintos. Aprobada por el
+ * dueño el 2026-10-08 (ver `docs/equipo/canales.md`).
  *
  * 1. **Fijos** para los de Guatemala que se marcan de memoria: el número de
  *    la tele de siempre. No cambian nunca.
