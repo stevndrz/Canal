@@ -36,6 +36,23 @@ Si un refactor exige cambiar lo que la app hace, va a su dueño.
 Lo más reciente arriba. Una entrada por PR, y solo lo que le sirva a quien venga
 después: qué cambió, por qué, y qué me sorprendió.
 
+### 2026-11-28 — Comentarios cortos en `src/` y `scripts/`
+
+- ~1.090 bloques de comentario de más de dos líneas, en 248 archivos, pasaron
+  a 1-2 líneas con el porqué: −8.079 / +1.382 líneas. Se quitó la historia
+  («antes…», mediciones, quién lo pidió) y lo que repetía el código; se
+  conservó la razón, los avisos y el uso de los scripts (`node … --opción`).
+- **Cómo se garantizó «solo comentarios»:** un script con el parser de
+  TypeScript compara, archivo por archivo, la secuencia de tokens sin
+  comentarios contra `HEAD`, y que las directivas (`eslint-disable…`,
+  `@ts-…`) sigan iguales y en su sitio. 248 de 248 idénticos.
+- Corregidos de paso comentarios que mentían: `urlEmbed` decía que Vimeus
+  iba por un proxy (está retirado) y `esTelevisorUA` hablaba de VidSrc
+  primero (VidSrc ya no está).
+- No se tocó CSS (es de `diseno`), ni `.cmd`/`.ps1`/`.sh`.
+- Pendiente: los comentarios de 1-2 líneas no se revisaron uno a uno; si
+  alguno repite el código, sigue ahí. No había TODO ni código comentado.
+
 ### 2026-11-22 — Limpieza general: borrar antes que simplificar
 
 Recorrido de todo el repo con capturas en PC, iPhone y tele (UA de Tizen).
