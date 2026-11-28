@@ -13,35 +13,8 @@ import { largoDeTitulo } from "@/lib/catalog/largo-titulo";
 import { useWatchlist } from "@/hooks/use-watchlist";
 
 /**
- * La cabecera de una ficha: arte de fondo, carátula, título y acciones.
- *
- * **Las acciones ya no son píldoras de texto en una fila que envuelve.** Lo
- * fueron, y era un fallo de forma, no de tamaño: una píldora mide lo que mida
- * su etiqueta, así que «Volver al catálogo» + «Añadir a mi lista» + «Ver
- * tráiler» + «Capítulos · T1 E1» no caben en 393px por mucho que se encojan.
- * Se partían en tres líneas apiladas que se comían el hero entero, empujaban
- * la carátula y el título fuera del primer pantallazo y dejaban el reproductor
- * sin sitio. Apretar la píldora no arreglaba eso; solo lo retrasaba hasta el
- * siguiente título largo.
- *
- * Ahora cada acción es un icono redondo con su etiqueta debajo, de **ancho
- * fijo**: tres caben siempre en una línea, midan lo que midan sus palabras, en
- * un teléfono y en un televisor. Es el mismo patrón que usan las fichas de
- * Apple TV, y es la razón por la que allí nunca se descoloca.
- *
- * «Volver» sale de esa fila y pasa a ser un botón redondo flotando sobre el
- * arte, arriba a la izquierda: no es una acción sobre el título —es salir— y
- * mezclarlo con las otras tres lo hacía competir con ellas por el ancho.
- *
- * Y las acciones van DEBAJO del título, no encima. Lo primero que tiene que
- * leerse al abrir una ficha es qué es esto.
- *
- * **Delante de todas, «Reproducir»**, la única en blanco y con texto. Era lo
- * que faltaba: la ficha no tenía ningún botón que dijera «ver esto», y el
- * vídeo quedaba partido por el pliegue (se veía el 68 % en un PC y el 73 % en
- * una tele) sin nada que invitara a ir a él. En la tele abre el modo cine; en
- * el PC y el teléfono baja hasta el reproductor. Y es adonde vuelve el foco al
- * salir del modo cine (ver `TitleDetail`).
+ * Cabecera de la ficha. Acciones como iconos de ancho fijo (las píldoras de texto no
+ * cabían en 393px) bajo el título, con «Reproducir» delante: lleva al vídeo.
  */
 
 export function FichaPortada({
@@ -57,20 +30,13 @@ export function FichaPortada({
   isSeries: boolean;
   /** Duración ya formateada; la calcula quien conoce la ficha entera. */
   minutos: string | null;
-  /**
-   * En qué capítulo está la ficha ahora mismo, si es una serie. Etiqueta el
-   * atajo a la lista con «T1 E4», que dice a la vez que hay capítulos y por
-   * dónde vas.
-   */
+  /** Capítulo actual de la serie, para etiquetar el atajo con «T1 E4». */
   episodioActual?: { temporada: number; episodio: number } | null;
   /** Lo que hace «Reproducir»: modo cine en la tele, bajar al vídeo fuera de ella. */
   onReproducir?: () => void;
   /** Para devolverle el foco al salir del modo cine. */
   refReproducir?: Ref<HTMLButtonElement>;
-  /**
-   * En la tele no se ofrece nada que saque de la app: el tráiler abre YouTube
-   * en otra pestaña y desde allí el mando no sabe volver.
-   */
+  /** En la tele no se ofrece el tráiler: abre YouTube y el mando no sabe volver. */
   enTelevisor?: boolean;
 }) {
   // «Mi lista» vive en localStorage: no se puede saber en el servidor si este

@@ -43,30 +43,11 @@ const NativePlayer = dynamic(() => import("@/components/native-player"), {
 });
 
 /**
- * Mi enlace: «sala de cine para dos».
- *
- * **Una pantalla, un siguiente paso.** La pantalla está en uno de cinco
- * estados y cada uno enseña solo lo que sirve, con un único botón principal:
- *
- *   vacío      no hay películas: qué es esto y cómo llega una («Cómo subir…»)
- *   eligiendo  el estante y la elegida («Crear sala», o «Volver a la sala»)
- *   esperando  dentro de la sala, sin empezar («Invitar», «Empezar»)
- *   viendo     solo el reproductor y quién está; lo demás se recoge
- *   pausa      quién pausó y por dónde van («Seguir»)
- *
- * Lo demás son botones de texto. Pegar un enlace —la vía de siempre de Mi
- * enlace— vive en una hoja aparte, a un botón.
- *
- * Por qué aquí sí hay controles completos, y no en Canales ni en Películas:
- * aquí el `<video>` es nuestro, con su tiempo y sus controles al alcance (en
- * Películas vive en el iframe de otro dominio). El contrato de los enlaces
- * está en `docs/FUENTE-PROPIA.md`.
+ * Mi enlace, «sala de cine para dos»: cinco estados (vacío, eligiendo, esperando, viendo,
+ * pausa), cada uno con un solo botón principal. Aquí el `<video>` es nuestro.
  */
 
-/**
- * Lo que puede sonar aquí: un enlace guardado, una de «Nuestras películas» o
- * lo que manda la sala. Las tres cosas tienen esta forma.
- */
+/** Enlace guardado, «Nuestras películas» o lo que manda la sala: las tres con esta forma. */
 interface Reproducible {
   id: string;
   titulo: string;
@@ -81,11 +62,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   const [error, setError] = useState("");
   /** Lo elegido en este aparato fuera de la sala. */
   const [activa, setActiva] = useState<Reproducible | null>(null);
-  /**
-   * A pantalla completa (la tele, al arrancar). En PC y teléfono el
-   * reproductor se queda en la página, en modo teatro, con su propio botón de
-   * pantalla completa.
-   */
+  /** A pantalla completa en la tele; en PC y teléfono, modo teatro en la página. */
   const [inmersivo, setInmersivo] = useState(false);
   const [hoja, setHoja] = useState<null | "enlace" | "alias" | "codigo" | "como" | "bienvenida">(null);
   /** La bienvenida de quien entra por enlace: 1 es su nombre; 2 y 3, qué es esto. */
@@ -95,20 +72,13 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   const nuestras = useNuestrasPeliculas();
   /** Qué está haciendo el PC que sube las películas («Convirtiendo Buddy · 62 %»). */
   const pc = useEstadoPc();
-  /**
-   * El estante va arriba del todo hasta que algo empieza a reproducirse en la
-   * página (PC y teléfono): ahí se recoge para dejarle el ancho al reproductor.
-   */
+  /** El estante se recoge cuando algo se reproduce en la página, para dejar ancho al vídeo. */
   const [estanteVisible, setEstanteVisible] = useState(true);
   /** Se pulsó «Cambiar película»: el estante sale aunque ya haya una elegida. */
   const [cambiando, setCambiando] = useState(false);
   const estanteRef = useRef<HTMLButtonElement | null>(null);
   const principalRef = useRef<HTMLButtonElement | null>(null);
-  /**
-   * Tras elegir en el estante se vuelve a la portada, con el foco en el botón
-   * principal: lo siguiente es «Empezar», y con el mando no se veía que la
-   * película había cambiado allá arriba.
-   */
+  /** Tras elegir, foco en el botón principal: con mando no se veía que la película cambió. */
   const volverALaPortada = useCallback(() => {
     // Con el estante arriba, el botón puede quedar bajo el borde en una tele:
     // se desplaza lo justo para verlo, no al principio de la página.
@@ -128,11 +98,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
     }, 50);
   }, []);
 
-  /**
-   * Ver juntos: quien crea la sala recibe un código de cuatro cifras y el otro
-   * lo escribe. Cada uno con su alias, elegido una vez. Dentro, lo que suena
-   * es la película de la sala —la última que eligió cualquiera— y no lo local.
-   */
+  /** Ver juntos: código de cuatro cifras y alias. Dentro suena la película de la sala. */
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [codigo, setCodigoSala] = useState("");
   /** La sala de la última vez: «Volver a la sala 4821», sin dictarse el código. */
@@ -198,11 +164,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
     [enSala, elegirEnSala],
   );
 
-  /**
-   * La película de la portada: dentro, la de la sala; fuera, la que se eligió
-   * aquí o, si no, la última que tuvo la sala (así se ve qué se va a ver antes
-   * de entrar), o la primera del estante.
-   */
+  /** Dentro, la de la sala; fuera, la elegida, la última de la sala o la primera del estante. */
   const deLaSala = juntos.pelicula?.video;
   const primera = nuestras.peliculas[0];
   const portada: Reproducible | null = enSala
@@ -215,28 +177,15 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
         : primera
           ? { id: `nuestra-${primera.id}`, titulo: primera.titulo, url: primera.url, subtitulos: primera.subtitulos }
           : null));
-  /**
-   * El reproductor está siempre que hay película: es lo principal de esta
-   * pantalla. Fuera de la sala, darle a reproducir es verla aquí solo.
-   */
+  /** Siempre que hay película hay reproductor; fuera de la sala se ve aquí solo. */
   const enPantalla = portada;
-  /**
-   * Una misma película tiene que ser el mismo reproductor dentro y fuera de
-   * la sala (si no, al entrar se recargaba) y guardar su progreso con la
-   * misma clave de siempre: la de «Nuestras películas» si está en el estante.
-   */
+  /** Mismo reproductor y misma clave de progreso dentro y fuera de la sala, o se recargaba. */
   const delEstante = nuestras.peliculas.find((p) => p.url === portada?.url);
   const claveVideo = delEstante ? `nuestra-${delEstante.id}` : (portada?.id ?? "");
 
-  /**
-   * Quien crea la sala pone la película que tenía en la portada: así, al
-   * entrar el otro, ya le llega, sin tener que elegirla otra vez.
-   */
+  /** Quien crea la sala pone su película, para que al otro le llegue sin elegirla. */
   const ponerAlConectarRef = useRef<Reproducible | null>(null);
-  /**
-   * Al VOLVER a una sala puede haber ya alguien dentro con su película: la de
-   * este aparato solo se pone si la sala estaba vacía.
-   */
+  /** Al volver a una sala con alguien dentro, la de este aparato solo si estaba vacía. */
   const soloSiVaciaRef = useRef(false);
   const conectada = juntos.estado === "conectada";
   const haySoloUno = juntos.miembros.length <= 1;
@@ -267,11 +216,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   // --- El vídeo: en la tele, a pantalla completa en cuanto arranca -----------
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [reproduciendo, setReproduciendo] = useState(false);
-  /**
-   * La película ya arrancó alguna vez en esta visita: una parada es «en pausa»
-   * («Seguir») y no «sin empezar» («Empezar», con su cuenta atrás). Se apunta
-   * el `<video>`, que es uno por película: al cambiar de película deja de valer.
-   */
+  /** Ya arrancó: una parada es «Seguir» y no «Empezar». Por `<video>`, que es uno por película. */
   const [empezadoEn, setEmpezadoEn] = useState<HTMLVideoElement | null>(null);
   /** Quién pausó: un alias, o «tú». */
   const [quienPauso, setQuienPauso] = useState("");
@@ -322,9 +267,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   // --- Seguir viendo juntos: por dónde va la película de la sala -------------
   const [tiempoVideo, setTiempoVideo] = useState(0);
   const conQuienRef = useRef<string[]>([]);
-  // En la sala, la pantalla no se apaga en la pausa ni esperando a alguien
-  // (con la película en marcha ya la mantiene el navegador). Cada minuto de
-  // película, y cada play o pausa, renuevan el plazo.
+  // En la sala la pantalla no se apaga en pausa ni esperando; cada minuto renueva el plazo.
   useMantenerPantalla(enSala && Boolean(portada), `${reproduciendo}|${Math.floor(tiempoVideo / 60)}`);
   const urlSala = enSala ? (portada?.url ?? "") : "";
   const tituloSala = portada?.titulo ?? "";
@@ -378,8 +321,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   }, [escenarioVisible]);
 
   // --- El enlace propio, en su hoja ------------------------------------------
-  // Se resuelve mientras se escribe para poder avisar antes de guardar: con un
-  // magnet sin réplica HTTP el motivo se lee ya, no después de dar a Añadir.
+  // Se resuelve al escribir para avisar antes de guardar (p. ej. un magnet sin réplica HTTP).
   const limpiaAhora = url.trim();
   const resuelta = limpiaAhora ? resolverFuente(limpiaAhora) : null;
   // Se calla mientras el texto va por la mitad y todavía no puede ser válido:
@@ -388,11 +330,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   const aviso = resuelta?.ok ? resuelta.aviso : escribiendoAun ? "" : (resuelta?.motivo ?? "");
   const firmado = resuelta?.ok ? esEnlaceFirmado(resuelta.url) : false;
 
-  /**
-   * Identidad estable para el reproductor: el efecto de carga rearranca la
-   * emisión cuando cambia el objeto `stream`, así que recrear el array en
-   * cada render reiniciaría el vídeo con cada tecla del formulario.
-   */
+  /** Identidad estable: recrear el array reiniciaba el vídeo con cada tecla del formulario. */
   const urlEnPantalla = enPantalla?.url ?? "";
   const tituloEnPantalla = enPantalla?.titulo ?? "";
   const subtitulosEnPantalla = JSON.stringify(enPantalla?.subtitulos ?? []);
@@ -444,10 +382,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
   useEffect(() => {
     conQuienRef.current = nombresOtros ? nombresOtros.split("\u0000") : [];
   }, [nombresOtros]);
-  /**
-   * El segundo que ofrecer en «Retomar», si la sala dejó esta película a
-   * medias y el vídeo no está ya ahí (quien dirige suele retomar solo).
-   */
+  /** «Retomar» si la sala la dejó a medias y el vídeo no está ya ahí. */
   const iban = enSala && portada ? dondeRetomar(vistas.find((v) => v.url === portada.url)) : null;
   const retomar = iban !== null && Math.abs(tiempoVideo - iban) > 5 ? iban : null;
 
@@ -526,10 +461,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
     principal = { texto: "Seguir", icono: <Play />, paso: "seguir" };
   }
 
-  /**
-   * «Invitar»: la hoja de compartir del teléfono con un enlace que entra
-   * directo en la sala (`/?sala=8047`). Donde no la hay, el enlace se copia.
-   */
+  /** «Invitar» con la hoja de compartir y un enlace directo a la sala; si no hay, se copia. */
   const invitar = async () => {
     const enlace = enlaceDeSala(window.location.origin, codigo);
     const texto = textoDeInvitacion(portada?.titulo, codigo);
@@ -566,11 +498,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
     } else empezarSala();
   };
 
-  /**
-   * «Pantalla completa» de la portada: la de verdad, la del contenedor del
-   * reproductor (como su propio botón); si el navegador no la da, el modo
-   * inmersivo, que ocupa toda la ventana.
-   */
+  /** La pantalla completa del contenedor; si el navegador no la da, el modo inmersivo. */
   const pantallaCompleta = () => {
     const contenedor = video?.closest(".atv") as (HTMLElement & { webkitRequestFullscreen?: () => void }) | null;
     if (contenedor?.requestFullscreen) contenedor.requestFullscreen().catch(() => setInmersivo(true));
@@ -621,11 +549,7 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
     };
   });
 
-  /**
-   * El estante es lo primero mientras se está eligiendo. Con la película de
-   * la sala ya puesta —o si solo hay una— repetir su carátula encima de su
-   * propio reproductor es ruido: se guarda hasta «Cambiar película».
-   */
+  /** Con la película ya puesta (o una sola), su carátula sobre su reproductor es ruido. */
   const yaElegida = Boolean(portada) && (dentro || nuestras.peliculas.length <= 1);
   const mostrarEstante = nuestras.peliculas.length > 0 && (cambiando || (estanteVisible && !yaElegida));
 

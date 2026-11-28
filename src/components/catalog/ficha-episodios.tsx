@@ -17,20 +17,8 @@ import {
 import type { ResolvedCatalogItem, ResolvedEpisode } from "@/lib/catalog/types";
 
 /**
- * Temporadas y episodios de una serie.
- *
- * Las temporadas son **enlaces** y no botones porque cada una es una URL
- * (`?t=2`): se puede compartir y volver con Atrás.
- *
- * Lo que se ha visto se marca aquí y no se deduce del progreso: en
- * `progreso.ts`, terminar algo **borra** su entrada —es lo que mantiene sola
- * la fila de continuar—, así que esa memoria no distingue lo acabado de lo que
- * nunca se abrió. Ver `lib/episodios-vistos.ts`.
- *
- * El marcado es a mano por necesidad, no por gusto: casi todos los servidores
- * de esta app son iframes de otro dominio, y desde fuera no hay forma de saber
- * si el capítulo llegó al final. Con «Mi enlace» y los servidores «Directo» sí
- * se marca solo, y el botón sigue estando para corregirlo.
+ * Temporadas (enlaces `?t=2`, para compartir y volver) y episodios. Lo visto se marca
+ * aparte porque el progreso borra lo terminado y un iframe ajeno no avisa del final.
  */
 const PESTAÑAS: { id: FiltroEpisodios; label: string }[] = [
   { id: "todos", label: "Todos" },
@@ -51,10 +39,7 @@ export function FichaEpisodios({
   /** La clave de la tarjeta (`"tv-tmdb-125988"`). Ver `claveCatalogo`. */
   claveBase: string;
   episodes: ResolvedEpisode[];
-  /**
-   * Los que Vimeus tiene en latino (su API). `null` cuando no se sabe: ahí
-   * no se marca nada, en vez de dar a entender que ninguno lo está.
-   */
+  /** Los que Vimeus tiene en latino. `null` si no se sabe, para no dar a entender que ninguno. */
   enLatino?: number[] | null;
   selectedSeason: number;
   selectedEpisode: ResolvedEpisode | null;

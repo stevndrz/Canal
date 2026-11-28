@@ -5,17 +5,8 @@ import { SOCKET_ID, firmarCanal } from "@/lib/ver-juntos/firma";
 import { CANAL_DE_SALA, ID_APARATO, limpiarNombre } from "@/lib/ver-juntos/sala";
 
 /**
- * Firma de las salas de «Ver juntos».
- *
- * Pusher exige que el servidor firme la entrada a un canal `presence-*`, y es
- * justo lo que habilita los *client events*: el play y la pausa viajan de
- * aparato a aparato por Pusher **sin pasar por aquí**. Esta ruta se llama una
- * vez por aparato al entrar en la sala, nada más.
- *
- * Solo firma canales con la forma exacta de una sala (`CANAL_DE_SALA`, cuatro
- * cifras), con un freno de peticiones propio, separado del de las demás rutas. Quién eres —id y
- * alias— lo dice el propio aparato: no hay cuentas, y se comprueba a ojo en
- * la presencia («Steven» y «Tele sala» se ven el uno al otro).
+ * Firma la entrada a una sala de «Ver juntos» (Pusher lo exige para `presence-*`).
+ * Solo firma canales con forma de sala; play y pausa no pasan por aquí.
  */
 export async function POST(request: Request) {
   // Cupo propio: las carátulas y el buscador no pueden dejar a nadie fuera.

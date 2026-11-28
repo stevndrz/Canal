@@ -2,21 +2,8 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { unir } from "./clases";
 
 /**
- * Título de una pantalla, de una sección o de un grupo de ajustes.
- *
- * Había 13 recetas de encabezado con seis interletrados distintos para las
- * versalitas. Aquí hay tres tallas con nombre:
- *
- * - **pagina**: el título de la vista («Ajustes», «Mi enlace»). Es el `<h1>`:
- *   cada pantalla tiene uno, y es este.
- * - **seccion**: un bloque dentro de la vista («Guardados en este
- *   dispositivo»). Opcionalmente con una acción a la derecha («Ver todo»).
- * - **grupo**: el rótulo pequeño en versalitas encima de una lista de ajustes
- *   («PANTALLA»). Es un título de verdad (`<h3>`), no un párrafo gris: el
- *   lector de pantalla salta de grupo en grupo con él.
- *
- * El nivel del `<h*>` va aparte de la talla: lo decide el esquema de la
- * página, no el tamaño que se quiere ver.
+ * Títulos en tres tallas: pagina (el `<h1>` de la vista), seccion y grupo (versalitas,
+ * pero `<h3>` de verdad). El nivel va aparte de la talla: lo decide el esquema.
  */
 
 type Nivel = 1 | 2 | 3 | 4;

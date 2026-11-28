@@ -23,13 +23,7 @@ function useArte(artwork: string | null | undefined) {
     setFailed(false);
   }
 
-  /**
-   * `onLoad` dispara cuando la petición HTTP termina bien, pero eso no
-   * garantiza que haya píxeles: un CDN con protección «anti-hotlink» puede
-   * responder 200 con su propio marcador de «imagen rota» en vez de negarse
-   * limpio con un error de red, y ese sí carga. `naturalWidth` distingue
-   * una cosa de la otra.
-   */
+  /** `naturalWidth` distingue una imagen real del marcador «roto» con 200 de un CDN anti-hotlink. */
   const alCargar = useCallback((evento: SyntheticEvent<HTMLImageElement>) => {
     if (evento.currentTarget.naturalWidth > 0) setLoaded(true);
     else setFailed(true);
@@ -63,12 +57,7 @@ function ChannelGlassCard({
   const progress = item.progress ?? 0;
   const showProgress = progress >= 1 && progress <= 94;
 
-  /* La tarjeta de canal, al estilo de Apple TV: el logo ES la tarjeta, y el
-     texto va debajo, suelto. Antes era una caja con borde y relleno que
-     contenía otra caja con borde —dos marcos para un logo—, y en el teléfono
-     se leía como un formulario. Usa las piezas de `shell.css` (`.media-card`,
-     `.poster`), así que el foco es el de todas las carátulas: crece y se
-     rodea de blanco. */
+  /* Tarjeta de canal: el logo es la tarjeta y el texto va debajo. Mismo foco que las carátulas. */
   return (
     <button
       type="button"

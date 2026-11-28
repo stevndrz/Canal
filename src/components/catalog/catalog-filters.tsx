@@ -6,16 +6,8 @@ import type { TmdbGenre } from "@/lib/catalog/tmdb";
 import type { OrdenCatalogo } from "@/lib/catalog/discover";
 
 /**
- * Filtros del catálogo: tipo y género.
- *
- * Cuatro paradas de foco como mucho: tres píldoras de tipo (solo en Anime)
- * y una que abre el panel de géneros. Los veintiún géneros estaban aquí
- * sueltos, partidos en dos líneas centradas, y con la cabecera entera eso
- * pedía ~26 pulsaciones de mando antes de llegar al contenido. Ver `genero-panel.tsx`.
- *
- * Todo sigue siendo navegación por enlaces (`?tipo=…&genero=…`), no estado de
- * cliente: se puede compartir, el botón atrás deshace y funciona sin
- * JavaScript.
+ * Filtros de tipo y género: pocas paradas de foco (los géneros van en un panel).
+ * Son enlaces, no estado: se comparten y Atrás los deshace.
  */
 export type MediaFilter = "todo" | "movie" | "tv";
 
@@ -25,15 +17,7 @@ const TIPOS: { id: MediaFilter; label: string }[] = [
   { id: "tv", label: "Series" },
 ];
 
-/**
- * La píldora de filtro, con la clase que ya existe.
- *
- * Antes se armaba aquí con utilidades sueltas, y salía distinta de la que usa
- * la lista de temporadas de una serie —la misma pieza, dos veces—. La de
- * `globals.css` además está pensada para un mando: 44px de alto mínimo en vez
- * de los ~34 que dejaba `py-1.5`, y tipografía que crece con la pantalla en
- * vez de 14px fijos en un televisor de 1920.
- */
+/** La misma píldora que las temporadas, pensada para mando (44px de alto mínimo). */
 function chip(activo: boolean): string {
   return `catalogo-chip ${activo ? "is-active" : ""}`;
 }
@@ -44,11 +28,8 @@ export interface GenerosValidos {
 }
 
 /**
- * Construye la URL conservando el otro filtro (y el orden activo).
- *
- * Al cambiar de tipo se suelta el género si no existe en el tipo destino: las
- * listas de TMDB no coinciden (series no tiene Terror), y arrastrarlo dejaría
- * la rejilla vacía sin explicar por qué.
+ * La URL conservando el otro filtro y el orden. Suelta el género si el tipo destino
+ * no lo tiene, o la rejilla saldría vacía sin explicación.
  */
 function href(
   base: string,
@@ -87,10 +68,7 @@ export function CatalogFilters({
 }: {
   /** La ruta de la sección: `/peliculas`, `/series` o `/anime`. */
   base: string;
-  /**
-   * Las píldoras Todo/Películas/Series. Solo en Anime, que trae las dos
-   * cosas: en Películas y en Series el tipo ya lo dice la sección.
-   */
+  /** Solo en Anime, que trae las dos cosas; en Películas y Series lo dice la sección. */
   conTipos: boolean;
   tipo: MediaFilter;
   genero: number | null;
@@ -101,9 +79,7 @@ export function CatalogFilters({
   /** Netflix, Prime Video…: también se conserva al cambiar de tipo o género. */
   plataforma?: number | null;
 }) {
-  /* Una fila a la izquierda, en el mismo margen que el héroe y los rieles.
-     Centrada quedaba como una isla en mitad de la pantalla y, con el mando,
-     bajar desde el héroe caía donde quisiera la geometría. */
+  /* A la izquierda, en el margen del héroe: centrada, el mando caía donde quisiera. */
   return (
     <div className="catalogo-pildoras" role="group" aria-label="Filtros del catálogo">
       {conTipos && TIPOS.map(({ id, label }) => (

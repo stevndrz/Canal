@@ -9,42 +9,21 @@ import { MediaCard } from "@/components/media/media-card";
 import { MediaRail } from "@/components/media/media-rail";
 
 /**
- * El catálogo, con las mismas piezas que Inicio.
- *
- * Antes tenía su propia rejilla de pósters de ancho fijo (132px en teléfono,
- * 180px arriba). En un televisor de 1920 eso dejaba dos carátulas diminutas
- * arriba a la izquierda y el resto de la pantalla en negro, mientras Inicio —a
- * cuatro pulsaciones de distancia— pintaba las suyas del tamaño correcto.
- *
- * Reutilizar `MediaRail` y `MediaCard` no es solo coherencia visual: trae
- * gratis lo que ya estaba resuelto ahí —tamaños fluidos, flechas de carril,
- * navegación con mando, arrastre con anclaje en táctil y el recorte de pintado
- * de los carriles lejanos— en lugar de volver a resolverlo aquí peor.
+ * El catálogo con las piezas de Inicio (`MediaRail`, `MediaCard`): trae tamaños
+ * fluidos, mando y recorte de pintado ya resueltos.
  */
 function abrir(router: ReturnType<typeof useRouter>, card: CardItem) {
   const [mediaType, ...resto] = card.key.split("-");
   router.push(`/peliculas/${mediaType}/${resto.join("-")}`);
 }
 
-/**
- * Abrir una ficha desde una tarjeta de catálogo, con una función estable.
- *
- * Compartida por `CatalogGrid`, `CatalogRows` y quien más necesite navegar
- * desde una tarjeta (la fila de recomendados de la propia ficha, por
- * ejemplo): una función nueva por render anularía el `memo` de `MediaCard`.
- */
+/** Función estable: una nueva por render anularía el `memo` de `MediaCard`. */
 export function useAbrirTitulo() {
   const router = useRouter();
   return useCallback((card: CardItem) => abrir(router, card), [router]);
 }
 
-/**
- * Resultados de búsqueda o de un filtro.
- *
- * Aquí sí es una rejilla que envuelve, no un carril: una búsqueda devuelve una
- * lista sin orden temático, y obligar a recorrerla en horizontal con un mando
- * sería peor que dejarla fluir en varias líneas.
- */
+/** Resultados en rejilla, no en carril: recorrer una búsqueda en horizontal con mando es peor. */
 export function CatalogGrid({ tarjetas }: { tarjetas: CardItem[] }) {
   const onAbrir = useAbrirTitulo();
   // «Mi lista» vive en localStorage: no se puede saber en el servidor que
@@ -68,23 +47,8 @@ export interface FilaDeTarjetas {
 }
 
 /**
- * Las filas del catálogo, **ya convertidas a tarjetas**.
- *
- * Antes esto recibía `CatalogSection[]`, o sea las fichas completas de TMDB, y
- * llamaba a `catalogToCard` aquí dentro. Como este archivo es de cliente, eso
- * obligaba a **serializar las fichas enteras** en la carga de la página:
- * medido, 200 títulos viajando con `overview`, `tagline`, `generos`,
- * `reparto`, `autoria`, `seasons`, `duracion` y `source` — y una tarjeta solo
- * pinta título, póster, año y nota. Todo lo demás era peso muerto en cada
- * entrada a la sección, y es lo que hacía que «Cine y series» tardara.
- *
- * Es la misma regla que `types.ts` aplica a los canales: si un campo no se
- * pinta, no se manda. Convertir en el servidor cuesta lo mismo y lo que cruza
- * la red es solo lo que se ve.
- *
- * El progreso y «Mi lista» se añaden aquí, y no en el servidor: los dos viven
- * en `localStorage` de este aparato, que el servidor no puede leer. Mismo
- * criterio que `catalogoConProgreso` en `home-view.tsx`.
+ * Recibe tarjetas, no fichas de TMDB: este archivo es de cliente y todo lo que
+ * recibe se serializa. Progreso y «Mi lista» se añaden aquí porque viven en el aparato.
  */
 export function CatalogRows({ filas }: { filas: FilaDeTarjetas[] }) {
   const onAbrir = useAbrirTitulo();

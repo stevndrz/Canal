@@ -5,17 +5,8 @@ import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 
 /**
- * Cuando la ficha revienta de verdad.
- *
- * Hasta ahora esta ruta solo tenía `<Suspense>`: si `fetchTitle` o
- * `fetchSeason` alguna vez lanzaran en vez de devolver `null` —la regla que
- * siguen hoy, ver `tmdb.ts`—, la ruta entera caía al `error.tsx` de la raíz,
- * que no sabe nada de catálogo y no ofrece volver a él. Este es el mismo
- * patrón que `estado-vacio.tsx` para que la caída se vea como el resto de la
- * app y no como un cristal roto.
- *
- * `reset()` reintenta sin recargar toda la página; «Volver al catálogo» es la
- * salida para cuando el problema es el título, no la red.
+ * Error propio de la ficha, para no caer al de la raíz, que no ofrece volver al catálogo.
+ * `reset()` reintenta sin recargar la página.
  */
 export default function ErrorDeFicha({
   error,

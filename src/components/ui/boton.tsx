@@ -3,19 +3,8 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 
 import { unir, type Tamano } from "./clases";
 
 /**
- * El botón de la app. Uno solo para los cinco papeles que había repartidos en
- * 36 recetas (`.primary`, `.secondary`, `buttonClass`, `.fuente-anadir`…).
- *
- * - **primario**: la acción de la pantalla. Relleno de acento. Uno por vista.
- * - **secundario**: el resto de acciones. Relleno translúcido.
- * - **fantasma**: acciones de poco peso (cerrar, «ver más»). Sin relleno.
- * - **peligro**: lo que borra. Rojo y nunca de un solo toque si no se puede
- *   deshacer: para eso está `Confirmacion`.
- *
- * El estado va en ARIA y no en clases (`aria-pressed`, `disabled`): así lo
- * que lee un lector de pantalla y lo que se pinta no pueden contradecirse.
- * Con `href` pinta un `<Link>`: un enlace que parece botón sigue siendo un
- * enlace (abre en otra pestaña, se copia), y OK lo activa igual.
+ * El botón de la app: primario, secundario, fantasma y peligro. El estado va en ARIA
+ * para que lo leído y lo pintado no se contradigan; con `href` es un `<Link>`.
  */
 
 export type VarianteBoton = "primario" | "secundario" | "fantasma" | "peligro";
@@ -117,12 +106,7 @@ export function Boton(props: BotonProps) {
   );
 }
 
-/**
- * Botón redondo de solo icono: cerrar, quitar, flechas, el engranaje.
- *
- * `aria-label` es obligatorio en el tipo y no opcional: un icono sin nombre es
- * un botón mudo para el lector de pantalla, y TypeScript no deja olvidarlo.
- */
+/** Solo icono; `aria-label` obligatorio en el tipo para que no quede un botón mudo. */
 type PropsBotonIcono = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label"> & {
   "aria-label": string;
   icono: ReactNode;

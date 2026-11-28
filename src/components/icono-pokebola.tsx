@@ -1,10 +1,6 @@
 import type { SVGProps } from "react";
 
-/**
- * Una Pokébola con el trazo de los iconos de Lucide (24 × 24, 2 px,
- * `currentColor`), para que en la barra no se distinga de sus vecinos.
- * Lucide no la trae.
- */
+/** Pokébola con el trazo de Lucide (que no la trae), para que no desentone en la barra. */
 export function IconoPokebola(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

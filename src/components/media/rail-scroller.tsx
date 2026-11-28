@@ -4,16 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 
 /**
- * Carril horizontal con flechas que solo aparecen cuando hay a dónde ir.
- *
- * Dos modos con la misma mecánica y distinta piel: el de canales pinta las
- * flechas a los lados con clases del armazón, y el de pósters las flota encima
- * del propio carrusel. Comparten `Flecha` y `useDesplazamiento` — estaban
- * escritos dos veces, y cualquier arreglo había que hacerlo en los dos.
- *
- * **Las flechas no llevan `data-nav`.** En un televisor el carril se recorre
- * moviendo el foco de tarjeta en tarjeta y el desplazamiento sigue al foco;
- * son para el ratón y para el táctil que no descubre el arrastre.
+ * Carril con flechas solo cuando hay a dónde ir; dos pieles, una mecánica.
+ * Sin `data-nav`: con mando el carril sigue al foco; las flechas son para ratón y táctil.
  */
 
 /** Margen para no encender una flecha por un píxel de resto. */
@@ -49,16 +41,7 @@ function useDesplazamiento(hijos: ReactNode) {
     medir();
     node.addEventListener("scroll", medir, { passive: true });
 
-    /**
-     * `ResizeObserver` existe desde Chromium 64 y el hardware al que apunta esta
-     * app es MÁS VIEJO: Tizen 4.0 trae Chromium 56 y webOS 4.x, 53. Ahí
-     * `new ResizeObserver(...)` lanza dentro del efecto, la excepción sube por
-     * el árbol y **se cae el render de cada riel** — la portada entera en negro.
-     *
-     * El respaldo con `resize` de ventana no ve que el carril cambie de tamaño
-     * por su cuenta, pero cubre el caso real —girar un televisor no existe— y
-     * sobre todo no tumba nada.
-     */
+    /** Sin `ResizeObserver` (Chromium < 64: Tizen 4, webOS 4) lanzaba y tumbaba la portada entera. */
     const observador = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
     if (observador) observador.observe(node);
     else window.addEventListener("resize", medir);
@@ -105,17 +88,8 @@ function Flecha({
 }
 
 /**
- * Flecha flotante del modo póster.
- *
- * Sin `backdrop-blur` ni `transition-all`, por lo mismo que en `media-card`:
- * son dos por riel y en Inicio hay dieciocho.
- *
- * `[@media(hover:none)]:hidden` esconde las flechas donde se toca con el dedo.
- * `shell.css` ya tiene esa regla para `.rail-arrow` y **no servía aquí**:
- * Tailwind vive en la capa `utilities` y el armazón en `components`, así que el
- * `grid` de esta misma cadena le ganaba al `display: none`. En un teléfono
- * flotaban sobre las carátulas de los rieles de películas y en los de canales
- * no — el mismo componente comportándose de dos maneras.
+ * Sin blur ni `transition-all`: son muchas en Inicio. `[@media(hover:none)]:hidden`
+ * aquí porque la regla de `shell.css` pierde contra el `grid` de Tailwind.
  */
 const FLOTANTE =
   "rail-arrow [@media(hover:none)]:hidden absolute top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full border border-white/15 bg-black/80 text-white shadow-lg transition-[border-color,transform] duration-200 hover:scale-110 hover:border-white/30";
@@ -140,9 +114,7 @@ export function RailScroller({
 }) {
   const { ref, puedeAntes, puedeDespues, desplazar } = useDesplazamiento(children);
 
-  /* Sin `data-nav`: este div es el contenedor de scroll, no un destino. Marcarlo
-     hacía que el mando lo eligiera como vecino y se atascara, porque `.focus()`
-     sobre un div corriente no hace nada. */
+  /* Sin `data-nav`: el mando lo elegía como destino y se atascaba, `.focus()` en un div no hace nada. */
   const pista = (
     <div ref={ref} className={className} {...trackProps}>
       {children}

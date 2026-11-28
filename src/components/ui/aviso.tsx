@@ -4,21 +4,8 @@ import { Boton, BotonIcono } from "./boton";
 import { unir } from "./clases";
 
 /**
- * Un mensaje dentro de la página: información, algo que salió bien, algo a
- * tener en cuenta o un error.
- *
- * Había ocho avisos con cinco recetas, y dos amarillos distintos en la misma
- * caja (el token y su respaldo a mano). Aquí cada tono sale de un par de
- * tokens (`--aviso` + `--aviso-fondo`…) y **el color nunca va solo**: cada
- * tono lleva su icono, porque el rojo y el verde se confunden con la forma
- * más común de daltonismo.
- *
- * El texto va en `--tinta-1`, no en el color del tono: un párrafo entero en
- * amarillo sobre oscuro cansa y baja el contraste. El color está en el icono
- * y en el borde.
- *
- * Los errores se anuncian (`role="alert"`) y el resto se lee cuando toca
- * (`role="status"`).
+ * Mensaje dentro de la página. El color nunca va solo, cada tono lleva icono (daltonismo),
+ * y el texto va en `--tinta-1` para no perder contraste.
  */
 
 export type TonoAviso = "info" | "exito" | "aviso" | "peligro";

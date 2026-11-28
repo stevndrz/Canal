@@ -24,25 +24,8 @@ const ORDENES: { id: OrdenCatalogo; label: string }[] = [
 ];
 
 /**
- * Cine y series de arriba abajo: héroe, cabecera (título, buscador, filtros y
- * orden) y debajo el catálogo o los resultados.
- *
- * Los resultados se actualizan mientras se escribe. La petición a TMDB sigue
- * sin salir del servidor —la credencial no llega al navegador—, así que se
- * consulta `/api/buscar`; el antirrebote y la cancelación viven en
- * `useBuscarTitulos`.
- *
- * **Al escribir, el catálogo se recoge.** Antes el héroe (70 % de la
- * pantalla), el título, el orden y las píldoras se quedaban donde estaban y
- * los resultados caían debajo de todo: medido, el primer cartel quedaba en
- * y=914 en un iPhone de 844 de alto (y además tapado por el teclado), en
- * y=969 en un PC de 900 y en y=1196 en una tele de 1080. Se buscaba a ciegas.
- * Ahora, mientras hay texto, solo quedan el campo y los resultados justo
- * debajo; al vaciarlo vuelve todo, y el scroll que había.
- *
- * Por eso el héroe llega aquí como `cabecera` en vez de pintarse en la
- * página: es este componente, que sabe si se está buscando, quien decide si
- * se ve.
+ * Cine y series: héroe, cabecera y catálogo o resultados. Al escribir el catálogo se
+ * recoge para que los resultados queden bajo el campo y no fuera de la pantalla.
  */
 export function CatalogSearch({
   initialQuery = "",
@@ -75,14 +58,7 @@ export function CatalogSearch({
   const limpia = valor.trim();
   const buscando = limpia.length > 0;
 
-  /**
-   * El scroll de antes de buscar, para devolverlo al terminar.
-   *
-   * Al recoger el héroe la página encoge de golpe; si se estaba a mitad del
-   * catálogo, el campo quedaría arriba fuera de la vista. Se sube al empezar
-   * a buscar y, al vaciar el campo, se vuelve a donde se estaba mirando.
-   * Antes de pintar (`useLayoutEffect`) para que no se vea el salto.
-   */
+  /** Scroll de antes de buscar, para volver a él al vaciar el campo (antes de pintar, sin salto). */
   const scrollAntes = useRef<number | null>(null);
   useLayoutEffect(() => {
     if (buscando) {
@@ -96,10 +72,7 @@ export function CatalogSearch({
   const escribir = (siguiente: string) => {
     if (!buscando && siguiente.trim()) scrollAntes.current = window.scrollY;
     setValor(siguiente);
-    // Borrado a mano hasta dejarlo vacío: igual que el aspa, hay que quitar
-    // la `?q=` de la URL. Con ella puesta el servidor no manda ni filas ni
-    // héroe (ver `conConsulta` en la página), y al vaciar el campo quedaba
-    // la cabecera sola sobre una pantalla vacía.
+    // Vaciado a mano: hay que quitar `?q=` o el servidor no manda filas ni héroe.
     if (buscando && !siguiente.trim()) quitarConsultaDeLaUrl();
   };
 
@@ -112,11 +85,7 @@ export function CatalogSearch({
     router.replace(cadena ? `${ruta}?${cadena}` : ruta, { scroll: false });
   };
 
-  /**
-   * Abrir una ficha desde los resultados. `useCallback` no es adorno: la
-   * rejilla puede devolver cientos de tarjetas memoizadas y una función nueva
-   * por render —una por pulsación de tecla— las re-renderizaría todas.
-   */
+  /** `useCallback`: una función nueva por tecla repintaría cientos de tarjetas memoizadas. */
   const abrirResultado = useCallback(
     (item: CardItem) => {
       const [mediaType, ...resto] = item.key.split("-");
@@ -125,9 +94,7 @@ export function CatalogSearch({
     [router],
   );
 
-  /** Borrar la búsqueda y volver al catálogo. También limpia la `?q=` de la
-      URL —si venía de un enlace compartido, recargar no la resucita— sin
-      tocar el resto de filtros: vuelves justo donde estabas. */
+  /** Borra la búsqueda y la `?q=` (para que recargar no la resucite), sin tocar los filtros. */
   const limpiar = () => {
     setValor("");
     campo.current?.focus();
@@ -135,14 +102,8 @@ export function CatalogSearch({
   };
 
   /**
-   * Enter sin recargar la app.
-   *
-   * El `<form>` nativo sigue ahí para un navegador sin JavaScript (entonces
-   * sí va a `/peliculas?q=…`), pero con JavaScript un envío completo recargaba
-   * la aplicación entera: barra, reproductor y estado. Aquí solo se apunta la
-   * consulta en la URL —para que Atrás y compartir funcionen— y se suelta el
-   * campo, que en un teléfono o en el teclado de la tele es lo que cierra el
-   * teclado en pantalla y deja ver los resultados.
+   * Enter sin recargar la app (el `<form>` queda para quien no tiene JS). Soltar el campo
+   * cierra el teclado en pantalla y deja ver los resultados.
    */
   const enviar = (evento: FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -155,14 +116,8 @@ export function CatalogSearch({
   };
 
   /**
-   * Escape con texto borra la búsqueda y se queda aquí. Sin parar la
-   * propagación, el Atrás general (`useSpatialNav`, que escucha en `window`)
-   * también la oía y sacaba de la sección entera con el texto a medias. Con
-   * el campo ya vacío, Escape vuelve a ser Atrás.
-   *
-   * Las flechas no se tocan aquí: salir del campo con ↑/↓ (y con ←/→ en los
-   * bordes del texto) lo resuelve `useSpatialNav` para todos los campos de la
-   * app, ver `saleDelCampo`.
+   * Escape con texto solo borra: sin parar la propagación, el Atrás de `useSpatialNav`
+   * sacaba de la sección. Las flechas las resuelve `saleDelCampo`.
    */
   const teclas = (evento: KeyboardEvent<HTMLInputElement>) => {
     if (evento.key === "Escape" && valor) {
@@ -269,11 +224,7 @@ export function CatalogSearch({
   );
 }
 
-/**
- * Lo que va bajo el campo mientras se busca. Un estado cada vez y sin
- * parpadeo: el esqueleto cubre la espera (antirrebote y red), así que
- * «No encontramos…» solo aparece cuando TMDB ya contestó que no hay nada.
- */
+/** Un estado cada vez: el esqueleto cubre la espera para que «No encontramos…» no parpadee. */
 function Resultados({
   consulta,
   buscable,

@@ -7,35 +7,14 @@ import { claveCatalogo } from "@/lib/media-item";
 import { fondoResponsivo } from "@/lib/catalog/imagen-tmdb";
 import { BotonMiLista } from "./boton-mi-lista";
 
-/**
- * La misma imagen de TMDB en pequeño, para el fondo ambiental. Desenfocada a
- * pantalla completa una de 300 px es indistinguible de la original, y pesa
- * 15 KB en vez de 300. Si no es de TMDB se usa tal cual.
- */
+/** Fondo ambiental desenfocado: a 300 px no se distingue y pesa 15 KB en vez de 300. */
 function arteAmbiental(url: string): string {
   return url.replace(/\/t\/p\/[a-z0-9]+\//, "/t/p/w300/");
 }
 
 /**
- * La cabecera de Películas: un título a sangre, del tamaño de la pantalla.
- *
- * Es lo que separa un catálogo de una lista de archivos. Un televisor se mira
- * desde tres metros y de lejos una rejilla de carátulas pequeñas es una
- * textura, no una oferta: hace falta que algo grande diga «esto es lo que hay
- * hoy».
- *
- * Tres decisiones que sostienen el resto:
- *
- *  1. **El arte manda y el texto se apoya en él.** El degradado va de negro
- *     sólido a transparente en diagonal, no una capa gris uniforme: así el
- *     texto se lee siempre y la ilustración sigue viéndose entera.
- *  2. **El texto tiene ancho máximo.** A 1920px una sinopsis a todo lo ancho
- *     son líneas de 200 caracteres que nadie sigue con la vista.
- *  3. **Una acción grande y el resto en iconos.** «Ver ahora» en blanco; Mi
- *     lista, Más info y el tráiler juntos en una píldora de cristal.
- *
- * No rota sola. Un carrusel automático mueve el fondo mientras alguien está
- * leyendo la sinopsis, y en un mando obliga a perseguir el botón.
+ * Cabecera de Películas a sangre: desde el sofá, una rejilla pequeña es textura.
+ * Degradado en diagonal, texto con ancho máximo, una acción grande y el resto en iconos.
  */
 export function HeroDestacado({
   item,
@@ -44,22 +23,11 @@ export function HeroDestacado({
   pie,
 }: {
   item: ResolvedCatalogItem;
-  /**
-   * Se pide aparte de `item`: las filas del catálogo no traen vídeos —ver
-   * `discover.ts`—, así que quien elige al héroe lo pide solo para ese único
-   * título. Sin tráiler, el botón simplemente no existe.
-   */
+  /** Aparte de `item`: las filas no traen vídeos, se pide solo para el héroe. */
   trailerUrl?: string | null;
-  /**
-   * El logo del título (TMDB `/images`), en español o sin idioma. Sin él se
-   * pinta el título en texto, como siempre. Ver `elegirLogo`.
-   */
+  /** Logo del título en español o sin idioma; sin él, el título en texto. Ver `elegirLogo`. */
   logoUrl?: string | null;
-  /**
-   * Lo que va al final de la fila de acciones: los puntos del carrusel. En
-   * la MISMA fila y no debajo: así ↓ desde «Ver ahora» sigue llevando al
-   * buscador, y los puntos se alcanzan con →.
-   */
+  /** Los puntos del carrusel, en la misma fila: ↓ desde «Ver ahora» sigue yendo al buscador. */
   pie?: ReactNode;
 }) {
   const arte = item.backdrop ?? item.poster;
@@ -74,25 +42,15 @@ export function HeroDestacado({
           la luz de la pantalla en una sala a oscuras. Es decoración pura:
           `aria-hidden` y sin foco. Ver `.cine-ambiente` en `catalogo.css`. */}
       {arte && (
-        // El marco recorta lo que sobresale: ampliado ×8, el fondo pasaba unos
-        // píxeles del borde derecho, y en el teléfono eso agrandaba la página
-        // y dejaba la barra de abajo cortada. Ver `.cine-ambiente-marco`.
+        // El marco recorta el fondo ampliado: se salía y en el teléfono cortaba la barra de abajo.
         <div className="cine-ambiente-marco" aria-hidden="true">
           <div className="cine-ambiente" style={{ backgroundImage: `url(${arteAmbiental(arte)})` }} />
         </div>
       )}
       <section className="hero" aria-labelledby="hero-titulo">
         {arte && (
-          // `<img>` y no `next/image`: el arte de TMDB ya viene dimensionado y
-          // esta imagen es la primera que se ve, así que se pide sin diferir.
-          //
-          // Sin ninguna capa encima: **el fundido es uno solo** y vive en
-          // `.hero::after`. Tres fundidos solapados se multiplican y la foto
-          // quedaba muerta al 80 %. El borde de abajo lo disuelve una máscara en
-          // `catalogo.css`, para que el héroe acabe en transparente sobre el
-          // fondo de la app en vez de en una línea recta.
-          //
-          // `srcset`: el teléfono pide `w780` y no `w1280`. Ver `imagen-tmdb.ts`.
+          // `<img>` sin diferir: es la primera imagen que se ve. Un solo fundido, en `.hero::after`:
+          // tres solapados dejaban la foto muerta. `srcset`: ver `imagen-tmdb.ts`.
           <img className="hero-arte" {...fondoResponsivo(arte)} alt="" fetchPriority="high" />
         )}
 

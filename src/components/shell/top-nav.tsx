@@ -16,16 +16,8 @@ import {
 } from "@/components/app-nav";
 
 /**
- * La barra de navegación, en sus tres formas: fija arriba en escritorio y TV,
- * cabecera y barra inferior en teléfono.
- *
- * Las tres llevan `data-nav-chrome` porque son fijas y están siempre pegadas al
- * borde: sin marcarlas ganaban cualquier movimiento vertical del mando y el
- * foco no podía volver al riel de encima.
- *
- * Cuidado con `.sidebar`: pese al nombre es una barra SUPERIOR, no una columna
- * lateral. Los nombres de clase son el contrato con `shell.css` y por eso no se
- * tocan.
+ * Barra de navegación (arriba en PC y tele; cabecera y barra inferior en teléfono).
+ * `data-nav-chrome` para que no gane todos los movimientos verticales del mando.
  */
 
 function isActive(item: NavItem, view: ViewId | undefined, pathname: string): boolean {
@@ -36,22 +28,13 @@ function isActive(item: NavItem, view: ViewId | undefined, pathname: string): bo
   return view === item.key || (item.key === "canales" && view === "player");
 }
 
-/**
- * Los cuatro repartos de `NAV_ITEMS`, resueltos una vez al cargar el módulo.
- *
- * Dos de ellos se calculaban dentro del render, así que se rehacían en cada
- * pulsación de la barra para dar siempre lo mismo. Ajustes va aparte porque
- * vive en el engranaje de la derecha, no entre los destinos.
- */
+/** Repartos de `NAV_ITEMS` una vez al cargar, no en cada render. */
 const AJUSTES = NAV_ITEMS.find((item) => item.key === "ajustes");
 const DESTINOS = NAV_ITEMS.filter((item) => item.key !== "ajustes");
 const MOVIL_PRINCIPALES = NAV_ITEMS.filter((item) => MOBILE_PRIMARY_KEYS.includes(item.key));
 const MOVIL_RESTO = NAV_ITEMS.filter((item) => MOBILE_OVERFLOW_KEYS.includes(item.key));
 
-/**
- * La marca es también un botón al inicio, como se espera del logo de cualquier
- * app. La usan las dos barras, heredando el aspecto de la clase de cada una.
- */
+/** La marca también lleva al inicio, como cualquier logo de app. */
 function MarcaInicio({ className, onIr }: { className: string; onIr: () => void }) {
   return (
     <button
@@ -80,11 +63,7 @@ export function TopNav({
   view,
   onNavigate,
 }: {
-  /**
-   * Vista activa del shell. Opcional porque la barra también se pinta fuera de
-   * él —en `/peliculas`—, donde la sección activa la decide la URL. Antes esas
-   * rutas no tenían barra y cambiar de sección se sentía como salir de la app.
-   */
+  /** Opcional: fuera del shell (`/peliculas`) la sección activa la decide la URL. */
   view?: ViewId;
   /** Sin ella la barra navega a `/?vista=…`, que es lo que necesitan las rutas de fuera. */
   onNavigate?: (view: ViewId) => void;

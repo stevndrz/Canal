@@ -3,17 +3,8 @@ import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 
 import { unir } from "./clases";
 
 /**
- * Chip: un filtro o una categoría que se enciende y se apaga.
- *
- * «Activo» se pinta con el acento (relleno) y el foco con el anillo blanco:
- * son dos realces distintos a propósito, para que con el mando se sepa a la
- * vez qué está elegido y dónde está uno.
- *
- * El estado va en ARIA:
- * - Como botón, `aria-pressed`: es un interruptor.
- * - Como enlace, `aria-current="true"` y **nunca `"page"`**: el panel de
- *   géneros busca `[aria-current='true']` para poner ahí el primer foco
- *   (`genero-panel.tsx`), y un chip con `"page"` lo dejaría sin destino.
+ * Activo con el acento y foco con el anillo: dos realces para saber qué está elegido y dónde
+ * estás. Como enlace, `aria-current="true"` y nunca `"page"` (lo busca `genero-panel.tsx`).
  */
 
 interface PropsComunes {

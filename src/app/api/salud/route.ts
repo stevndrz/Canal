@@ -4,16 +4,8 @@ import { clasificarSonda, puntuarSonda } from "@/lib/sonda-salud";
 import { paraRegistro } from "@/lib/url-segura";
 
 /**
- * Sonda puntual de una URL de emisión.
- *
- * `GET /api/salud?url=https://…` descarga los primeros bytes con un tope de
- * tiempo y devuelve si responde, cuánto tarda y una puntuación 0–100. Es lo
- * que permite ordenar por calidad sin que nadie tenga que tropezar primero:
- * el cliente la llama en segundo plano para los candidatos al zapeo y el
- * respaldo con peor nota deja de ser la primera opción.
- *
- * Caché corta en memoria (10 min, 200 URLs): sondear es barato pero no gratis,
- * y el estado de un vivo no cambia cada segundo.
+ * Sonda de una URL de emisión: responde, cuánto tarda y nota 0–100, para ordenar
+ * respaldos sin que nadie tropiece primero. Caché corta: el vivo no cambia cada segundo.
  */
 
 const SONDA_TIMEOUT_MS = 8000;
@@ -34,22 +26,8 @@ interface EntradaSonda {
 const memoria = new Map<string, EntradaSonda>();
 
 /**
- * Las URLs que esta ruta acepta sondear: las de la lista de canales, y nada más.
- *
- * Antes aceptaba cualquier `http(s)://`, y eso convertía el servidor en un
- * recadero de peticiones para quien quisiera: `?url=http://169.254.169.254/…`
- * (los metadatos de la nube), `?url=http://192.168.1.1/` (el router de la
- * casa, con `next start` en la red local) o cualquier web de fuera **saliendo
- * desde nuestra IP**. El límite de peticiones solo lo frenaba, no lo cerraba.
- *
- * Con la lista por frontera no hace falta adivinar qué host es interno —cosa
- * que sin resolver DNS no se puede hacer bien, ver `hostInterno` en `epg.ts`—:
- * quien elige a dónde se sale es quien despliega, vía `M3U_URL`, igual que al
- * reproducir. Las fuentes oficiales ya vienen dentro (`m3u.ts` las aplica al
- * leer la lista).
- *
- * El conjunto se construye una vez por lista: `loadM3uPlaylist` devuelve el
- * mismo array mientras su caché dura, así que el `WeakMap` lo reaprovecha.
+ * Solo URLs de la lista de canales: aceptar cualquier `http(s)://` convertía el
+ * servidor en recadero hacia la red interna o la nube (SSRF).
  */
 const urlsPorLista = new WeakMap<ParsedChannel[], Set<string>>();
 

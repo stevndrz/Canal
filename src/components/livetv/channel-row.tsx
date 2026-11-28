@@ -8,41 +8,17 @@ import { nombreDePais, paisDe } from "@/lib/origenes";
 import { porcentajeDelPrograma } from "@/lib/guia-epg";
 
 /**
- * Una fila de canal en la lista.
- *
- * Va memoizada porque la lista llega a miles de filas y sin eso cada cambio
- * repinta todas las montadas. De ahí dos decisiones que si no parecerían
- * rodeos: los manejadores **reciben el canal** para que el padre pueda
- * tenerlos estables —sin argumento habría que crear flechas nuevas por fila y
- * por render, y el `memo` no acertaría nunca—, y el estado del logo roto vive
- * en `LogoCanal` y no aquí, porque un logo que falla repintaba la fila entera.
- *
- * **La fila entera es el botón.** Antes había un ▶ decorativo de 44 px a la
- * derecha que no hacía nada distinto de tocar la fila y le robaba al nombre
- * el sitio en el que se distinguen «Canal 9 Barbe TV» y «Canal 9 Bolivia». Lo
- * único aparte es la estrella, porque hace otra cosa.
- *
- * Todas las filas miden lo mismo —también con guía, con «sin señal» o con el
- * texto en «Muy grande»—: el nombre tiene sitio fijo para dos líneas y la
- * línea de detalle es una. La ventana virtual de la lista depende de ello.
+ * Fila memoizada (son miles): los manejadores reciben el canal para que el padre los tenga
+ * estables. Toda la fila es el botón y todas miden lo mismo: la ventana virtual depende de ello.
  */
 
-/**
- * El logo, con su propio estado de fallo.
- *
- * `<img>` plano y no `next/image`: las URLs salen de cientos de dominios de
- * listas IPTV y `next/image` exige declarar cada uno en `remotePatterns`.
- */
+/** Con su propio estado de fallo. `<img>`: los logos vienen de cientos de dominios. */
 const LogoCanal = memo(function LogoCanal({ canal }: { canal: Channel }) {
   const [falla, setFalla] = useState(false);
 
   if (canal.logoUrl && !falla) {
     return (
-      // `no-referrer`: algunos CDN de logos bloquean la imagen —devolviendo
-      // ellos mismos un marcador de imagen rota— cuando ven un `Referer` de
-      // un dominio que no es el suyo. Sin cabecera que mirar, sirven la
-      // imagen real. Medido con el logo de ABC Kids: con `Referer` ajeno,
-      // 404 disfrazado de imagen; sin él, la imagen de verdad.
+      // `no-referrer`: algunos CDN devuelven una imagen rota si ven un `Referer` ajeno.
       <img
         src={canal.logoUrl}
         alt=""
@@ -56,11 +32,7 @@ const LogoCanal = memo(function LogoCanal({ canal }: { canal: Channel }) {
   return <Tv size={20} aria-hidden="true" />;
 });
 
-/**
- * «Honduras · Noticias»: de dónde es y de qué va, que es lo que distingue a
- * los 29 nombres que se repiten entre países. En la sección de su propio país
- * el país sobra y se omite.
- */
+/** «Honduras · Noticias» distingue los nombres repetidos entre países; en su sección, sin país. */
 export function detalleDeCanal(canal: Channel, { sinPais = false }: { sinPais?: boolean } = {}) {
   const pais = sinPais ? "" : nombreDePais(paisDe(canal));
   return pais ? `${pais} · ${canal.category}` : canal.category;
@@ -91,9 +63,7 @@ function LineaDeDetalle({
     return <span className="livetv-row-detalle">{detalleDeCanal(canal, { sinPais })}</span>;
   }
 
-  // El minuto llega de la vista (un solo reloj para todas las filas) y vale 0
-  // hasta montar: leer `Date.now()` aquí daba una barra distinta en el
-  // servidor y en el navegador, y React tiraba el HTML de Canales entero.
+  // El minuto llega de la vista y vale 0 hasta montar: `Date.now()` aquí rompía la hidratación.
   const progreso = porcentajeDelPrograma(canal.currentStart, canal.currentEnd, minuto * 60_000);
   return (
     <span className="livetv-row-detalle is-programa">
@@ -130,17 +100,9 @@ export const ChannelRow = memo(function ChannelRow({
   /** La de la fila en la lista (`data-fila`): un canal puede salir en dos secciones. */
   clave: string;
   favorite: boolean;
-  /**
-   * Ha dejado de responder en este aparato. Se apaga un poco y lo dice, pero
-   * **sigue siendo pulsable**: estos canales resucitan constantemente y
-   * esconder cosas en silencio ya fue un error antes. Ver `canales-caidos.ts`.
-   */
+  /** Caído en este aparato: se apaga pero sigue pulsable, porque resucitan a menudo. */
   caido?: boolean;
-  /**
-   * Es el que suena. Se marca con el punto de «en vivo» y `aria-current`, no
-   * con fondo ni borde: el borde blanco es del foco, y «lo elegido» y «donde
-   * estás» no pueden parecerse, o desde el sofá no se sabe cuál es cuál.
-   */
+  /** El que suena, con el punto y `aria-current`: el borde es del foco y no pueden confundirse. */
   sonando: boolean;
   /** Dentro de la sección de su país, no repetir el país en cada fila. */
   sinPais?: boolean;

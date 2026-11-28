@@ -4,17 +4,8 @@ import { IconoPokebola } from "@/components/icono-pokebola";
 import type { ViewId } from "@/lib/types";
 
 /**
- * El modelo de navegación: qué destinos existen y de qué tipo es cada uno.
- *
- * Aquí no se pinta nada. La barra que los dibuja vive en
- * `src/components/shell/top-nav.tsx`; separarlos deja el modelo estable
- * mientras la presentación cambia.
- *
- * Dos formas de entrada: cambiar de vista dentro del App Shell (`view`), o
- * navegar a una ruta de Next aparte (`link`). Películas y Series vive en su
- * propia ruta —`/peliculas`, con su catálogo de TMDB, buscador y fichas— y no
- * como una `view` más: reescribir ese subsistema dentro del modelo de vistas
- * del diseño era trabajo grande sin beneficio real.
+ * El modelo de navegación (la barra está en `shell/top-nav.tsx`).
+ * Películas y Series es una ruta (`link`) y no una `view`: rehacerla no aportaba nada.
  */
 /** Un icono de Lucide o uno propio con su mismo trazo (la Pokébola de Anime). */
 type IconoNav = ComponentType<SVGProps<SVGSVGElement>>;
@@ -48,23 +39,8 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 /**
- * Destinos de la barra inferior del teléfono, en dos grupos.
- *
- * Los siete no caben. En un iPhone de 393px cada casilla quedaba en 49px: por
- * encima del mínimo táctil de 44px, sí, pero con la etiqueta partida a
- * «Categoría…» y todo apelmazado. Y las etiquetas no son opcionales aquí —
- * esta aplicación la usa gente que reconoce la palabra antes que el icono.
- *
- * Así que cinco a la vista y el resto detrás de «Más», que es el patrón que
- * cualquiera ya conoce de su teléfono. Los cinco elegidos son los que se usan
- * para elegir qué ver; los otros se visitan de vez en cuando. Buscar pasó a
- * «Más» al separarse Películas, Series y Anime: cada una trae su buscador.
- * Favoritos ya no es uno de los siete: vive como riel en Inicio («Tus favoritos»), no como
- * pantalla propia — ver `home-view.tsx`.
- *
- * Ninguna sección queda inalcanzable, que fue el motivo de meterlas todas en
- * su día: la barra superior se oculta por debajo de 680px, así que lo que no
- * esté aquí no existe en un teléfono.
+ * Destinos de la barra del teléfono: siete no caben con etiqueta en 393px, así que
+ * cinco a la vista y el resto en «Más». Ninguno puede faltar: arriba no hay barra.
  */
 export const MOBILE_PRIMARY_KEYS: NavItem["key"][] = [
   "home",
