@@ -15,6 +15,7 @@ import type { RespuestaStream, ServidorStream } from "@/lib/resolvers/types";
 import { registrarCarga, type ConteoDeCargas } from "@/lib/reproduccion/marco-en-bucle";
 import { rescateEnTele } from "@/lib/reproduccion/rescate-en-tele";
 import { enLaAppDeAndroid } from "@/lib/salir-de-la-app";
+import { useAppDeAndroid } from "@/hooks/use-app-de-android";
 import { claveDeTitulo } from "@/lib/progreso";
 import { esTeclaAtras } from "@/hooks/use-spatial-nav";
 import { accionDeTecla } from "@/lib/teclas-mando";
@@ -50,6 +51,8 @@ export function FichaReproductor({
   spokenInSpanish,
   enTelevisor,
   servidoresIniciales,
+  pantallaLimpia = false,
+  onSalir,
 }: {
   fuente: PlaybackSource;
   titulo: string;
@@ -68,6 +71,10 @@ export function FichaReproductor({
   enTelevisor: boolean;
   /** Servidores ya comprobados en el servidor antes de pintar (`lib/catalog/disponibilidad.ts`). */
   servidoresIniciales?: ServidorStream[];
+  /** Modo cine en la tele: solo el vídeo, sin franja de servidores. Ver `ReproductorCatalogo`. */
+  pantallaLimpia?: boolean;
+  /** Atrás desde el vídeo en pantalla limpia: vuelve a la ficha de un golpe. */
+  onSalir?: () => void;
 }) {
   if (fuente.kind === "manual") {
     return (
@@ -114,6 +121,8 @@ export function FichaReproductor({
       spokenInSpanish={spokenInSpanish}
       enTelevisor={enTelevisor}
       servidoresIniciales={servidoresIniciales}
+      pantallaLimpia={pantallaLimpia}
+      onSalir={onSalir}
     />
   );
 }
@@ -129,6 +138,8 @@ function ReproductorCatalogo({
   spokenInSpanish,
   enTelevisor,
   servidoresIniciales,
+  pantallaLimpia,
+  onSalir,
 }: {
   titulo: string;
   /** La clave del título; de ella cuelga la del progreso. Ver `FichaReproductor`. */
@@ -140,7 +151,15 @@ function ReproductorCatalogo({
   spokenInSpanish: boolean;
   enTelevisor: boolean;
   servidoresIniciales?: ServidorStream[];
+  pantallaLimpia: boolean;
+  onSalir?: () => void;
 }) {
+  /**
+   * Pantalla limpia: en la app de Android, donde Atrás llega aunque el foco esté dentro del
+   * iframe, el mando entra solo en el vídeo y no hace falta la franja de abajo. En Tizen o en
+   * el navegador de la tele Atrás no sale del iframe: ahí la franja es la única salida.
+   */
+  const limpia = useAppDeAndroid() && enTelevisor && pantallaLimpia;
   const servidores = useServidores(
     tmdbId,
     titulo,
@@ -226,7 +245,12 @@ function ReproductorCatalogo({
 
   /** Cada servidor empieza cerrado: cambiar de uno no hereda el permiso. */
   const [servidorDelPermiso, setServidorDelPermiso] = useState<string | null>(null);
-  const abierto = marcoAbierto && servidorDelPermiso === servidorActivoId;
+  /**
+   * En pantalla limpia el mando está siempre dentro del vídeo del proveedor, como al abrir una
+   * película en cualquier app de tele; también tras un rescate que pasó al siguiente servidor.
+   */
+  const dentroSiempre = limpia && activo?.tipo !== "video" && Boolean(servidorActivoId);
+  const abierto = dentroSiempre || (marcoAbierto && servidorDelPermiso === servidorActivoId);
 
   const abrirMarco = useCallback(() => {
     if (!servidorActivoId) return;
@@ -262,14 +286,26 @@ function ReproductorCatalogo({
       if (!esTeclaAtras(event)) return;
       event.preventDefault();
       event.stopPropagation();
+      if (dentroSiempre) {
+        // Un solo Atrás hasta la ficha; el foco lo pone ella en «Reproducir».
+        onSalir?.();
+        return;
+      }
       cerrarMarco();
     };
     window.addEventListener("keydown", alAtras, true);
     return () => window.removeEventListener("keydown", alAtras, true);
-  }, [abierto, cerrarMarco]);
+  }, [abierto, cerrarMarco, dentroSiempre, onSalir]);
 
   /** En la tele, el play/pausa del mando entra a los controles del embed (con directo manda `NativePlayer`). */
   const esEmbed = activo?.tipo !== "video";
+
+  /** El foco entra solo al marco: sin él, OK y las flechas no llegarían al reproductor. */
+  useEffect(() => {
+    if (!dentroSiempre) return;
+    const id = requestAnimationFrame(() => marcoRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [dentroSiempre, servidorActivoId]);
   useEffect(() => {
     if (!enTelevisor || !esEmbed || abierto || !servidorActivoId) return;
     const alMando = (event: KeyboardEvent) => {
@@ -429,7 +465,7 @@ function ReproductorCatalogo({
             siempre un texto de relleno para que no quedara una caja vacía, y
             la respuesta correcta es no pintar la caja. En TV se pinta también
             con el marco abierto, para enseñar la salida. */}
-        {(mostrarAviso || servidores.length > 1) && (
+        {!limpia && (mostrarAviso || servidores.length > 1) && (
         <div className="ficha-controles">
           {mostrarAviso && (
           <div className="ficha-aviso" role="status">

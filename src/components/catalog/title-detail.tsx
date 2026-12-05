@@ -18,6 +18,7 @@ import { siguientePorVer } from "@/lib/episodios-vistos";
 import type { ServidorStream } from "@/lib/resolvers/types";
 import { claveCatalogo, type CardItem } from "@/lib/media-item";
 import { formatearDuracion } from "@/lib/catalog/formato";
+import { useAppDeAndroid } from "@/hooks/use-app-de-android";
 
 /**
  * Ficha de un título: decide qué se reproduce; pintan `FichaPortada`, `FichaReproductor`,
@@ -93,6 +94,8 @@ export function TitleDetail({
    */
   const [modoCine, setModoCine] = useState(enTelevisor);
   const salirDelCine = useCallback(() => setModoCine(false), []);
+  /** En la app de Android Atrás llega siempre: el botón de salir sobra y tapaba el menú del servidor. */
+  const atrasLlega = useAppDeAndroid();
 
   /** «Reproducir»: modo cine en la tele; fuera de ella, bajar al vídeo, que ya está en la página. */
   const refSlot = useRef<HTMLDivElement | null>(null);
@@ -168,6 +171,8 @@ export function TitleDetail({
           episodio={selectedEpisode?.episode ?? 1}
           enTelevisor={enTelevisor}
           servidoresIniciales={servidoresIniciales}
+          pantallaLimpia={modoCine}
+          onSalir={salirDelCine}
           /** Solo se afirma el audio si se rodó en español: ningún proveedor publica sus pistas. */
           spokenInSpanish={item.originalLanguage === "es"}
         />
@@ -185,7 +190,7 @@ export function TitleDetail({
 
         {/* Con ratón o con el dedo, Atrás no existe: sin este botón, salir
             del modo cine solo funcionaría con un mando. */}
-        {modoCine && (
+        {modoCine && !atrasLlega && (
           <button
             type="button"
             data-nav="button"
