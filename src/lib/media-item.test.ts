@@ -19,14 +19,8 @@ const A_MITAD = { posicion: 45 * 60, duracion: 90 * 60, visto: 1_000 };
 
 describe("conProgreso", () => {
   it("la clave de la tarjeta y la del progreso son la misma cadena", () => {
-    // De esto depende que cruzarlas sea una búsqueda directa, sin índice
-    // aparte. Si un día cambia una de las dos, esto se pone rojo.
-    //
-    // Este test existía y pasaba mientras la app fallaba: el `id` del fixture
-    // era `123` a secas, y los de TMDB son `tmdb-123`. Con el desnudo las dos
-    // claves salían iguales por casualidad; con el real, el progreso guardaba
-    // en `movie-123` y la tarjeta preguntaba por `movie-tmdb-123`, así que
-    // ninguna barra se pintó nunca. El fixture ahora usa un id de verdad.
+    // Cruzarlas es una búsqueda directa. El fixture usaba `123` y no `tmdb-123`, y el test pasaba
+    // mientras ninguna barra se pintaba.
     expect(catalogToCard(PELICULA).key).toBe("movie-tmdb-123");
     expect(catalogToCard(PELICULA).key).toBe(claveDeTitulo(claveCatalogo(PELICULA)));
   });

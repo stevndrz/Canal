@@ -19,6 +19,8 @@ import {
   type TramoZapeo,
   type UltimoCanal,
 } from "@/lib/channels";
+import { esperaParaLaLista } from "@/lib/arranque-lista";
+import { haySalaReciente } from "@/lib/ver-juntos/recordar";
 import { indexarCanales, normalizarCasa, unirMisCanales } from "@/lib/secciones-canales";
 import { publicConfig } from "@/lib/config";
 import {
@@ -45,13 +47,8 @@ import { VistaActiva } from "@/components/vista-activa";
 import { LiveCardSkeleton } from "@/components/live-card-skeleton";
 
 /**
- * `ssr: false` porque `hls.js`/`mpegts.js` tocan `self` al importarse: con un
- * import normal la página revienta con `ReferenceError: self is not defined` y
- * Vercel devuelve un 500. Tumbó el primer despliegue.
- *
- * Y vive en el shell, no dentro de una vista: montado por Inicio, pasar a
- * Canales lo desmontaba y la emisión se cortaba. Aquí ocupa el mismo sitio del
- * árbol en las dos pestañas, así que el `<video>` no se recrea.
+ * `ssr: false`: `hls.js`/`mpegts.js` tocan `self` al importarse y el servidor daba 500.
+ * Vive en el shell para que cambiar de pestaña no recree el `<video>` y corte la emisión.
  */
 const LiveCard = dynamic(() => import("@/components/live-card").then((m) => m.LiveCard), {
   ssr: false,
@@ -66,36 +63,20 @@ const FullscreenPlayer = dynamic(
 const M3U_SOURCE = "gist.githubusercontent.com/stevndrz/…/gt.m3u";
 
 /**
- * App Shell de CanalCasa.
- *
- * Reglas del shell:
- * - La ventana NO scrollea (body overflow:hidden en globals.css). El scroll
- *   vive en el contenedor de cada vista, así el sidebar y la barra inferior
- *   quedan fijos como en una app nativa.
- * - Una sola fuente de verdad para el canal sintonizado, compartida por el
- *   panel de Canales y el reproductor a pantalla completa.
- * - El mando se maneja en un solo sitio: useSpatialNav para mover el foco,
- *   este componente para Atrás y los dígitos de canal directo.
+ * App Shell: scrollea la ventana con barras `fixed`, un solo canal sintonizado para
+ * todas las vistas, y el mando en un sitio (`useSpatialNav` + Atrás y dígitos aquí).
  */
 export function Dashboard({
   paquete,
   catalog,
   esTV,
 }: {
-  /**
-   * Los canales, en formato de transporte. Ver `canales-empaquetados.ts`: no
-   * son objetos porque casi la mitad del payload eran nombres de clave
-   * repetidos 7.822 veces.
-   */
+  /** Formato de transporte, no objetos: casi la mitad eran nombres de clave repetidos. */
   paquete: PaqueteCanales;
   catalog: FilaDeTarjetas[];
   /**
-   * ¿Es el cascarón de Android TV o Tizen, o su navegador? Decidido en el
-   * servidor con `esTelevisorUA` (ver `app/page.tsx`) y no aquí: si se leyera
-   * `navigator.userAgent` en el cliente, el primer render del servidor
-   * pintaría Inicio, el primero del cliente pintaría el reproductor, y React
-   * marcaría un fallo de hidratación por una rama del árbol entera —Inicio
-   * contra pantalla completa no son primos, son otra pantalla.
+   * ¿Cascarón de tele? Lo decide el servidor: leerlo aquí haría que servidor y cliente
+   * pintaran pantallas distintas y fallara la hidratación.
    */
   esTV: boolean;
 }) {
@@ -104,25 +85,18 @@ export function Dashboard({
   const shellRef = useRef<HTMLDivElement | null>(null);
 
   /**
-   * El resto de la lista, cuando llega.
-   *
-   * El HTML solo trae los ~200 canales que Inicio y Canales pintan al abrir
-   * (ver `posicionesIniciales`). Los otros 7.600 se piden aquí, ya con la
-   * primera pantalla dibujada, a una ruta que **sí** se cachea en el borde.
-   *
-   * Mientras no llegue, la app funciona: se ve la tele, se navega, se abre la
-   * ficha de un canal. Lo único que se queda corto es buscar y las categorías
-   * de más abajo, y se arregla solo en cuanto entra.
+   * El resto de la lista, ya con la primera pantalla pintada, desde una ruta cacheable.
+   * Mientras no llega todo funciona; solo buscar y las categorías se quedan cortas.
    */
   const [completo, setCompleto] = useState<PaqueteCanales | null>(null);
   const datos = completo ?? paquete;
+  /** No nada más montar: cuando no estorbe al arranque. Ver `arranque-lista.ts`. */
+  const [pedirLista, setPedirLista] = useState(false);
 
   useEffect(() => {
     // Sin recorte, el HTML ya traía todo (`CANALES_EN_HTML=todos`).
-    if (!paquete.recorte) return undefined;
-    // `fetch` es de Chromium 42 y el parque objetivo empieza en 53, pero si
-    // alguna tele aún más vieja llega hasta aquí, se queda con sus 200 canales
-    // en vez de reventar dentro de un efecto y tumbar el shell entero.
+    if (!paquete.recorte || !pedirLista) return undefined;
+    // Una tele más vieja que `fetch` se queda con sus 200 canales en vez de tumbar el shell.
     if (typeof fetch === "undefined") return undefined;
 
     let vivo = true;
@@ -138,40 +112,33 @@ export function Dashboard({
     return () => {
       vivo = false;
     };
-  }, [paquete]);
+  }, [paquete, pedirLista]);
 
-  /**
-   * Una sola pasada: reconstruye los objetos Y numera al estilo IPTV. Antes
-   * eran dos recorridos de 7.822, el segundo clonándolos enteros para
-   * reescribir un número que acababa de llegar.
-   */
+  /** Una sola pasada: reconstruye y numera a la vez (antes eran dos recorridos de 7.822). */
   const channels = useMemo(() => desempaquetarCanales(datos), [datos]);
 
   /**
-   * En un navegador, Inicio: la pantalla completa es una decisión, no la
-   * puerta de entrada.
-   *
-   * En el cascarón de un televisor, al revés. Ahí no hay nada más que ver:
-   * quien abre la app quiere el canal puesto, no una portada con rieles que
-   * hay que recorrer con el mando para llegar al mismo sitio. Salir de la
-   * pantalla completa (Atrás) sigue llevando a Inicio como siempre —el menú
-   * entero sigue a un botón de distancia, no se ha quitado nada—.
-   *
-   * `?vista=` manda sobre las dos: deja que una ruta de fuera del shell
-   * —`/peliculas`— pida una sección concreta al volver.
+   * En un navegador se abre Inicio; en el cascarón de la tele, el canal, que es lo que
+   * se quiere. `?vista=` manda sobre las dos (lo usa `/peliculas` al volver).
    */
   const vistaPedida = searchParams.get("vista") as ViewId | null;
+  /** Un enlace de invitación (`/?sala=8047`) abre en Mi enlace, que es quien entra en la sala. */
+  const salaPedida = /^\d{4}$/.test(searchParams.get("sala") ?? "");
   const [view, setView] = useState<ViewId>(
-    vistaPedida && vistaPedida !== "player" ? vistaPedida : esTV ? "player" : "home",
+    vistaPedida && vistaPedida !== "player" ? vistaPedida : salaPedida ? "fuente" : esTV ? "player" : "home",
   );
 
+  /** Volver a la sala reciente: el iPhone cierra la app al cambiar de otra y arrancaba en Inicio. */
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!vistaPedida && haySalaReciente()) setView("fuente");
+    // Solo al abrir: después manda la persona.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /**
-   * La URL manda sobre la vista **también después de montar**: el `useState` de
-   * arriba corre una vez, así que con el componente ya montado un `?vista=`
-   * nuevo —botón Atrás, navegación recuperada— no movía nada.
-   *
-   * Se compara con el parámetro ANTERIOR y no con la vista actual, para no
-   * pisar las vistas elegidas dentro del shell, que no tocan la URL.
+   * La URL manda también después de montar. Se compara con el parámetro anterior
+   * para no pisar las vistas elegidas dentro del shell, que no tocan la URL.
    */
   const [vistaPrevia, setVistaPrevia] = useState(vistaPedida);
   if (vistaPedida !== vistaPrevia) {
@@ -179,43 +146,25 @@ export function Dashboard({
     if (vistaPedida && vistaPedida !== "player") setView(vistaPedida);
   }
   const [lastView, setLastView] = useState<ViewId>("home");
-  /**
-   * El último canal que se estaba viendo, para abrir ahí la próxima vez.
-   *
-   * No puede leerse en el primer render —`localStorage` no existe en el
-   * servidor— así que el arranque es el de siempre y el efecto de abajo lo
-   * corrige en cuanto llega. Se guarda el nombre además del id porque el id es
-   * posicional: ver `UltimoCanal`.
-   */
+  /** El directo está en imagen en imagen (lo avisa `LiveCard`). */
+  const [pipVivo, setPipVivo] = useState(false);
+  /** Último canal visto; `localStorage` no existe en el servidor, así que lo corrige un efecto. */
   const [ultimo, guardarUltimo] = usePersistedJson<UltimoCanal>("canalcasa:ultimo", { id: 0, nombre: "" });
   const [tunedId, setTunedId] = useState<number | null>(canalDeArranque(channels));
   /** Para no pisar al canal que la persona haya elegido mientras esto llegaba. */
   const arranqueAplicado = useRef(false);
-  /**
-   * Lo escrito en Buscar, y solo eso. Antes había UNA búsqueda y UNA categoría
-   * para toda la app: lo elegido en Canales filtraba Buscar («guate» no
-   * encontraba nada con «Internacional» puesto allí) y el zapeo desde Inicio.
-   * Canales lleva su tema y su búsqueda dentro; esta vive aquí solo para que
-   * no se borre al ir y volver de la pestaña.
-   */
+  /** Solo lo escrito en Buscar: una búsqueda global filtraba Canales y el zapeo sin querer. */
   const [busqueda, setBusqueda] = useState("");
   /** Los ajustes se guardan en el aparato: la tele de casa se configura una vez. */
   const [settings, patchSettings] = usePersistedJson("canalcasa:ajustes", DEFAULT_PLAYBACK);
 
-  /**
-   * Qué canales han dejado de responder EN ESTE APARATO. De 7.822, muchos no
-   * responden nunca, y sin apuntarlo el reproductor se tropezaba siempre con
-   * los mismos. Reglas en `canales-caidos.ts`.
-   */
+  /** Canales caídos en este aparato, para no tropezar siempre con los mismos. Ver `canales-caidos.ts`. */
   const [caidos, guardarCaidos] = usePersistedJson<{ mapa: MemoriaCaidos }>(
     "canalcasa:caidos",
     { mapa: {} },
   );
 
-  /**
-   * ¿Ya está aquí la lista entera? Sin recorte, el HTML la traía toda. Con
-   * él, hasta que llega `/api/canales`.
-   */
+  /** Sin recorte, el HTML la traía entera; con él, cuando llega `/api/canales`. */
   const listaCompleta = !paquete.recorte || completo !== null;
 
   /** Por clave estable, no por posición: ver `claves-canal.ts`. */
@@ -223,11 +172,8 @@ export function Dashboard({
   const recents = useRecientesDeCanal(channels, listaCompleta);
 
   /**
-   * Abrir en el último canal visto, en cuanto se sepa cuál es y esté en la
-   * lista. Si el guardado no venía en el recorte del HTML NO se da por hecho:
-   * antes sí, y con wifi flojo la tele abría siempre en Canal 7 aunque cuatro
-   * segundos después llegara la lista con el canal de anoche. Ahora se espera
-   * a la lista completa; solo con ella en la mano se rinde.
+   * Abrir en el último canal visto. Si no venía en el recorte se espera a la lista
+   * completa: antes, con wifi flojo, la tele abría siempre en Canal 7.
    */
   useEffect(() => {
     if (arranqueAplicado.current || !ultimo.nombre || channels.length === 0) return;
@@ -241,6 +187,19 @@ export function Dashboard({
     }
   }, [ultimo, channels, listaCompleta]);
 
+  const ultimoFueraDelRecorte = Boolean(ultimo.nombre) && !completo && buscarUltimo(channels, ultimo) === null;
+  useEffect(() => {
+    if (pedirLista || !paquete.recorte) return undefined;
+    const espera = esperaParaLaLista({ vista: view, ultimoFueraDelRecorte, esTV });
+    if (espera === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de `localStorage` (el último canal), que solo existe tras montar.
+      setPedirLista(true);
+      return undefined;
+    }
+    const id = window.setTimeout(() => setPedirLista(true), espera);
+    return () => window.clearTimeout(id);
+  }, [pedirLista, paquete.recorte, view, ultimoFueraDelRecorte, esTV]);
+
   useRemoteInput();
 
   const tuned = useMemo(
@@ -248,11 +207,7 @@ export function Dashboard({
     [channels, tunedId],
   );
 
-  /**
-   * Todos los canales con los caídos al final, sin desaparecer: con el mando
-   * dejas de pasar por los muertos. Ya no la recorta ningún filtro del shell
-   * (ver `busqueda`): alimenta Canales, que se organiza por dentro, y Buscar.
-   */
+  /** Los caídos al final, sin desaparecer: con el mando dejas de pasar por ellos. */
   const visible = useMemo(
     () =>
       ordenarPorSalud(
@@ -264,16 +219,10 @@ export function Dashboard({
     [channels, caidos],
   );
 
-  /**
-   * Los de la casa, arriba del todo: iguales en la tele, el teléfono y el PC
-   * sin configurar nada. Ver `publicConfig.canalesDeCasa`.
-   */
+  /** Los de la casa arriba del todo, iguales en todos los aparatos. */
   const deLaCasa = useMemo(() => canalesDeCasa(channels), [channels]);
 
-  /**
-   * Los apartados ahora mismo. Se calcula una vez aquí y no en cada fila:
-   * `estaCaido` mira el reloj, y serían 7.822 comprobaciones por render.
-   */
+  /** Una vez aquí y no por fila: `estaCaido` mira el reloj y serían 7.822 por render. */
   const idsCaidos = useMemo(() => {
     if (Object.keys(caidos.mapa).length === 0) return new Set<number>();
     // eslint-disable-next-line react-hooks/purity -- el reloj decide qué ha caducado
@@ -308,21 +257,12 @@ export function Dashboard({
     [recents.ids, channels],
   );
 
-  /**
-   * Los recuentos salen del paquete: así Canales dice «Ver los 527 de
-   * Sudamérica» desde el primer fotograma aunque solo hayan viajado veinte.
-   */
+  /** Del paquete, para decir «Ver los 527» desde el primer fotograma. */
   const recuentos = useMemo(() => recuentosDe(datos), [datos]);
 
   /* ── Contexto de zapeo ────────────────────────────────────────────────
-   *
-   * Qué recorren ↑/↓ y Canal+/− a pantalla completa, ⏮/⏭ en el reproductor
-   * de arriba y la guía. Antes era la lista entera (o la filtrada por
-   * Canales), con vuelta al llegar al final: al arrancar la tele en Canal 7,
-   * ↑↑ llevaba a un canal chino, el último de 4.816. Ahora es la sección
-   * desde la que se eligió el canal (o los resultados de Buscar), y al
-   * llegar a su final se suma la siguiente, nunca se da la vuelta. Al
-   * arrancar: «Mis canales y Guatemala». Ver `channels.ts`. */
+   * Lo que recorren ↑/↓ y ⏮/⏭: la sección del canal elegido (o la búsqueda), y al
+   * llegar al final la siguiente, sin dar la vuelta. Ver `channels.ts`. */
 
   const casaNormalizada = useMemo(() => normalizarCasa(publicConfig.canalesDeCasa), []);
   const misCanales = useMemo(
@@ -335,11 +275,7 @@ export function Dashboard({
     [visible, casaNormalizada, misCanales, idsCaidos],
   );
 
-  /**
-   * `lista`: una lista suelta como contexto (los resultados de Buscar), por
-   * ids para que sobreviva a la llegada de la lista completa. `tramo`: qué
-   * secciones van en juego; `null` = «la del canal que suena».
-   */
+  /** `lista` por ids para sobrevivir a la lista completa; `tramo: null` = la del canal que suena. */
   const [zapeo, setZapeo] = useState<{
     lista: { titulo: string; ids: number[] } | null;
     tramo: TramoZapeo | null;
@@ -354,20 +290,10 @@ export function Dashboard({
     return [{ clave: "lista", titulo: zapeo.lista.titulo, canales }];
   }, [zapeo.lista, cadena, channels]);
 
-  /**
-   * El contexto en uso: las secciones, el tramo y su lista ya aplanada (lo que
-   * reciben el reproductor y la guía). Si el canal que suena no está en él
-   * —una lista de Buscar que ya no lo trae—, el de su sección de siempre.
-   */
+  /** Si el canal que suena ya no está en el contexto, se usa el de su sección. */
   const contexto = useMemo(() => {
     if (!tuned) return { secciones: cadena, tramo: { desde: 0, hasta: 0 }, lista: [] as Channel[] };
-    /**
-     * `ampliarTramo` también aquí y no solo al zapear: si se ELIGE el último
-     * canal de una sección (el último de Guatemala en Canales), el tramo
-     * deducido acaba justo en él y la primera ↓ no tenía siguiente —ni el
-     * reproductor ni la guía—: flecha muerta. Ampliado, ↓ sigue por la
-     * sección vecina como cuando se llega zapeando.
-     */
+    /** `ampliarTramo` también al elegir: con el último de una sección, ↓ era una flecha muerta. */
     const base = zapeo.tramo ?? tramoDeCanal(secciones, tuned.id);
     if (base) {
       const tramo = ampliarTramo(secciones, base, tuned.id);
@@ -386,14 +312,8 @@ export function Dashboard({
   }, []);
 
   /**
-   * Cambiar de canal sin salir de donde estás: los rieles de Inicio cambian lo
-   * que suena en la tarjeta de arriba, sin saltar a pantalla completa.
-   *
-   * Depende de `recents.push` y **no del objeto `recents` entero**: `ids`
-   * cambia en cada zapeo, y con el objeto en las dependencias `select` cambiaba
-   * de identidad, y con él el `onOpen` de todas las tarjetas. El comparador de
-   * `memo(MediaCard)` dejaba de acertar y se repintaban 121 tarjetas por un
-   * cambio que afectaba a una fila. Medido: 121 renders pasaron a 1.
+   * Depende de `recents.push` y no de `recents`: con el objeto, `select` cambiaba en cada
+   * zapeo y se repintaban 121 tarjetas en vez de una.
    */
   const anotarReciente = recents.push;
 
@@ -409,10 +329,7 @@ export function Dashboard({
     [anotarReciente, guardarUltimo],
   );
 
-  /**
-   * Elegir un canal (Inicio, Canales, el marcado): su contexto pasa a ser su
-   * sección, que se deduce del propio canal (`tramo: null`).
-   */
+  /** Elegir un canal: su contexto pasa a ser su sección (`tramo: null`). */
   const select = useCallback(
     (channel: Channel) => {
       sintonizar(channel);
@@ -430,11 +347,7 @@ export function Dashboard({
     [select],
   );
 
-  /**
-   * Ampliar el reproductor de arriba: el mismo canal a pantalla completa, sin
-   * tocar el contexto. Con `tune` se reiniciaba, y lo que se venía zapeando
-   * con ⏭ (una búsqueda, Centroamérica) se perdía al ampliar.
-   */
+  /** Ampliar sin tocar el contexto: con `tune` se perdía lo que se venía zapeando. */
   const expandir = useCallback(
     (channel: Channel) => {
       sintonizar(channel);
@@ -443,10 +356,7 @@ export function Dashboard({
     [sintonizar],
   );
 
-  /**
-   * Desde Buscar: el contexto son los resultados, en su orden. ↓ recorre lo
-   * que se buscó, no la sección del canal.
-   */
+  /** Desde Buscar: ↓ recorre los resultados, no la sección del canal. */
   const tuneDesdeBusqueda = useCallback(
     (channel: Channel, resultados: Channel[], titulo: string) => {
       sintonizar(channel);
@@ -456,11 +366,7 @@ export function Dashboard({
     [sintonizar],
   );
 
-  /**
-   * Zapear deja el contexto donde está y, si se llegó a un extremo, le suma la
-   * sección vecina (`ampliarTramo`). Lo usan ⏮/⏭ del reproductor de arriba y
-   * la pantalla completa, que antes ni siquiera recordaba el último canal.
-   */
+  /** Zapear conserva el contexto y, en un extremo, le suma la sección vecina. */
   const alZapear = useCallback(
     (channel: Channel) => {
       sintonizar(channel);
@@ -483,12 +389,7 @@ export function Dashboard({
     [tuned, contexto.lista, alZapear],
   );
 
-  /**
-   * Recordar el silencio solo si lo pidió una persona. El reproductor se
-   * silencia solo al arrancar —única forma de que ningún navegador bloquee la
-   * reproducción—, y guardar eso dejaría la app muda para siempre en cuanto un
-   * arranque saliera torcido. Aquí solo llegan los toques al botón.
-   */
+  /** Solo el silencio pedido por una persona: el del arranque dejaría la app muda para siempre. */
   const recordarSilencio = useCallback(
     (mudo: boolean) => patchSettings({ startUnmuted: !mudo }),
     [patchSettings],
@@ -505,26 +406,12 @@ export function Dashboard({
     } else if (view !== "home") {
       navigate("home");
     } else {
-      /**
-       * En Inicio ya no hay adónde volver, y en un navegador eso está bien:
-       * la pestaña se cierra sola.
-       *
-       * Empaquetada en un televisor, no: el mando no tiene más salida que
-       * Atrás, y comérsela aquí obliga a apagar la tele para salir. Samsung
-       * además lo exige para publicar. En el navegador `salirDeLaApp`
-       * devuelve `false` y esto sigue sin hacer nada, que es lo correcto ahí.
-       */
+      /** En el cascarón de la tele Atrás es la única salida (y Samsung lo exige); en el navegador no hace nada. */
       salirDeLaApp();
     }
   }, [view, lastView, navigate]);
 
-  /**
-   * 0-9 del mando: se marca el número del canal, como en una tele.
-   *
-   * Antes cada dígito saltaba al primer canal cuyo número empezara por él, así
-   * que «3» llevaba al 301 y no había forma de llegar al 307. Cada fila lleva
-   * su número escrito al lado; ahora teclearlo lleva ahí. Ver `lib/marcado.ts`.
-   */
+  /** Los dígitos marcan el número entero del canal, como en una tele. Ver `lib/marcado.ts`. */
   const { marcado, noExiste, previsto, pulsarDigito } = useMarcado(channels, tune);
 
   // El vídeo se despega del borde superior si la página scrollea por debajo.
@@ -543,13 +430,8 @@ export function Dashboard({
     enabled: view !== "player",
   });
 
-  // Un mando no tiene Tab: sin nada enfocado las flechas no tienen desde dónde
-  // partir y parece que no responde. Se espera a que la vista nueva monte.
-  //
-  // Y a que llegue su trozo de código: Canales y Buscar se cargan aparte
-  // (`vista-activa.tsx`), y a los 60 ms todavía puede estar el hueco de
-  // «cargando», sin la entrada (`data-nav-entrada`) a la que ir. Se reintenta
-  // mientras se vea ese hueco, con tope, en vez de dejar el foco en la barra.
+  // Un mando no tiene Tab: sin foco las flechas no hacen nada. Se reintenta mientras
+  // la vista diferida siga en «cargando», en vez de dejar el foco en la barra.
   useEffect(() => {
     if (view === "player") return undefined;
     let intentos = 0;
@@ -591,6 +473,8 @@ export function Dashboard({
 
   /** Las dos vistas que llevan la señal en directo encima. */
   const conReproductor = view === "home" || view === "canales";
+  /** En imagen en imagen la tarjeta sigue montada (oculta), o la ventanita se cerraría. */
+  const directoFlotando = pipVivo && !conReproductor && view !== "player";
 
   return (
     <div ref={shellRef} className="app-shell">
@@ -628,10 +512,23 @@ export function Dashboard({
       )}
 
       <section className="content">
+        {/* Cada pantalla tiene su `<h1>`. Inicio no pinta título (la portada
+            es la señal en directo), así que va solo para el lector de
+            pantalla, y antes del reproductor para que sea lo primero. */}
+        {view === "home" && <h1 className="sr-only">Inicio</h1>}
+
         {/* Solo Inicio y Canales: en las demás no se monta, y así no se gasta
             ancho de banda en segundo plano. */}
-        {conReproductor && tuned && (
-          <div className="live-slot">
+        {/* En Canales, en franja (ver `.live-slot.is-franja`). La clase cambia
+            y el elemento no: así la señal no se desmonta al pasar de Inicio a
+            Canales. */}
+        {(conReproductor || directoFlotando) && tuned && (
+          <div
+            className={
+              directoFlotando ? "live-slot is-flotando" : view === "canales" ? "live-slot is-franja" : "live-slot"
+            }
+            inert={directoFlotando}
+          >
             <LiveCard
               channel={tuned}
               settings={settings}
@@ -640,6 +537,7 @@ export function Dashboard({
               onPrev={() => zap(-1)}
               onSilencio={recordarSilencio}
               onSalud={anotarSalud}
+              onImagenEnImagen={setPipVivo}
             />
           </div>
         )}
@@ -670,9 +568,12 @@ export function Dashboard({
       {view === "player" && tuned && (
         <FullscreenPlayer
           channel={tuned}
-          // El contexto de zapeo, no la lista entera: lo que recorren ↑/↓ y
-          // lo que enseña la guía. Ver `contexto`.
+          // El contexto de zapeo, no la lista entera: lo que recorren ↑/↓.
+          // Ver `contexto`.
           playlist={contexto.lista}
+          // La guía, en cambio, recorre todas las secciones (la cadena
+          // entera, o los resultados de Buscar si se llegó desde ahí).
+          secciones={contexto.secciones}
           settings={settings}
           onTune={alZapear}
           onSilencio={recordarSilencio}

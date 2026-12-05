@@ -1,19 +1,6 @@
 /**
- * Buscar canales por nombre, número, país y tema, por orden de relevancia.
- *
- * La búsqueda de antes solo miraba el nombre y el principio del número: «guate»
- * daba UN canal (Guatevision) de los 27 de Guatemala, «honduras» dos de 38 y
- * «noticias» seis de 628. Y salían en el orden de la lista, así que «7» traía
- * 308 canales con Canal 7 perdido entre ellos. Aquí cada palabra puede casar
- * con el nombre, el número, el país (o un apodo: «chapín», «catracho») o el
- * tema (o un sinónimo: «fútbol», «caricaturas»), y lo que casa por el nombre
- * va delante de lo que casa por el país.
- *
- * El texto de cada canal se normaliza UNA vez por lista (`indexarBusqueda`, con
- * memoria por lista): antes eran 4.816 llamadas a `normalize()` por tecla, que
- * en una tele Tizen se notan en cada letra del teclado en pantalla.
- *
- * Sin React ni DOM, con prueba: `buscar-canales.test.ts`.
+ * Canales por nombre, número, país (con apodos) y tema (con sinónimos), por relevancia.
+ * El índice se normaliza una vez por lista: por tecla se notaba en Tizen.
  */
 
 import type { Channel } from "./types";
@@ -31,10 +18,7 @@ function plano(texto: string): string {
 
 /* ── Sinónimos ──────────────────────────────────────────────────────────── */
 
-/**
- * Cómo se busca un tema sin saber cómo se llama aquí. Las claves van en plano
- * (sin tildes) y casan por el principio: «notici» ya encuentra Noticias.
- */
+/** Claves sin tildes que casan por el principio: «notici» ya encuentra Noticias. */
 const SINONIMOS_DE_TEMA: Record<string, Tema> = {
   generalista: "Generalista",
   general: "Generalista",
@@ -145,12 +129,7 @@ export interface IndiceBusqueda {
 
 const MEMORIA = new WeakMap<readonly Channel[], IndiceBusqueda>();
 
-/**
- * El índice de una lista, calculado una sola vez por lista: la siguiente
- * llamada con el MISMO array lo devuelve de memoria. La lista llega como la
- * pinta el shell (los caídos al final) y aquí se agrupa por región, de lo
- * cercano a lo lejano, sin perder ese orden dentro de cada región.
- */
+/** Una vez por lista (memoria por array), agrupado por región sin perder el orden del shell. */
 export function indexarBusqueda(canales: readonly Channel[]): IndiceBusqueda {
   const guardado = MEMORIA.get(canales);
   if (guardado) return guardado;
@@ -194,11 +173,7 @@ export function indexarBusqueda(canales: readonly Channel[]): IndiceBusqueda {
 
 /* ── Relevancia ─────────────────────────────────────────────────────────── */
 
-/**
- * Niveles, de más a menos relevante. Un canal toma el nivel de su palabra
- * PEOR casada: «noticias honduras» pide las dos cosas, y lo que manda es la
- * más floja de las dos.
- */
+/** De más a menos relevante; un canal toma el nivel de su palabra peor casada. */
 export const NIVEL = {
   /** El número exacto, o el nombre entero tal cual. */
   exacto: 0,
@@ -280,10 +255,7 @@ function nivelDe(entrada: Entrada, consulta: string, palabras: Palabra[]): numbe
   return peor;
 }
 
-/**
- * Los canales que casan con `texto`, del más al menos relevante. Con el mismo
- * nivel, en el orden del índice: Guatemala primero, luego los vecinos.
- */
+/** Del más al menos relevante; a igual nivel, en el orden del índice (Guatemala primero). */
 export function buscarCanales(canales: readonly Channel[], texto: string): Channel[] {
   const consulta = plano(texto);
   if (!consulta) return [];

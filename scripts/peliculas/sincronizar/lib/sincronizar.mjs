@@ -5,19 +5,9 @@ import { analizar, argumentosHls, argumentosVideo, esUtf8, filtrosDeVideo, maest
 import { carpetaDe, describir, planificar } from "./plan.mjs";
 
 /**
- * Sincronizar: dejar la nube como la carpeta.
- *
- * Recibe todo lo que toca el mundo de fuera —la nube, cómo lanzar programas,
- * cómo preguntar y cómo contar— para que una prueba pueda pasarle una nube
- * que es una carpeta y un `preguntar` que contesta solo.
- *
- * Reglas que no se saltan:
- *   - NADA se borra de la nube sin preguntar, y por defecto la respuesta es no.
- *   - Una película se sube a una carpeta NUEVA (`<id>-<huella>`), se comprueba
- *     que llegó entera y solo entonces se apunta en el catálogo. Si algo se
- *     corta a la mitad, la app no ve una película rota: ve la de antes, o nada.
- *   - El catálogo se guarda después de cada paso: si el quinto falla, los
- *     cuatro primeros quedan hechos.
+ * Deja la nube como la carpeta, con el mundo inyectado para las pruebas. Nada se borra sin
+ * preguntar (por defecto, no); se sube a carpeta nueva y se apunta al llegar entera; el
+ * catálogo se guarda tras cada paso. En `automatico` solo lo que añade; lo demás, a `pendientes`.
  */
 
 /** El plan gratis de R2: 10 GB. Se avisa antes de pasarse. */
@@ -26,6 +16,7 @@ export const LIMITE_NUBE = 10 * 1024 ** 3;
 export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, decir, opciones = {} }) {
   const op = {
     mirar: false,
+    automatico: false,
     calidad: 24,
     aceleracion: "auto",
     recodificar: false,
@@ -34,19 +25,21 @@ export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, de
     ahora: Date.now(),
     ...opciones,
   };
-  const resumen = { hechas: 0, fallidas: 0, saltadas: 0 };
+  const resumen = { hechas: 0, fallidas: 0, saltadas: 0, pendientes: [], subidas: [] };
 
   decir("titulo", `Leyendo ${raiz}`);
   const { peliculas: locales, saltadas } = await leerBiblioteca(raiz, { ahora: op.ahora });
   decir("titulo", `Leyendo la nube (${nube.descripcion})`);
   const catalogo = await nube.leerCatalogo();
   const carpetasNube = await nube.listarCarpetas();
-  const plan = planificar(locales, catalogo, { carpetasNube });
+  const planEntero = planificar(locales, catalogo, { carpetasNube });
+  const plan = op.automatico ? soloLoQueAnade(planEntero, resumen.pendientes) : planEntero;
 
   decir("info", `En la carpeta: ${locales.length} película(s). En la nube: ${catalogo.length}.`);
   for (const s of saltadas) decir("aviso", `Se salta ${s.ruta}: ${s.motivo}`);
+  for (const p of resumen.pendientes) decir("aviso", `Pendiente (hazlo a mano con «Sincronizar peliculas»): ${p}`);
   if (plan.length === 0) {
-    decir("bien", "Todo al día: la nube ya es igual que la carpeta.");
+    if (resumen.pendientes.length === 0) decir("bien", "Todo al día: la nube ya es igual que la carpeta.");
     return { ...resumen, plan };
   }
   decir("titulo", "Lo que hay que hacer");
@@ -57,7 +50,7 @@ export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, de
   }
 
   const constructivas = plan.filter((a) => !["huerfana", "basura"].includes(a.tipo));
-  if (constructivas.length > 0 && !(await preguntar("¿Lo hago?", true))) {
+  if (constructivas.length > 0 && !op.automatico && !(await preguntar("¿Lo hago?", true))) {
     decir("info", "No se hizo nada.");
     return { ...resumen, plan };
   }
@@ -69,7 +62,14 @@ export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, de
     const nuevo = aSubir.reduce((t, a) => t + a.local.video.tamano, 0);
     if (usado !== null && usado + nuevo > LIMITE_NUBE * 0.95) {
       decir("aviso", `La nube tiene ${gb(usado)} de ${gb(LIMITE_NUBE)} gratis, y esto suma hasta ${gb(nuevo)} más. Puede pasarse del plan gratis (R2 cobra lo que sobre).`);
-      if (!(await preguntar("¿Sigo de todas formas?", false))) {
+      if (op.automatico) {
+        // Sin nadie que decida, no se arriesga la factura: lo demás sí se hace.
+        for (const a of aSubir) {
+          plan.splice(plan.indexOf(a), 1);
+          resumen.pendientes.push(`Subir «${a.local.titulo}»: no cabe en los ${gb(LIMITE_NUBE)} gratis (hay ${gb(usado)}). Borra alguna antes.`);
+          decir("aviso", resumen.pendientes.at(-1));
+        }
+      } else if (!(await preguntar("¿Sigo de todas formas?", false))) {
         decir("info", "No se subió nada. Borra alguna película de la carpeta y vuelve a sincronizar.");
         return { ...resumen, plan };
       }
@@ -87,6 +87,7 @@ export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, de
       else if (hizo) {
         await guardar();
         resumen.hechas++;
+        if (accion.tipo === "subir") resumen.subidas.push(accion.local.titulo);
       } else resumen.saltadas++;
     } catch (error) {
       resumen.fallidas++;
@@ -94,6 +95,22 @@ export async function sincronizar({ raiz, trabajo, nube, ejecutar, preguntar, de
     }
   }
   return { ...resumen, plan };
+}
+
+/** Lo que no quita nada de la nube; lo demás va a `pendientes` sin tocarse. */
+export function soloLoQueAnade(plan, pendientes) {
+  const hacer = [];
+  for (const a of plan) {
+    if (a.tipo === "huerfana" || a.tipo === "basura" || a.tipo === "reemplazar") {
+      pendientes.push(describir(a));
+    } else if (a.tipo === "subtitulos" && a.quitar.length > 0) {
+      pendientes.push(`Quitar de «${a.entrada.titulo}» ${a.quitar.length} subtítulo(s) que ya no están en la carpeta`);
+      if (a.nuevos.length > 0 || (a.adoptarSubs?.length ?? 0) > 0) hacer.push({ ...a, quitar: [] });
+    } else {
+      hacer.push(a);
+    }
+  }
+  return hacer;
 }
 
 async function ejecutarAccion(accion, ctx) {
@@ -146,11 +163,7 @@ async function ejecutarAccion(accion, ctx) {
         decir("info", `«${accion.entrada.titulo}» se queda en la nube.`);
         return false;
       }
-      catalogo.splice(catalogo.indexOf(accion.entrada), 1);
-      await nube.escribirCatalogo(catalogo);
-      const carpeta = carpetaDe(accion.entrada);
-      if (carpeta) await nube.borrarCarpeta(`peliculas/${carpeta}`);
-      decir("bien", `«${accion.entrada.titulo}» borrada de la nube.`);
+      await borrarDeLaNube(accion.entrada, { catalogo, nube, decir });
       return true;
     }
     case "basura": {
@@ -162,6 +175,16 @@ async function ejecutarAccion(accion, ctx) {
     default:
       return false;
   }
+}
+
+/** Primero del catálogo y luego los archivos: si falla, queda una carpeta suelta, nunca una entrada rota. */
+export async function borrarDeLaNube(entrada, { catalogo, nube, decir }) {
+  const i = catalogo.indexOf(entrada);
+  if (i >= 0) catalogo.splice(i, 1);
+  await nube.escribirCatalogo(catalogo);
+  const carpeta = carpetaDe(entrada);
+  if (carpeta) await nube.borrarCarpeta(`peliculas/${carpeta}`);
+  decir("bien", `«${entrada.titulo}» borrada de la nube.`);
 }
 
 function origenDe(local) {
@@ -250,6 +273,7 @@ async function subirPelicula(local, id, { nube, ejecutar, trabajo, decir, op }, 
     else decir("info", `   Hay que recodificar (${analisis.motivos.join(", ") || "pedido"}) con ${modos[0]}.`);
     const filtros = filtrosDeVideo(analisis, { hayZscale: op.hayZscale ?? true });
 
+    op.alProgreso?.({ fase: "convertir", titulo: local.titulo, duracion: analisis.duracion });
     let convertido = false;
     for (const modo of modos) {
       await rm(salida, { recursive: true, force: true });
@@ -290,6 +314,7 @@ async function subirPelicula(local, id, { nube, ejecutar, trabajo, decir, op }, 
     decir("info", `   Listo en disco: ${gb(await tamanoDe(salida))}`);
 
     decir("titulo", `Subiendo «${local.titulo}» a peliculas/${carpeta}`);
+    op.alProgreso?.({ fase: "subir", titulo: local.titulo });
     await nube.subirCarpeta(salida, `peliculas/${carpeta}`);
 
     return {
@@ -303,6 +328,7 @@ async function subirPelicula(local, id, { nube, ejecutar, trabajo, decir, op }, 
       origen: origenDe(local),
     };
   } finally {
+    op.alProgreso?.(null);
     // La copia de trabajo pueden ser varios GB: fuera siempre, haya ido bien o mal.
     await rm(salida, { recursive: true, force: true });
   }

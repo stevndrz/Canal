@@ -2,7 +2,8 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { loadM3uPlaylist, type ParsedChannel } from "@/lib/m3u";
-import { fetchEpg, getEpgEntry } from "@/lib/epg";
+import { fetchGuias, getEpgEntry } from "@/lib/epg";
+import { fuentesDeGuia } from "@/lib/fuentes-guia";
 import {
   empaquetarCanales,
   type CanalDeOrigen,
@@ -10,34 +11,14 @@ import {
 } from "@/lib/canales-empaquetados";
 import { serverConfig } from "@/lib/config.server";
 
-/**
- * La lista de canales, lista para cruzar el cable.
- *
- * Vivía dentro de `page.tsx`. Se separó cuando dejó de tener un solo
- * consumidor: la portada manda **un recorte** en el HTML y `/api/canales`
- * sirve el resto. Los dos tienen que construir exactamente el mismo paquete o
- * los `id` no cuadrarían entre uno y otro — y los `id` son lo que guardan los
- * favoritos.
- */
+/** Un solo constructor del paquete para el HTML y `/api/canales`: si difirieran, los `id` de favoritos no cuadrarían. */
 
 /** Lo que se guarda entre peticiones para no rehacer el mismo trabajo. */
 let memoria: { origen: unknown; paquete: PaqueteCanales; json: string; etag: string } | null = null;
 
 /**
- * Empaqueta la lista una vez por descarga, no una por visita.
- *
- * `loadM3uPlaylist` ya guarda la lista interpretada cinco minutos, así que
- * devuelve **el mismo array** mientras dure la caché. Eso sirve de llave: si
- * la referencia no ha cambiado, el paquete y su JSON tampoco. Sin esto, cada
- * visita volvía a recorrer y a serializar 7.822 canales para producir bytes
- * idénticos.
- *
- * El JSON se guarda ya en texto porque serializar el paquete completo es lo
- * caro de `/api/canales`, no construirlo.
- *
- * Efecto secundario asumido: la guía queda congelada esos cinco minutos, en
- * vez de recalcularse contra la hora exacta de cada visita. Un programa dura
- * media hora larga; cinco minutos de desfase no los ve nadie desde el sofá.
+ * Una vez por descarga: `loadM3uPlaylist` devuelve el mismo array mientras dura su caché.
+ * El JSON se guarda en texto, que es lo caro. La guía queda congelada esos cinco minutos.
  */
 export async function paqueteDeCanales(): Promise<{ paquete: PaqueteCanales; json: string; etag: string }> {
   const { channels, epgUrl } = await loadM3uPlaylist();
@@ -54,30 +35,13 @@ export async function paqueteDeCanales(): Promise<{ paquete: PaqueteCanales; jso
   return memoria;
 }
 
-/**
- * Añade la guía a cada canal, **solo si la hay**.
- *
- * No es cosmético. Esta lista se serializa entera, y React codifica una
- * propiedad presente con valor `undefined` como el texto literal
- * `"$undefined"`. Con tres campos de guía por canal eso eran unos 90 bytes ×
- * 7.822 = **700 KB de decir «aquí no hay nada»**. Sin guía configurada, que es
- * el caso por defecto, las cinco claves desaparecen.
- *
- * Devuelve `CanalDeOrigen` y no `Channel`: lleva todavía el tema y el país,
- * que `empaquetarCanales` convierte en pares (ver `ParEmpaquetado`).
- */
+/** Solo si la hay: un `undefined` presente se serializa como `"$undefined"` (~700 KB en total). */
 async function conProgramacion(
   canales: ParsedChannel[],
   epgDeLaLista: string | null,
 ): Promise<CanalDeOrigen[]> {
-  // La guía es opcional: si la lista M3U no referencia ninguna y no hay EPG_URL
-  // configurada, la app funciona igual, solo sin horarios.
-  // Cuál de las dos se usa decide también cuánto se la comprueba: la de
-  // `EPG_URL` la eligió quien despliega, la de la lista la eligió quien
-  // controla esa lista. Ver `fetchEpg`.
-  const propia = serverConfig().epgUrl;
-  const url = propia || epgDeLaLista || "";
-  const epg = url ? await fetchEpg(url, !propia) : null;
+  // Opcional: sin guía la app funciona igual. Fuentes y confianza, en `fuentes-guia.ts` y `fetchEpg`.
+  const epg = await fetchGuias(fuentesDeGuia(serverConfig().epgUrl, epgDeLaLista));
   if (!epg) return canales;
 
   // Corre una vez por descarga en el servidor, no en cada re-render.

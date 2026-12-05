@@ -27,15 +27,7 @@ describe("extensionDe", () => {
   });
 });
 
-/**
- * Las dos clasificaciones tienen vocabularios distintos a propósito, pero
- * **coinciden en qué familia es cada extensión**. Esa correspondencia estaba
- * escrita en un comentario que decía «si un día cambia una, tiene que cambiar
- * la otra», y ese comentario ya se había quedado obsoleto una vez: nombraba una
- * función (`getStreamKind`) que hacía tiempo que no existía.
- *
- * Aquí queda comprobado en vez de pedido.
- */
+/** Vocabularios distintos, misma familia por extensión: aquí queda comprobado en vez de pedido. */
 describe("los dos vocabularios siguen de acuerdo", () => {
   const EQUIVALENCIAS = [
     { ext: "m3u8", emision: "hls", fuente: "hls" },

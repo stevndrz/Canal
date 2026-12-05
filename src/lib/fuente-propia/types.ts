@@ -1,11 +1,4 @@
-/**
- * Fuente propia: un enlace que aporta la persona, y el único de los tres
- * orígenes con reproductor propio. Canales es señal en directo —no hay
- * progreso que ofrecer— y las películas viven en un iframe de otro dominio,
- * donde leer o controlar el `<video>` es imposible, no difícil.
- *
- * Aquí solo el contrato; la pantalla es `views/fuente-view.tsx`.
- */
+/** Un enlace propio: el único origen con reproductor nuestro. La pantalla es `views/fuente-view.tsx`. */
 
 /** Cómo se va a reproducir el enlace. */
 export type ClaseFuente =
@@ -34,10 +27,6 @@ export interface FuentePropia {
   magnet?: string;
   /** Marca de tiempo de alta, para ordenar «lo último que añadí». */
   creadaEn: number;
-  /**
-   * @deprecated Lo reemplaza `lib/progreso.ts`, que guarda el progreso de todo
-   * con la misma forma. Guardarlo también aquí serían dos verdades que se
-   * desincronizan. Se conserva para no romper lo ya guardado en algún aparato.
-   */
+  /** @deprecated Lo reemplaza `lib/progreso.ts`; se conserva para no romper lo ya guardado. */
   progreso?: number;
 }

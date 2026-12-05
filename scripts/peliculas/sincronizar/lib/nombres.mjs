@@ -1,12 +1,4 @@
-/**
- * Nombres: de lo que se llama el archivo a lo que se ve en la app.
- *
- * Las descargas traen nombres como
- * «The.Hunger.Games.Catching.Fire.2013.1080p.BluRay.x264-SPARKS.mkv». Antes
- * había que renombrar a «pelicula.mkv» y escribir el título a mano; ahora el
- * título sale del nombre, quitando lo técnico, y si se quiere otro basta con
- * renombrar el archivo o su carpeta.
- */
+/** El título sale del nombre del archivo sin lo técnico; para cambiarlo, se renombra. */
 
 /** Etiquetas técnicas: a partir de la primera, lo demás sobra. */
 const RUIDO = new RegExp(
@@ -96,9 +88,8 @@ export function idiomaCorto(codigo) {
 }
 
 /**
- * Qué subtítulo es por su nombre: «Catching.Fire.2013.Spanish.Latino.srt»,
- * «pelicula.es.forced.srt», «English [SDH].srt». Sin idioma reconocible, se
- * da por español (es lo que se suele descargar a mano para esta casa).
+ * Qué subtítulo es por su nombre («…Spanish.Latino.srt», «pelicula.es.forced.srt»).
+ * Sin idioma reconocible, español: es lo que se suele bajar a mano en esta casa.
  */
 export function infoSubtitulo(nombre) {
   const sinExt = nombre.replace(/\.[a-z0-9]{2,4}$/i, "").toLowerCase();

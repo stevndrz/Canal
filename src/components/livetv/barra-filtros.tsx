@@ -6,16 +6,8 @@ import { TEMAS_CON_CHIP, TEMAS_DE_MAS, type Tema } from "@/lib/temas";
 import { cifra, type Filtro } from "@/lib/secciones-canales";
 
 /**
- * La cabecera de Canales: el título, el buscador y los chips de TEMA.
- *
- * Los chips eran categorías que mezclaban país, idioma y tema («Guatemala»,
- * «Inglés», «Internacional»), y el país ya no hace falta elegirlo: el cuerpo
- * de la lista va por secciones de lo cercano a lo lejano. Aquí solo se elige
- * de qué va lo que se quiere ver, y el chip filtra todas las secciones a la
- * vez.
- *
- * Nada de esto se guarda: la categoría elegida en la pantalla vieja se colaba
- * en Buscar y en el zapeo de toda la app. Este estado vive y muere aquí.
+ * Cabecera de Canales: título, buscador y chips de tema (el país lo dan las secciones).
+ * No se guarda: la categoría vieja se colaba en Buscar y en el zapeo.
  */
 export function BarraFiltros({
   total,
@@ -57,12 +49,7 @@ export function BarraFiltros({
     }
   }, [filtro, masAbierto]);
 
-  /**
-   * Un campo de texto se queda con las flechas: `use-spatial-nav` las ignora
-   * dentro de un `<input>` para no robarle el cursor. Con ↓ en el campo de
-   * Canales se bajaba a… nada, y el mando quedaba atrapado. Aquí ↓ va a los
-   * chips y ↑ a la barra, que es lo que se espera desde el borde de un campo.
-   */
+  /** `use-spatial-nav` deja las flechas al `<input>`: aquí ↓ va a los chips y ↑ a la barra. */
   const salirDelCampo = (evento: KeyboardEvent<HTMLInputElement>) => {
     if (evento.key === "ArrowDown") {
       const chip = tira.current?.querySelector<HTMLElement>(".livetv-chip.is-active");
@@ -101,7 +88,7 @@ export function BarraFiltros({
     <header className="livetv-cabecera">
       <div className="livetv-topbar">
         <div className="livetv-heading">
-          <h2>Canales</h2>
+          <h1>Canales</h1>
           <span>{cifra(total)} canales</span>
         </div>
 

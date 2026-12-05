@@ -1,19 +1,6 @@
-/**
- * Las dos cuentas que la guía EPG necesita en pantalla.
- *
- * Vivían copiadas al pie de la letra en `livetv/channel-row.tsx`,
- * `livetv/live-tv-view.tsx` y —con el reloj inyectado— en
- * `player/panel-emision.tsx`.
- */
+/** Las dos cuentas de la guía en pantalla, en un solo sitio. */
 
-/**
- * Cuánto lleva emitido el programa, de 0 a 100. `null` cuando no hay guía o el
- * tramo es absurdo (sin inicio, sin fin, o el fin antes del inicio).
- *
- * El reloj entra por argumento en vez de llamar aquí a `Date.now()`: así la
- * función es pura —comprobable, y sin romper `react-hooks/purity` en quien la
- * use durante el render.
- */
+/** 0-100, o `null` sin guía o con un tramo absurdo. El reloj por argumento: pura y sin romper `purity`. */
 export function porcentajeDelPrograma(
   inicio: number | undefined,
   fin: number | undefined,
@@ -27,4 +14,23 @@ export function porcentajeDelPrograma(
 export function hora(millis?: number): string {
   if (!millis) return "";
   return new Date(millis).toLocaleTimeString("es-GT", { hour: "numeric", minute: "2-digit" });
+}
+
+/** El actual o, si ya terminó (la página puede llevar horas abierta), el siguiente. `null` con `ahora` = 0. */
+export function queDanAhora(
+  canal: { currentProgram?: string; currentStart?: number; currentEnd?: number; nextProgram?: string; nextStart?: number },
+  ahora: number,
+): { titulo: string; hasta?: number } | null {
+  if (!ahora) return null;
+  const { currentProgram, currentStart, currentEnd, nextProgram, nextStart } = canal;
+  if (currentProgram && currentEnd && currentEnd > ahora && (!currentStart || currentStart <= ahora)) {
+    return { titulo: currentProgram, hasta: currentEnd };
+  }
+  // Dos horas como mucho: después ya puede ir por otro programa.
+  const reciente = nextStart && nextStart <= ahora && ahora - nextStart < 2 * 60 * 60_000;
+  if (nextProgram && reciente && (!currentEnd || currentEnd <= ahora)) {
+    // Del siguiente no se sabe cuándo acaba, y no se inventa.
+    return { titulo: nextProgram };
+  }
+  return null;
 }

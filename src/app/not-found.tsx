@@ -2,16 +2,8 @@ import { Compass, House } from "lucide-react";
 import { Boton, PantallaMensaje } from "@/components/ui";
 
 /**
- * La 404 de la aplicación.
- *
- * Sin este archivo, Next sirve la suya: **texto negro sobre fondo blanco**, en
- * una app que es oscura de arriba abajo. En un televisor, a oscuras, eso es un
- * fogonazo blanco a pantalla completa.
- *
- * Y con el mando tiene que tener salida: aquí no hay armazón ni navegación
- * espacial, así que `PantallaMensaje` pone el primer foco en «Ir al inicio»
- * (en la tele), mueve las flechas y hace que Atrás vuelva a Inicio. Antes el
- * foco se quedaba en `<body>` y ninguna tecla hacía nada.
+ * Nuestra 404: la de Next es un fogonazo blanco en una tele a oscuras.
+ * `PantallaMensaje` le da foco y salida con el mando.
  */
 export default function NoEncontrado() {
   return (

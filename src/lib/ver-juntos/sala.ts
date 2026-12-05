@@ -1,23 +1,9 @@
-/**
- * Salas de «Ver juntos»: cómo se llaman y qué viaja por ellas.
- *
- * Sin `node:crypto` ni nada de servidor: esto lo importan los componentes. La
- * firma vive aparte, en `firma.ts`. En la versión anterior estaban juntas y el
- * cliente importaba el módulo que traía `createHmac`.
- */
+/** Nombres y mensajes de la sala, sin nada de servidor: lo importan los componentes. La firma va en `firma.ts`. */
 
 import type { SubtitleTrack } from "@/lib/catalog/types";
 import { leerSubtitulos } from "./catalogo";
 
-/**
- * El código de la sala: cuatro cifras.
- *
- * Quien crea la sala lo ve en grande y se lo dice al otro, que lo escribe con
- * los números del mando o del teclado de la pantalla. 10.000 salas: no es
- * secreto, y no hace falta que lo sea — quien entrara por casualidad solo
- * podría pausar la película, y se vería en la presencia con su alias. Lo que
- * importa es que se escriba en un segundo en cualquier aparato.
- */
+/** Cuatro cifras: no es secreto (como mucho pausarían) y se escribe en un segundo con el mando. */
 export const LARGO_CODIGO = 4;
 
 export function crearCodigoSala(aleatorio: (n: number) => Uint8Array = bytesAleatorios): string {
@@ -70,14 +56,8 @@ export interface VideoDeSala {
 }
 
 /**
- * La película elegida y quién y cuándo la eligió.
- *
- * **La última elegida manda.** «Cuándo» no es una hora —el reloj de una tele
- * puede ir minutos desviado— sino un contador: quien elige pone uno más que
- * el más alto que conoce. Al encontrarse dos aparatos, gana el número mayor,
- * y a igual número, el `por` mayor (para que los dos decidan lo mismo). Cada
- * aparato la recuerda en `localStorage`: si ayer se eligió en el PC, hoy la
- * tele la recibe del PC al entrar, aunque ella recordara otra más vieja.
+ * La última elegida manda, por contador y no por hora (el reloj de una tele se desvía);
+ * a igual número, el `por` mayor. Cada aparato la recuerda.
  */
 export interface PeliculaDeSala {
   video: VideoDeSala;
@@ -101,40 +81,22 @@ export function masNueva(a: PeliculaDeSala | null, b: PeliculaDeSala | null): Pe
   return a.por >= b.por ? a : b;
 }
 
-/**
- * Quién dirige: su pulso corrige a los demás.
- *
- * Quien eligió la película, si está en la sala; si no, quien lleva más tiempo
- * dentro (`orden` es el orden de llegada que ve este aparato). Así, al entrar
- * alguien nuevo no le quita el mando a quien ya estaba viendo —su pulso, en el
- * segundo 0, arrastraría a los demás al principio— y si quien dirige se va, lo
- * hereda el que queda.
- */
+/** Quien eligió la película o, si no está, quien llegó antes: quien entra no arrastra a todos al segundo 0. */
 export function quienDirige(pelicula: PeliculaDeSala | null, orden: readonly string[]): string | null {
   if (pelicula && orden.includes(pelicula.por)) return pelicula.por;
   return orden[0] ?? null;
 }
 
 /**
- * Un mensaje de la sala.
- *
- * - `estado`: el reproductor de quien lo manda acaba de cambiar (play, pausa o
- *   salto) o es el pulso periódico del anfitrión. Lleva el estado entero y no
- *   solo la orden: así da igual si se perdió el anterior.
- * - `hola`: alguien acaba de entrar y pide el estado y la película.
- * - `video`: la película de la sala, con su versión (ver `PeliculaDeSala`).
- * - `empezar`: alguien pulsó «Empezar»: cuenta atrás en todos y a reproducir.
- *
- * Sin hora de envío: la versión anterior compensaba la latencia con
- * `Date.now()` del otro aparato, y el reloj de un televisor puede ir minutos
- * desviado. La latencia real de Pusher (décimas) cabe de sobra en la
- * tolerancia.
+ * Mensajes de la sala (`estado`, `hola`, `video`, `empezar`, `aqui`). `estado` lleva el estado entero
+ * por si se perdió el anterior. Sin hora de envío: el reloj de una tele se desvía.
  */
 export type MensajeSala =
   | { tipo: "estado"; tiempo: number; pausado: boolean; pulso?: boolean }
   | { tipo: "hola" }
   | { tipo: "video"; pelicula: PeliculaDeSala }
-  | { tipo: "empezar" };
+  | { tipo: "empezar" }
+  | { tipo: "aqui"; visible: boolean; viendo: boolean };
 
 /** Lo que llega por la red, comprobado: un mensaje mal formado se ignora. */
 export function leerMensaje(dato: unknown): MensajeSala | null {
@@ -147,6 +109,10 @@ export function leerMensaje(dato: unknown): MensajeSala | null {
     return { tipo: "estado", tiempo: m.tiempo, pausado: m.pausado, pulso: m.pulso === true };
   }
   if (m.tipo === "empezar") return { tipo: "empezar" };
+  if (m.tipo === "aqui") {
+    if (typeof m.visible !== "boolean" || typeof m.viendo !== "boolean") return null;
+    return { tipo: "aqui", visible: m.visible, viendo: m.viendo };
+  }
   if (m.tipo === "video") {
     const p = m.pelicula as Record<string, unknown> | undefined;
     if (!p || typeof p !== "object") return null;
@@ -168,4 +134,14 @@ export function leerMensaje(dato: unknown): MensajeSala | null {
     };
   }
   return null;
+}
+
+/** `viendo`, `activo` (en pausa) o `ausente` (salió un momento; sigue en la sala). */
+export type EstadoPersona = "viendo" | "activo" | "ausente";
+
+export function estadoDe(aqui: { visible: boolean; viendo: boolean } | undefined): EstadoPersona {
+  // Sin noticias (una versión anterior de la app no las manda): está, sin más.
+  if (!aqui) return "activo";
+  if (!aqui.visible) return "ausente";
+  return aqui.viendo ? "viendo" : "activo";
 }

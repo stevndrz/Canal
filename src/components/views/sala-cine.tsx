@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Clapperboard, X } from "lucide-react";
 import { esTeclaAtras } from "@/hooks/use-spatial-nav";
 import type { Miembro } from "@/hooks/use-ver-juntos";
+import type { EstadoPersona } from "@/lib/ver-juntos/sala";
+import { enlaceDeSala, trazoDeQr } from "@/lib/ver-juntos/invitar";
 import type { Arte } from "@/lib/ver-juntos/portada";
 
 /**
- * Las piezas de Mi enlace como «sala de cine para dos»: portada, presencia,
- * estante de pósters, hojas deslizantes y cuenta atrás. Solo presentación: el
- * estado vive en `fuente-view.tsx` y en `use-ver-juntos.ts`. Los estilos, en
- * la familia `.cine-*` de `globals.css`.
+ * Piezas de presentación de Mi enlace como «sala de cine para dos». El estado vive en
+ * `fuente-view.tsx` y `use-ver-juntos.ts`; los estilos, en `.cine-*`.
  */
 
 /** «Tele sala» → «TS»; «Steven» → «ST». */
@@ -25,36 +25,51 @@ export interface Persona {
   nombre: string;
   aqui: boolean;
   soyYo: boolean;
+  /** Viendo, en la sala, fuera un momento, o el hueco de quien falta. */
+  estado: EstadoPersona | "esperando";
 }
 
-/**
- * Quién hay que pintar: este aparato primero y luego los que están
- * (encendidos). Si no hay nadie más, un hueco «Esperando» para que se lea que
- * es de dos.
- */
+const TEXTO_ESTADO: Record<Persona["estado"], string> = {
+  viendo: "Viendo",
+  activo: "En la sala",
+  ausente: "Fuera un momento",
+  esperando: "Falta por entrar",
+};
+
+/** Este aparato primero, luego los presentes y, apagados, los que se cortaron (suelen volver). */
 export function presencia(
   yo: { id: string; nombre: string },
   miembros: Miembro[],
   dentro: boolean,
+  ausentes: Miembro[] = [],
 ): Persona[] {
-  const aqui = new Set(miembros.map((m) => m.id));
-  const lista: Persona[] = [{ id: yo.id, nombre: yo.nombre, aqui: dentro && aqui.has(yo.id), soyYo: true }];
-  for (const m of miembros) if (m.id !== yo.id) lista.push({ id: m.id, nombre: m.nombre, aqui: true, soyYo: false });
-  if (lista.length === 1) lista.push({ id: "?", nombre: "Esperando", aqui: false, soyYo: false });
+  const mio = miembros.find((m) => m.id === yo.id);
+  const lista: Persona[] = [
+    { id: yo.id, nombre: yo.nombre, aqui: dentro && Boolean(mio), soyYo: true, estado: mio?.estado ?? "activo" },
+  ];
+  for (const m of miembros) {
+    if (m.id !== yo.id) lista.push({ id: m.id, nombre: m.nombre, aqui: m.estado !== "ausente", soyYo: false, estado: m.estado ?? "activo" });
+  }
+  for (const m of ausentes) {
+    if (m.id !== yo.id && !lista.some((p) => p.id === m.id)) lista.push({ id: m.id, nombre: m.nombre, aqui: false, soyYo: false, estado: "ausente" });
+  }
+  if (lista.length === 1) lista.push({ id: "?", nombre: "Alguien más", aqui: false, soyYo: false, estado: "esperando" });
   return lista;
 }
 
+/** El punto dice cómo está cada uno: viendo, en pausa o fuera de la app un momento. */
 export function Presencia({ personas }: { personas: Persona[] }) {
   return (
     <ul className="cine-presencia" aria-label="Quién está en la sala">
       {personas.map((p) => (
-        <li key={p.id} className={`cine-persona ${p.aqui ? "is-aqui" : ""}`}>
+        <li key={p.id} className={`cine-persona is-${p.estado} ${p.aqui ? "is-aqui" : ""}`}>
           <span className="cine-persona-circulo" aria-hidden="true">
-            {p.id === "?" ? "?" : iniciales(p.nombre)}
+            {p.id === "?" ? "+" : iniciales(p.nombre)}
+            <span className="cine-persona-punto" />
           </span>
-          <span className="cine-persona-nombre">
-            {p.nombre}
-            <span className="sr-only">{p.aqui ? ", aquí" : ", esperando"}</span>
+          <span className="cine-persona-texto">
+            <span className="cine-persona-nombre">{p.soyYo ? `${p.nombre} (tú)` : p.nombre}</span>
+            <span className="cine-persona-estado">{TEXTO_ESTADO[p.estado]}</span>
           </span>
         </li>
       ))}
@@ -62,17 +77,16 @@ export function Presencia({ personas }: { personas: Persona[] }) {
   );
 }
 
-/**
- * La portada: el arte de la película de fondo, difuminado, y en primer plano
- * el reproductor (`teatro`) entre el título y las acciones. Una sola película
- * a la vez: lo que se va a ver es lo que manda en la pantalla.
- */
+/** El arte difuminado de fondo y el reproductor entre título y acciones: una película a la vez. */
 export function Portada({
   fondo,
   sobretitulo,
   titulo,
   pildoras,
   teatro,
+  estante,
+  vacia,
+  inmersivo = false,
   children,
 }: {
   fondo: string | null;
@@ -81,23 +95,35 @@ export function Portada({
   pildoras: string[];
   /** El reproductor, ya montado. Sin película, nada. */
   teatro?: ReactNode;
+  /** El estante va primero: qué hay para ver se tiene que leer sin bajar. */
+  estante?: ReactNode;
+  /** Sin película, esto ocupa título y reproductor para no dejar media pantalla vacía. */
+  vacia?: ReactNode;
+  /** A pantalla completa la portada suelta su `isolation`, o la barra le ganaba al reproductor. */
+  inmersivo?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className={`cine-portada ${fondo ? "" : "is-sin-arte"} ${teatro ? "con-teatro" : ""}`} aria-labelledby="cine-titulo">
+    <section
+      className={`cine-portada ${fondo ? "" : "is-sin-arte"} ${teatro ? "con-teatro" : ""} ${estante ? "con-estante" : ""} ${vacia ? "is-vacia" : ""} ${inmersivo ? "con-inmersivo" : ""}`}
+      aria-labelledby="cine-titulo"
+    >
       {fondo && (
         // `key` por imagen: al cambiar de película, la nueva entra fundiéndose
         // en vez de saltar de golpe.
-        // eslint-disable-next-line @next/next/no-img-element -- `<img>` llano: las teles viejas no entienden el `srcset` de next/image.
         <img key={fondo} className="cine-portada-fondo" src={fondo} alt="" aria-hidden="true" decoding="async" />
       )}
       <div className="cine-portada-velo" aria-hidden="true" />
       <div className="cine-portada-contenido">
-        <p className="cine-sobretitulo">{sobretitulo}</p>
-        <h2 id="cine-titulo" className="cine-titulo">
-          {titulo}
-        </h2>
-        {pildoras.length > 0 && (
+        {estante}
+        {vacia}
+        {!vacia && sobretitulo && <p className="cine-sobretitulo">{sobretitulo}</p>}
+        {!vacia && (
+          <h1 id="cine-titulo" className="cine-titulo">
+            {titulo}
+          </h1>
+        )}
+        {!vacia && pildoras.length > 0 && (
           <ul className="cine-pildoras" aria-label="Detalles">
             {pildoras.map((texto) => (
               <li key={texto} className="cine-pildora">
@@ -114,14 +140,8 @@ export function Portada({
 }
 
 /**
- * Halo de luz detrás del reproductor con los colores de la película.
- *
- * Un `<canvas>` diminuto (32×18) en el que se pinta el fotograma cuatro
- * veces por segundo y que el CSS agranda y difumina: cuesta casi nada. No se
- * leen los píxeles, solo se muestran, así que da igual de qué dominio venga
- * el vídeo. En pausa se queda con el último fotograma (o con el póster).
- * En la tele no se pinta: la tele va a pantalla completa y su GPU no está
- * para lujos; tampoco con «reducir movimiento».
+ * Halo con los colores de la película: un `<canvas>` de 32×18 que el CSS agranda.
+ * No lee píxeles, así que da igual el dominio. Ni en la tele ni con «reducir movimiento».
  */
 export function Halo({ video, poster }: { video: HTMLVideoElement | null; poster: string | null }) {
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
@@ -179,6 +199,52 @@ export function Halo({ video, poster }: { video: HTMLVideoElement | null; poster
 export interface PeliculaEstante {
   url: string;
   titulo: string;
+  /** «1 h 47 min». */
+  duracion?: string;
+  /** Por dónde iba la sala con ella, de 0 a 1, y dicho en palabras («Iban por 47:10»). */
+  progreso?: number;
+  iban?: string;
+  /** Recién subida y sin empezar. */
+  nueva?: boolean;
+}
+
+/** Sin películas: qué es esto y cómo llega una, en vez de «elijan una película». */
+export function SalaVacia({ pc }: { pc?: ReactNode }) {
+  return (
+    <div className="cine-vacio">
+      <h1 id="cine-titulo" className="cine-titulo">
+        Nuestras películas
+      </h1>
+      <p className="cine-vacio-frase">Todavía no hay ninguna. Las que subas desde tu PC aparecen aquí, en todos los aparatos, para verlas juntos.</p>
+      <ol className="cine-pasos" aria-label="Cómo llega una película">
+        <li>Deja la película en la carpeta del PC</li>
+        <li>El PC la convierte y la sube solo</li>
+        <li>Aparece aquí, lista para ver juntos</li>
+      </ol>
+      {pc}
+    </div>
+  );
+}
+
+/** Mientras llega el catálogo: la forma de lo que va a salir, en vez de una pantalla en negro y un salto. */
+export function SalaCargando() {
+  return (
+    <div className="cine-vacio" aria-busy="true">
+      <h1 id="cine-titulo" className="cine-estante-titulo">
+        Nuestras películas
+      </h1>
+      <div className="cine-esqueleto-fila" aria-hidden="true">
+        <span className="cine-esqueleto is-poster" />
+        <span className="cine-esqueleto is-poster" />
+        <span className="cine-esqueleto is-poster" />
+      </div>
+      <span className="cine-esqueleto is-titulo" aria-hidden="true" />
+      <span className="cine-esqueleto is-teatro" aria-hidden="true" />
+      <span className="sr-only" role="status">
+        Cargando las películas…
+      </span>
+    </div>
+  );
 }
 
 /** La fila de pósters 2:3; la elegida, con un aro blanco fino. */
@@ -188,18 +254,27 @@ export function Estante({
   elegida,
   alElegir,
   primeroRef,
+  entrada,
+  nota,
 }: {
   peliculas: PeliculaEstante[];
   arte: Record<string, Arte | null>;
   elegida: string | undefined;
   alElegir: (url: string) => void;
   primeroRef?: React.Ref<HTMLButtonElement>;
+  /** Con el mando, el foco entra a la pantalla por la película elegida. */
+  entrada?: boolean;
+  /** Junto al título: qué está haciendo el PC que las sube. */
+  nota?: ReactNode;
 }) {
   return (
     <section className="cine-estante" aria-labelledby="cine-estante-titulo">
-      <h3 id="cine-estante-titulo" className="cine-estante-titulo">
-        Nuestras películas
-      </h3>
+      <div className="cine-estante-cabeza">
+        <h2 id="cine-estante-titulo" className="cine-estante-titulo">
+          Nuestras películas
+        </h2>
+        {nota}
+      </div>
       <ul className="cine-estante-fila">
         {peliculas.map((pelicula, i) => {
           const poster = arte[pelicula.titulo]?.poster;
@@ -210,19 +285,30 @@ export function Estante({
                 ref={i === 0 ? primeroRef : undefined}
                 type="button"
                 data-nav="card"
+                data-nav-entrada={entrada && (elegida ? esLa : i === 0) ? "" : undefined}
                 className={`cine-poster ${esLa ? "is-elegida" : ""}`}
                 aria-pressed={esLa}
+                aria-label={pelicula.titulo}
+                title={[pelicula.titulo, pelicula.iban ?? pelicula.duracion].filter(Boolean).join(" · ")}
                 onClick={() => alElegir(pelicula.url)}
               >
-                {poster ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- ver `Portada`.
-                  <img src={poster} alt="" loading="lazy" decoding="async" />
-                ) : (
-                  <span className="cine-poster-vacio" aria-hidden="true">
-                    <Clapperboard />
-                  </span>
-                )}
+                <span className="cine-poster-marco">
+                  {poster ? (
+                    <img src={poster} alt="" loading="lazy" decoding="async" />
+                  ) : (
+                    <span className="cine-poster-vacio" aria-hidden="true">
+                      <Clapperboard />
+                    </span>
+                  )}
+                  {pelicula.nueva && <span className="cine-poster-nueva">Nueva</span>}
+                  {pelicula.progreso !== undefined && (
+                    <span className="cine-poster-barra" aria-hidden="true">
+                      <i style={{ width: `${Math.round(pelicula.progreso * 100)}%` }} />
+                    </span>
+                  )}
+                </span>
                 <span className="cine-poster-titulo">{pelicula.titulo}</span>
+                {(pelicula.iban || pelicula.duracion) && <span className="cine-poster-dato">{pelicula.iban ?? pelicula.duracion}</span>}
               </button>
             </li>
           );
@@ -232,11 +318,7 @@ export function Estante({
   );
 }
 
-/**
- * Hoja que sube desde abajo, para lo que no va en la vista principal (usar un
- * enlace, el alias, el código de la sala). Atrás o Escape la cierran; al cerrar, el
- * foco vuelve a quien la abrió.
- */
+/** Hoja que sube desde abajo; Atrás o Escape la cierran y el foco vuelve a quien la abrió. */
 export function Hoja({
   abierta,
   titulo,
@@ -288,6 +370,43 @@ export function Hoja({
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * QR de la sala: en la tele no hay hoja de compartir pero el teléfono está a mano.
+ * La librería se carga solo aquí y se pinta en local: el enlace no sale a ningún servicio.
+ */
+export function QrSala({ codigo }: { codigo: string }) {
+  const [qr, setQr] = useState<{ codigo: string; lado: number; d: string } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    import("qrcode-generator")
+      .then(({ default: qrcode }) => {
+        if (!vivo) return;
+        const q = qrcode(0, "M");
+        q.addData(enlaceDeSala(window.location.origin, codigo));
+        q.make();
+        setQr({ codigo, ...trazoDeQr((fila, columna) => q.isDark(fila, columna), q.getModuleCount()) });
+      })
+      .catch(() => {
+        // Sin QR queda el código a la vista, como siempre.
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [codigo]);
+
+  // El de otra sala no se enseña ni un instante.
+  if (!qr || qr.codigo !== codigo) return null;
+  return (
+    <figure className="cine-qr">
+      <svg viewBox={`0 0 ${qr.lado} ${qr.lado}`} role="img" aria-label={`Código QR para entrar en la sala ${codigo.split("").join(" ")}`} shapeRendering="crispEdges">
+        <rect className="cine-qr-fondo" width={qr.lado} height={qr.lado} />
+        <path className="cine-qr-tinta" d={qr.d} />
+      </svg>
+      <figcaption>Escanea con el teléfono para entrar</figcaption>
+    </figure>
   );
 }
 

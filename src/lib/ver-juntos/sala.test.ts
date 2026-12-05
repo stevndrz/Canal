@@ -115,12 +115,28 @@ describe("firma de Pusher", () => {
   });
 
   it("en presencia, firma también quién eres", () => {
-    // La cadena es la de la documentación («socket:canal:channel_data»); el
-    // valor, el que da `openssl dgst -sha256 -hmac` sobre ella. El hexadecimal
-    // que trae la página (afaed36…) no sale de su propia cadena: se comprobó.
+    // La cadena de la documentación y el valor de `openssl`; el hexadecimal de la página no cuadra (comprobado).
     const datos = '{"user_id":10,"user_info":{"name":"Mr. Channels"}}';
     expect(firmarCanal("7ad3773142a6692b25b8", "1234.1234", "presence-foobar", datos)).toBe(
       "31935e7d86dba64c2a90aed31fdc61869f9b22ba9d8863bba239c03ca481bc80",
     );
+  });
+});
+
+describe("presencia: cómo está cada uno", () => {
+  it("el mensaje `aqui` se lee con desconfianza", async () => {
+    const { leerMensaje } = await import("./sala");
+    expect(leerMensaje({ tipo: "aqui", visible: true, viendo: false })).toEqual({ tipo: "aqui", visible: true, viendo: false });
+    expect(leerMensaje({ tipo: "aqui", visible: "sí", viendo: false })).toBeNull();
+    expect(leerMensaje({ tipo: "aqui" })).toBeNull();
+  });
+
+  it("viendo, en la sala o fuera un momento; sin noticias, está sin más", async () => {
+    const { estadoDe } = await import("./sala");
+    expect(estadoDe({ visible: true, viendo: true })).toBe("viendo");
+    expect(estadoDe({ visible: true, viendo: false })).toBe("activo");
+    // Con la app en segundo plano da igual lo que diga del vídeo.
+    expect(estadoDe({ visible: false, viendo: true })).toBe("ausente");
+    expect(estadoDe(undefined)).toBe("activo");
   });
 });

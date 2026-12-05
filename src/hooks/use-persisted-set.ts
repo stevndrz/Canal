@@ -2,16 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/**
- * Set de ids en localStorage. Sin cuenta ni base de datos: favoritos,
- * recientes y «Mi lista» viven en el dispositivo (la TV de la sala, el
- * teléfono).
- *
- * `T` por defecto es `number` — los canales se identifican por su id
- * numérico— pero admite `string`: «Mi lista» (`use-watchlist.ts`) necesita
- * `"movie-tmdb-550"` y no un número a secas, porque una película y una serie
- * pueden compartir el mismo `tmdbId`.
- */
+/** Set en `localStorage` (favoritos, recientes, «Mi lista»); `string` para claves como `"movie-tmdb-550"`. */
 export function usePersistedSet<T extends string | number = number>(key: string) {
   const [ids, setIds] = useState<Set<T>>(new Set());
 
@@ -60,14 +51,8 @@ export function usePersistedSet<T extends string | number = number>(key: string)
 }
 
 /**
- * Cualquier cosa serializable, guardada en el dispositivo. Nace de un fallo:
- * los Ajustes vivían en un `useState` a secas y **cada recarga los devolvía a
- * fábrica**.
- *
- * **Fusiona con el valor inicial al leer**, y no es un detalle: lo guardado por
- * una versión anterior no trae las claves añadidas después, así que
- * `settings.ajusteImagen` llegaría `undefined` y el reproductor recortaría la
- * imagen sin que nadie lo pida — y solo en los aparatos que ya guardaron algo.
+ * JSON guardado en el aparato. Fusiona con el valor inicial al leer: lo guardado por una
+ * versión vieja no trae las claves nuevas.
  */
 export function usePersistedJson<T extends object>(key: string, inicial: T) {
   const [valor, setValor] = useState<T>(inicial);
@@ -87,36 +72,17 @@ export function usePersistedJson<T extends object>(key: string, inicial: T) {
     } catch {
       /* almacenamiento bloqueado (modo privado en webOS) */
     }
-    // `inicial` es una constante del módulo en todos los usos; meterla en las
-    // dependencias solo invitaría a que alguien pase un objeto en línea y esto
-    // se relea en cada render.
+    // `inicial` es constante del módulo; como dependencia invitaría a pasar objetos en línea.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  /**
-   * Admite un parche o una función, como `setState`.
-   *
-   * La función no es un adorno: la memoria de canales caídos es
-   * lee-modifica-escribe (sumar un fallo al que ya había), y con solo un parche
-   * habría que leer el valor de fuera, lo que en React significa trabajar con
-   * una copia vieja en cuanto dos cosas se guardan seguidas.
-   */
+  /** Parche o función, como `setState`: los caídos son lee-modifica-escribe y un parche usaría una copia vieja. */
   const guardar = useCallback(
     (parche: Partial<T> | ((actual: T) => Partial<T>)) => {
       setValor((actual) => {
         const cambios = typeof parche === "function" ? parche(actual) : parche;
 
-        /**
-         * Si el parche no cambia nada, se devuelve el MISMO objeto.
-         *
-         * Sin esto, `{ ...actual, ...cambios }` era siempre un objeto nuevo, así
-         * que toda llamada repintaba la aplicación entera y escribía en disco
-         * aunque el contenido fuera idéntico. Y aquí «la aplicación entera» no
-         * es una forma de hablar: `Dashboard` recalcula `visible` e `idsCaidos`
-         * sobre 7.822 canales, hasheando cada URL. Con `registrarExito` sobre un
-         * canal sano —que devuelve el mismo mapa a propósito— eso ocurría por
-         * nada.
-         */
+        /** Sin cambios, el mismo objeto: si no, cada llamada repintaba la app y escribía en disco. */
         const igual = Object.keys(cambios).every(
           (clave) => actual[clave as keyof T] === cambios[clave as keyof T],
         );

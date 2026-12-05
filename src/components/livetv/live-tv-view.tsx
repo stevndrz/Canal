@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
 import type { Channel } from "@/lib/types";
 import { QUE_SE_PINTA } from "@/lib/canales-empaquetados";
 import { publicConfig } from "@/lib/config";
@@ -22,11 +21,7 @@ import { ParrillaEpg } from "./parrilla-epg";
 import { PanelCanal } from "./panel-canal";
 
 interface LiveTvViewProps {
-  /**
-   * Cuántos hay de cada cosa en la lista COMPLETA, aunque `visible` sea aún el
-   * recorte del HTML. Además de las categorías trae las claves por región y
-   * tema (`claveDeRecuento`). Ver `recuentosDe`.
-   */
+  /** Recuentos de la lista completa aunque `visible` sea aún el recorte. Ver `recuentosDe`. */
   recuentos: Map<string, number>;
   totalCanales: number;
   deLaCasa: Channel[];
@@ -37,16 +32,6 @@ interface LiveTvViewProps {
   favorites: Set<number>;
   /** Los vistos hace poco, ya resueltos a `Channel`. */
   recents: Channel[];
-  /** Ya no se usan: el tema y la búsqueda son de esta pantalla. Ver abajo. */
-  categories?: string[];
-  category?: string;
-  /**
-   * La búsqueda COMPARTIDA del shell (la de Buscar). Esta pantalla ya no la
-   * escribe; si llega con algo, `visible` viene filtrada por ella y se avisa.
-   */
-  search: string;
-  onCategoryChange?: (category: string) => void;
-  onSearchChange: (search: string) => void;
   onSelect: (channel: Channel) => void;
   onTune: (channel: Channel) => void;
   onToggleFavorite: (id: number) => void;
@@ -60,16 +45,8 @@ const MINIMO_CON_GUIA = 0.25;
 const POR_SECCION_TV = 6;
 
 /**
- * Canales: lo mío, lo de aquí, lo que entiendo y el mundo, por secciones.
- *
- * Esta vista es un orquestador fino: el reparto en secciones vive en
- * `lib/secciones-canales.ts` (con prueba), la cabecera en `barra-filtros.tsx`
- * y la lista virtual en `lista-secciones.tsx`.
- *
- * **El tema y la búsqueda son estado de esta pantalla**, no del shell. Antes
- * la categoría elegida aquí gobernaba Buscar y el zapeo de toda la app: con
- * «Internacional» elegido, buscar «guate» en Buscar no encontraba nada y ⏭
- * desde Inicio saltaba a «1-2-3 TV». Ahora no sale de aquí.
+ * Canales por secciones, de lo mío a lo lejano. Tema y búsqueda son estado de esta
+ * pantalla: cuando eran del shell, filtraban Buscar y el zapeo de toda la app.
  */
 export function LiveTvView({
   recuentos,
@@ -80,8 +57,6 @@ export function LiveTvView({
   tuned,
   favorites,
   recents,
-  search,
-  onSearchChange,
   onSelect,
   onTune,
   onToggleFavorite,
@@ -94,14 +69,12 @@ export function LiveTvView({
   const [modo, setModo] = useState<"lista" | "parrilla">("lista");
   const [enfocar, setEnfocar] = useState<PeticionDeFoco | null>(null);
   const instante = useInstante();
+  /** Para las barras de «lo que dan ahora»: basta el minuto, y vale 0 hasta montar. */
+  const minuto = Math.floor(instante / 60_000);
 
   /**
-   * Llegar desde Inicio con una sección ya elegida («Ver los 27 ›»):
-   * `?vista=canales&seccion=guatemala` o `&tema=deportes`.
-   *
-   * Se lee una vez y se limpia la URL. Si se quedara, la siguiente «Ver los N»
-   * desde Inicio no movería nada: `dashboard.tsx` solo cambia de vista cuando
-   * `?vista=` CAMBIA, y seguiría diciendo «canales».
+   * Llegar con una sección elegida (`?seccion=` o `&tema=`). Se lee una vez y se limpia:
+   * `dashboard.tsx` solo cambia de vista cuando `?vista=` cambia.
    */
   const parametros = useSearchParams();
   const [llegada] = useState(() => ({
@@ -136,11 +109,7 @@ export function LiveTvView({
 
   const casa = useMemo(() => normalizarCasa(publicConfig.canalesDeCasa), []);
 
-  /**
-   * Lo caro, una vez por lista: cada canal en su región y en su orden, y el
-   * texto de búsqueda ya normalizado. Se rehace cuando llega la lista
-   * completa o cambia un caído, no por cada tecla.
-   */
+  /** Lo caro, una vez por lista y no por tecla: región, orden y texto ya normalizado. */
   const indice = useMemo(() => indexarCanales(visible, casa), [visible, casa]);
 
   const favoritos = useMemo(
@@ -177,12 +146,7 @@ export function LiveTvView({
     return lista;
   }, [filas]);
 
-  /**
-   * La parrilla solo se ofrece si hay algo que poner en ella. Con la lista por
-   * defecto la guía casa con UN canal de 4.816: el conmutador llevaba a una
-   * rejilla vacía presentada como el modo principal. El código sigue aquí:
-   * con una `EPG_URL` de verdad, el conmutador vuelve solo.
-   */
+  /** La parrilla solo si hay algo que poner: la guía por defecto casa con un solo canal. */
   const ofrecerParrilla = useMemo(() => {
     if (canalesALaVista.length === 0) return false;
     const conGuia = canalesALaVista.filter((canal) => canal.currentProgram).length;
@@ -198,10 +162,8 @@ export function LiveTvView({
   );
 
   /**
-   * Elegir un canal lo pone en el reproductor, sin pantalla completa
-   * (decisión 5). Con puntero se sube al principio para verlo, como siempre.
-   * Con mando NO: la fila enfocada se desmontaría con la ventana virtual y el
-   * foco caería en `<body>`, y la tele se quedaría sin desde dónde moverse.
+   * Elegir pone el canal sin pantalla completa. Con mando no se sube: la fila enfocada
+   * se desmontaría y el foco caería en `<body>`.
    */
   const sintonizar = useCallback(
     (canal: Channel) => {
@@ -235,12 +197,7 @@ export function LiveTvView({
     setAbierta(null);
   }, [abierta]);
 
-  /**
-   * Atrás con una sección abierta la cierra, antes de que el shell se lleve la
-   * pantalla entera a Inicio. En fase de captura y con `stopPropagation`,
-   * como la guía de `fullscreen-player.tsx`: el `keydown` de
-   * `use-spatial-nav` escucha en la ventana y, en burbuja, llegaría antes.
-   */
+  /** Atrás cierra la sección abierta antes que el shell; en captura, como la guía del reproductor. */
   useEffect(() => {
     if (!abierta) return undefined;
     const alPulsar = (evento: KeyboardEvent) => {
@@ -255,10 +212,7 @@ export function LiveTvView({
     return () => window.removeEventListener("keydown", alPulsar, true);
   }, [abierta, volver]);
 
-  /**
-   * Volver «Plegada» → la fila de «Ver los N» o de la sección plegada. Si la
-   * sección cerrada era una plegada, su fila se llama `plegada:` y no `ver:`.
-   */
+  /** Volver a «Ver los N» o a la fila de la sección plegada (`plegada:`). */
   const peticion = useMemo<PeticionDeFoco | null>(() => {
     if (!enfocar) return null;
     if (!enfocar.clave.startsWith("ver:")) return enfocar;
@@ -294,19 +248,6 @@ export function LiveTvView({
         onModo={setModo}
       />
 
-      {/* La búsqueda del shell es la de Buscar: si llega con algo, la lista
-          viene recortada por ella. Se dice y se puede quitar, en vez de
-          enseñar una lista corta sin explicación. */}
-      {search.trim() && (
-        <p className="livetv-aviso-busqueda" role="status">
-          <span>Mostrando solo lo que coincide con «{search.trim()}», de Buscar.</span>
-          <button type="button" data-nav="button" onClick={() => onSearchChange("")}>
-            <X aria-hidden="true" />
-            Quitar
-          </button>
-        </p>
-      )}
-
       <div className="livetv-columns">
         {/* `data-nav-entrada`: con el mando, entrar a Canales lleva el foco a
             la primera fila y no a la marca de la barra (`use-spatial-nav`). */}
@@ -324,6 +265,7 @@ export function LiveTvView({
               favoritos={favorites}
               caidos={idsCaidos}
               sonandoId={tuned?.id ?? null}
+              minuto={minuto}
               enfocar={peticion}
               onFocusCanal={enfocarFila}
               onPlay={sintonizar}
@@ -338,6 +280,7 @@ export function LiveTvView({
           canal={canal}
           sonando={canal !== null && canal.id === tuned?.id}
           esFavorito={canal ? favorites.has(canal.id) : false}
+          minuto={minuto}
           onSelect={sintonizar}
           onTune={onTune}
           onToggleFavorite={onToggleFavorite}

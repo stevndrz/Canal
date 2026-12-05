@@ -1,14 +1,4 @@
-/**
- * Las cuentas de la parrilla, sin DOM ni React para poder probarlas.
- *
- * Convertir instantes en porcentajes de una franja suena trivial; los tres
- * casos que no lo son están en las pruebas: el programa que ya había empezado
- * antes de la franja, el que se sale por la derecha, y los huecos de guía —que
- * hay que dibujar, o dos bloques pegados parecen seguidos.
- *
- * Devuelve porcentajes y no píxeles: la misma parrilla sirve en un teléfono y
- * en un televisor de 1920 sin recalcular nada.
- */
+/** Cuentas de la parrilla sin DOM. En porcentajes, no píxeles: sirve igual en teléfono y tele. */
 
 /** Un programa ya colocado en la franja. */
 export interface BloqueParrilla {
@@ -41,23 +31,13 @@ export const HORAS_VISIBLES = 3;
 /** El ancho de una columna de la cabecera: media hora. */
 export const PASO_MINUTOS = 30;
 
-/**
- * Las guías encadenan 20:29:58 → 20:30:00; dibujar esos dos segundos deja
- * rendijas de un píxel que parecen un fallo de pintado.
- */
+/** Sin esto, los dos segundos entre programas dejan rendijas de un píxel. */
 export const HUECO_MINIMO_MS = 60_000;
 
-/**
- * Mismo margen que acepta `/api/guia` (`MARGEN_MS` en la ruta): no tiene
- * sentido dejar que los botones de la parrilla pidan una franja que el
- * servidor va a rechazar.
- */
+/** El mismo margen que `/api/guia`, para no pedir franjas que el servidor rechace. */
 export const MARGEN_FRANJA_MS = 7 * 24 * 60 * 60 * 1000;
 
-/**
- * La media hora en punto anterior a `ahora`. Empezar en «20:07» no se lee, y
- * una franja que se mueve sola hace bailar la parrilla bajo el foco del mando.
- */
+/** En la media hora en punto: «20:07» no se lee y una franja que se mueve sola baila bajo el foco. */
 export function inicioDeFranja(ahora: number, pasoMinutos = PASO_MINUTOS): number {
   const paso = pasoMinutos * 60_000;
   return Math.floor(ahora / paso) * paso;
@@ -79,13 +59,7 @@ export function posicionEnFranja(instante: number, desde: number, hasta: number)
   return Math.min(100, Math.max(0, ((instante - desde) / (hasta - desde)) * 100));
 }
 
-/**
- * Coloca los programas de un canal en la franja, rellenando los huecos.
- *
- * Los bloques suman siempre el 100% del ancho, y eso no es una curiosidad: es
- * lo que permite pintar la fila con `flex` en vez de con decenas de elementos
- * absolutos, bastante más barato en un televisor.
- */
+/** Los bloques suman el 100 %: permite pintar con `flex` en vez de elementos absolutos. */
 export function filaDeParrilla(
   programas: ProgramaCrudo[],
   desde: number,
@@ -141,22 +115,12 @@ export function filaDeParrilla(
   return bloques;
 }
 
-/**
- * Se pregunta aparte y no se guarda en el bloque: el bloque se calcula una vez
- * y el «ahora» avanza. Guardarlo obligaría a rehacer la parrilla cada minuto.
- */
+/** Aparte del bloque: el bloque se calcula una vez y el «ahora» avanza. */
 export function estaEnEmision(bloque: BloqueParrilla, ahora: number): boolean {
   return !bloque.hueco && bloque.inicio <= ahora && ahora < bloque.fin;
 }
 
-/**
- * Mueve el inicio de una franja un número de horas —negativo hacia atrás—,
- * sin salirse del margen que acepta `/api/guia`. Pura y probada aparte porque
- * es el único sitio donde se decide hasta dónde puede navegar la persona: un
- * error aquí deja botones que piden una franja que el servidor rechaza en
- * silencio, o un botón "anterior" que en el borde deja de moverse sin decir
- * por qué.
- */
+/** Dentro del margen de `/api/guia`; aquí se decide hasta dónde se puede navegar. */
 export function moverFranja(desde: number, horas: number, ahora: number): number {
   const propuesta = desde + horas * 60 * 60 * 1000;
   const minimo = ahora - MARGEN_FRANJA_MS;

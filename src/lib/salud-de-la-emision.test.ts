@@ -7,9 +7,7 @@ const roto = { streamError: true, isPlaying: false };
 
 describe("cambioDeSalud", () => {
   it("**un canal que sigue roto no vuelve a avisar**", () => {
-    // Este es EL fallo que motivó la función. Escrito como condición sobre el
-    // estado actual, un canal caído avisaba en cada render: cada aviso escribía
-    // en localStorage y reordenaba 7.822 canales.
+    // EL fallo que motivó esto: por nivel, un caído avisaba en cada render y reordenaba 7.822 canales.
     expect(cambioDeSalud(roto, roto)).toBeNull();
     expect(cambioDeSalud(roto, { streamError: true, isPlaying: true })).toBeNull();
   });

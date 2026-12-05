@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { soportaGapEnFlex } from "./soporte-gap";
 
-/**
- * Un documento de mentira, con lo justo.
- *
- * No hace falta jsdom: la comprobación solo crea un div, le pone dos hijos, lo
- * mete en el cuerpo y lee `scrollWidth`. Simulando eso se puede probar el
- * único caso que de verdad importa —un navegador que colapsa el hueco— sin
- * poder tenerlo delante, que es exactamente la situación con un Tizen viejo.
- */
+/** Sin jsdom: basta simular lo que mide la comprobación para probar el navegador que colapsa el hueco. */
 function documentoFalso({ anchoMedido, sinCuerpo = false }: {
   anchoMedido: number;
   sinCuerpo?: boolean;

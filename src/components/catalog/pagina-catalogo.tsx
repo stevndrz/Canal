@@ -10,10 +10,7 @@ import type { SeccionCatalogo as IdSeccion } from "@/lib/catalog/secciones";
  * del `<Suspense>`. Las tres rutas son esto con otra sección.
  */
 export function PaginaCatalogo({ seccion, searchParams }: { seccion: IdSeccion; searchParams: Promise<Filtro> }) {
-  // La promesa NO se espera aquí: `searchParams` es una API dinámica y
-  // consumirla en la raíz convertiría TODO el armazón —la barra que da el
-  // «instantáneo» al clic— en algo servible solo tras un render completo.
-  // La recibe `SeccionCatalogo`, que vive debajo del `<Suspense>`.
+  // `searchParams` no se espera aquí: haría dinámico todo el armazón. Lo espera `SeccionCatalogo`.
   return (
     /* El mando: esta ruta vive fuera del shell, así que monta su propia
        navegación espacial. Ver `navegacion-catalogo.tsx`. */

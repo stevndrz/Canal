@@ -5,22 +5,8 @@ import { unir, type Tamano } from "./clases";
 import { indiceSiguiente } from "./teclas";
 
 /**
- * Elegir una opción entre pocas, todas a la vista.
- *
- * Sustituye a los «botones que rotan» de Ajustes (Calidad, Imagen, Motor):
- * parecían una acción —el mismo aspecto que «Actualizar»— y para saber qué
- * opciones había que pulsarlos hasta dar la vuelta. Aquí se ven todas y la
- * elegida lleva el acento.
- *
- * Es un `radiogroup` de verdad, con una diferencia deliberada respecto al
- * patrón de radios de WAI-ARIA: **las flechas mueven el foco, no la
- * elección**. Elegir es OK (o clic). Con el mando, pasar por «Muy grande»
- * camino de otra opción no puede agrandar toda la app a mitad de camino, ni
- * cambiar la calidad del vídeo que se está viendo.
- *
- * Solo la opción elegida entra en el orden de Tab (`tabIndex` 0): con
- * teclado, un Tab entra al grupo y el siguiente sale, en vez de recorrer
- * todas. El mando no mira `tabIndex`: son `<button>` y los alcanza igual.
+ * Todas las opciones a la vista. Las flechas mueven el foco, no la elección (OK elige):
+ * pasar por «Muy grande» no puede agrandar la app a mitad de camino.
  */
 
 export interface OpcionSegmentado<T extends string> {
@@ -66,10 +52,7 @@ export function Segmentado<T extends string>({
     const botones = grupo.current?.querySelectorAll<HTMLButtonElement>("[role='radio']");
     const boton = botones?.[destino];
     if (!boton || boton.disabled) return;
-    // Basta con `preventDefault`: el hook de navegación mira
-    // `defaultPrevented` y no mueve el foco una segunda vez. Sin
-    // `stopPropagation`, a propósito: `useRemoteInput` también escucha en
-    // `window` y es quien pone `data-input="dpad"` (el anillo del mando).
+    // Sin `stopPropagation`: `useRemoteInput` también escucha y es quien pone `data-input="dpad"`.
     evento.preventDefault();
     boton.focus();
   };

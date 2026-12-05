@@ -1,27 +1,13 @@
 #!/usr/bin/env node
 /**
- * Revisión de fuentes: canales oficiales de Guatemala y servidores de cine.
+ * Revisa canales oficiales, la guía diaria y los dominios de cine; sale con 1 si algo cayó
+ * (el flujo semanal abre un issue). Lee los .ts como texto para no arrastrar los alias de Next.
  *
  *   node scripts/revisar-fuentes.mjs            → informe en Markdown
  *   node scripts/revisar-fuentes.mjs --salida informe.md
- *
- * Sale con código 1 si algo cayó; el flujo semanal
- * (.github/workflows/revisar-fuentes.yml) abre entonces un issue.
- *
- * Qué se comprueba, y qué NO:
- * - Canales (`src/lib/fuentes-oficiales.ts`): que el master responda 200 con
- *   `#EXTM3U`, igual el respaldo, y que la web de Chapin TV siga anunciando la
- *   misma URL. Si la cambian, el aviso trae la nueva.
- * - Cine (`src/lib/catalog/providers.ts`): solo que el dominio responda. Un 200
- *   de un embed no garantiza que reproduzca (ver el comentario en
- *   providers.ts), pero un 404, un 5xx o un dominio que no existe sí garantizan
- *   que está muerto. Un reto de Cloudflare cuenta como vivo.
- *
- * Lee los .ts como texto a propósito: importarlos arrastraría la config y los
- * alias `@/` de Next. Si cambia la forma de esos archivos, el script avisa de
- * que no encontró nada en vez de dar todo por bueno.
  */
 import { readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 
 const RAIZ = new URL("..", import.meta.url);
 const leer = (ruta) => readFileSync(new URL(ruta, RAIZ), "utf8");
@@ -86,6 +72,25 @@ async function revisarCanales() {
   );
 }
 
+async function revisarGuia() {
+  const url = leer("src/lib/fuentes-guia.ts").match(/GUIA_DIARIA\s*=\s*"([^"]+)"/)?.[1];
+  if (!url) return [{ nombre: "fuentes-guia.ts", ok: false, detalle: "no se encontró GUIA_DIARIA (¿cambió el formato?)" }];
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(TIEMPO_MS) });
+    if (!r.ok) return [{ nombre: "guía diaria", ok: false, detalle: `HTTP ${r.status}` }];
+    const xml = gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8");
+    const fecha = xml.match(/<tv\b[^>]*\bdate="(\d{4})(\d{2})(\d{2})"/);
+    const programas = (xml.match(/<programme\b/g) ?? []).length;
+    const dias = fecha ? (Date.now() - Date.UTC(+fecha[1], +fecha[2] - 1, +fecha[3])) / 86_400_000 : Infinity;
+    const avisos = [];
+    if (dias > 2) avisos.push(fecha ? `es de hace ${Math.floor(dias)} días: ¿se paró guia.yml?` : "sin fecha");
+    if (programas < 1000) avisos.push(`solo ${programas} programas`);
+    return [{ nombre: "guía diaria", ok: avisos.length === 0, detalle: avisos.join("; ") || `${programas} programas, del ${fecha.slice(1).join("-")}` }];
+  } catch (error) {
+    return [{ nombre: "guía diaria", ok: false, detalle: error?.cause?.code || error?.name || String(error) }];
+  }
+}
+
 async function revisarCine() {
   const fuente = leer("src/lib/catalog/providers.ts");
   const bloques = [...fuente.matchAll(/id:\s*"([^"]+)",\s*movie:\s*[`"]([^`"]+)[`"]/g)];
@@ -104,14 +109,16 @@ async function revisarCine() {
   );
 }
 
-const [canales, cine] = await Promise.all([revisarCanales(), revisarCine()]);
+const [canales, guia, cine] = await Promise.all([revisarCanales(), revisarGuia(), revisarCine()]);
 const tabla = (filas) => ["| | Fuente | Detalle |", "|---|---|---|", ...filas.map((f) => `| ${f.ok ? "✅" : "❌"} | ${f.nombre} | ${f.detalle} |`)].join("\n");
-const caidos = [...canales, ...cine].filter((f) => !f.ok);
+const caidos = [...canales, ...guia, ...cine].filter((f) => !f.ok);
 const informe = [
   `## Revisión de fuentes — ${new Date().toISOString().slice(0, 10)}`,
   caidos.length ? `**${caidos.length} caída(s):** ${caidos.map((f) => f.nombre).join(", ")}` : "Todo responde.",
   "### Canales de Guatemala",
   tabla(canales),
+  "### Guía de programación",
+  tabla(guia),
   "### Servidores de cine (solo dominio: un ✅ no garantiza que reproduzca)",
   tabla(cine),
   "_Revisado desde fuera de Guatemala: lo que solo falla en casa no se ve aquí._",

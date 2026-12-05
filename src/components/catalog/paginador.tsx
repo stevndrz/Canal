@@ -2,16 +2,8 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 /**
- * Paginador de catálogo: 1 · 2 · 3 … y las flechas.
- *
- * Son **enlaces** y no botones, a propósito. Cada página es una URL
- * (`?pagina=3`), así que se puede compartir, volver con Atrás y recargar sin
- * perder el sitio. Con botones y estado en el cliente, el botón Atrás del
- * navegador sacaría de Películas en lugar de retroceder una página.
- *
- * Nada se guarda: cada página se pide a TMDB cuando alguien navega a ella y se
- * descarta al salir. El catálogo son cientos de miles de fichas y almacenarlas
- * obligaría a mantenerlas al día para siempre.
+ * Paginador con enlaces (`?pagina=3`), no botones: se comparte y Atrás retrocede una página.
+ * No se guarda nada: cada página se pide a TMDB al visitarla.
  */
 export function Paginador({
   pagina,
@@ -34,9 +26,7 @@ export function Paginador({
         data-nav="button"
         className={`paginador-flecha ${pagina <= 1 ? "is-inerte" : ""}`}
         aria-disabled={pagina <= 1}
-        // `tabIndex={-1}` además de `aria-disabled`: un enlace deshabilitado
-        // sigue siendo enfocable, y con un mando eso es un salto que no hace
-        // nada y parece que el aparato se colgó.
+        // `tabIndex={-1}`: un enlace deshabilitado sigue siendo enfocable y el mando se pararía ahí.
         tabIndex={pagina <= 1 ? -1 : undefined}
         aria-label="Página anterior"
       >
@@ -77,12 +67,8 @@ export function Paginador({
 }
 
 /**
- * Qué números se enseñan: siempre la primera, la última, la actual y sus
- * vecinas. `null` es un hueco («…»).
- *
- * Con 500 páginas no caben todas, y una lista que cambia de longitud según
- * dónde estés hace que los botones bailen bajo el dedo. Esta ventana tiene
- * **ancho fijo**, así que «siguiente» siempre está en el mismo sitio.
+ * Primera, última, actual y vecinas; `null` es «…». Ancho fijo, para que «siguiente»
+ * no baile bajo el dedo.
  */
 function ventana(actual: number, total: number): (number | null)[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);

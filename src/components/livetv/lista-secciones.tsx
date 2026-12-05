@@ -10,18 +10,8 @@ import { ChannelRow } from "./channel-row";
 import { cajaConTitulo } from "@/hooks/use-spatial-nav";
 
 /**
- * La lista de Canales por secciones, con ventana virtual.
- *
- * Cabeceras, filas de canal y botones («Ver los N», «Estados Unidos · 759»)
- * van en el mismo array (`Fila[]`, de `secciones-canales.ts`) y **miden lo
- * mismo**. Es lo que permite que la ventana siga siendo una división —la fila n
- * empieza en n × alto— sin un índice de alturas que mantener: el CSS da a
- * `.livetv-item` un alto fijo calculado con la escala tipográfica, así que
- * crece igual con «Muy grande» o en la tele, pero para todas a la vez.
- *
- * El alto no se apunta en una constante: se mide la distancia entre las dos
- * primeras filas montadas, hueco incluido. Antes había un `HUECO_FILA = 4`
- * que tenía que coincidir a mano con un `gap` de la hoja de estilos.
+ * Lista por secciones con ventana virtual: cabeceras, filas y botones miden lo mismo,
+ * así la fila n empieza en n × alto. El alto se mide, no se apunta a mano.
  */
 
 const VENTANA_INICIAL: Ventana = { desde: 0, hasta: 40, huecoArriba: 0, huecoAbajo: 0 };
@@ -33,11 +23,7 @@ export interface PeticionDeFoco {
   vez: number;
 }
 
-/**
- * La barra fija de arriba tapa lo que el scroll de `focus()` deja pegado al
- * borde. Se mide la barra que de verdad se ve (escritorio o teléfono) en vez
- * de repetir su alto aquí.
- */
+/** Se mide la barra que se ve en vez de repetir su alto aquí. */
 function altoDeLaBarra(): number {
   let alto = 0;
   for (const barra of document.querySelectorAll<HTMLElement>("[data-nav-chrome]")) {
@@ -52,6 +38,7 @@ export function ListaSecciones({
   favoritos,
   caidos,
   sonandoId,
+  minuto,
   enfocar,
   onFocusCanal,
   onPlay,
@@ -63,6 +50,8 @@ export function ListaSecciones({
   favoritos: Set<number>;
   caidos: Set<number>;
   sonandoId: number | null;
+  /** El minuto en curso, 0 antes de montar. Ver `LineaDeDetalle`. */
+  minuto: number;
   enfocar: PeticionDeFoco | null;
   onFocusCanal: (canal: Channel) => void;
   onPlay: (canal: Channel) => void;
@@ -71,12 +60,7 @@ export function ListaSecciones({
   onVolver: () => void;
 }) {
   const contenedor = useRef<HTMLDivElement | null>(null);
-  /**
-   * Ancla de lo que mide dónde empieza la lista: va siempre justo antes del
-   * hueco de arriba y no depende de la ventana montada. Medir desde el propio
-   * contenedor era circular —su `top` ya incluye el hueco de la ventana
-   * anterior— y el error crecía con cada scroll hasta dejar la lista en blanco.
-   */
+  /** Ancla fuera de la ventana: medir desde el contenedor era circular y dejaba la lista en blanco. */
   const ancla = useRef<HTMLDivElement | null>(null);
   const [ventana, setVentana] = useState<Ventana>(VENTANA_INICIAL);
   const altoFila = useRef(0);
@@ -121,13 +105,7 @@ export function ListaSecciones({
     };
   }, [filas.length]);
 
-  /**
-   * Llevar el foco a una fila que quizá no está montada: primero se desplaza
-   * la ventana hasta su sitio (eso monta la fila) y en el render siguiente se
-   * enfoca. Hace falta al abrir o cerrar «Ver los N»: el botón pulsado
-   * desaparece, y un foco que cae en `<body>` deja el mando sin desde dónde
-   * moverse.
-   */
+  /** Enfocar una fila quizá no montada: primero se mueve la ventana y luego se enfoca. */
   const [objetivo, setObjetivo] = useState<PeticionDeFoco | null>(null);
   const [peticionVista, setPeticionVista] = useState<PeticionDeFoco | null>(null);
   if (enfocar !== peticionVista) {
@@ -189,6 +167,7 @@ export function ListaSecciones({
                   caido={caidos.has(fila.canal.id)}
                   sonando={sonandoId === fila.canal.id}
                   sinPais={fila.sinPais}
+                  minuto={minuto}
                   onFocus={onFocusCanal}
                   onPlay={onPlay}
                   onToggleFavorite={onToggleFavorite}

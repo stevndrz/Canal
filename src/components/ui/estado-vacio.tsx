@@ -2,17 +2,8 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { unir } from "./clases";
 
 /**
- * «Aquí no hay nada» o «algo salió mal», con una salida.
- *
- * Había seis estados vacíos distintos. Este pone las cuatro piezas siempre en
- * el mismo orden: icono, título, texto y acciones. Un estado vacío es lo que
- * se ve cuando algo va mal, que es justo cuando peor sienta que la app
- * parezca otra.
- *
- * Dos tallas:
- * - **seccion**: dentro de una vista, en el sitio de una lista vacía.
- * - **pantalla**: ocupa la ventana (404, error). Para esa, mejor
- *   `PantallaMensaje`, que además se encarga del mando.
+ * «Aquí no hay nada» con salida: icono, título, texto y acciones, siempre en ese orden.
+ * Para pantalla entera, mejor `PantallaMensaje`, que se ocupa del mando.
  */
 
 type EstadoVacioProps = Omit<HTMLAttributes<HTMLDivElement>, "title"> & {

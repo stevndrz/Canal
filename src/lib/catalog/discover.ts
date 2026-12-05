@@ -6,13 +6,8 @@ import { ANIMACION, IDIOMA_ANIME, SECCIONES, rutaDeTipo, type SeccionCatalogo } 
 import type { CatalogSection, MediaType, ResolvedCatalogItem } from "./types";
 
 /**
- * Filas del catálogo servidas por TMDB. El orden de `CATALOG_ROWS` es la
- * prioridad en pantalla, y manda una idea: **lo grande primero**. Encabezan
- * trending y popular GLOBAL, no una selección por idioma — con las filas de
- * español delante arriba solo salían producciones locales con pocos votos.
- *
- * El idioma no se pierde: `tmdbFetch` pide `language=es-MX` siempre, y las
- * filas en español siguen ahí, al final, garantizando audio de verdad.
+ * Filas de TMDB, lo grande primero: con las de español delante solo salían producciones
+ * con pocos votos. El audio se pide igual (`language=es-MX`).
  */
 
 /** Géneros de TMDB usados abajo (los nombres los devuelve la API en español). */
@@ -40,21 +35,13 @@ interface RowSpec {
   mediaType: MediaType;
   /** Id de género de la fila, para armar el enlace a su cuadrilla completa. */
   generoId?: number;
-  /**
-   * Géneros que se quitan de la fila después de pedirla. Hace falta en
-   * `/trending`, que no acepta `without_genres` como discover: ahí la única
-   * forma de sacar los programas de entrevistas es mirar los `genre_ids` que
-   * ya trae cada título.
-   */
+  /** Para `/trending`, que no acepta `without_genres`: se filtra por `genre_ids` al llegar. */
   sinGeneros?: readonly number[];
   /** De qué sección es la fila: decide a dónde lleva su título. */
   seccion?: SeccionCatalogo;
 }
 
-/**
- * `without_genres` para las filas de series que nadie pidió: noticias y
- * programas de entrevistas. Ver `GENEROS_FUERA_DE_FILAS_DE_SERIES`.
- */
+/** Sin noticias ni entrevistas en las filas de series. */
 const SIN_ENTREVISTAS = `without_genres=${GENEROS_FUERA_DE_FILAS_DE_SERIES.join(",")}`;
 
 /** Solo títulos con cierto respaldo de votos: evita rellenar con lo irrelevante. */
@@ -64,14 +51,7 @@ const TV_BASE = "sort_by=popularity.desc&vote_count.gte=100&include_adult=false"
 const ES_MOVIE_BASE = "sort_by=popularity.desc&vote_count.gte=50&include_adult=false";
 const ES_TV_BASE = "sort_by=popularity.desc&vote_count.gte=20&include_adult=false";
 
-/**
- * Base de discover por criterio y tipo.
- *
- * «Recientes» exige un piso de votos: por fecha pura TMDB devuelve montones de
- * títulos sin estrenar y sin datos que arruinan la cuadrícula. El de series usa
- * su propio campo de fecha (`first_air_date`), que el endpoint de TV no comparte
- * con el de películas.
- */
+/** «Recientes» con piso de votos: por fecha pura salen títulos sin estrenar y sin datos. */
 const ORDEN_BASES: Record<OrdenCatalogo, { movie: string; tv: string }> = {
   populares: { movie: MOVIE_BASE, tv: TV_BASE },
   top: {
@@ -84,10 +64,7 @@ const ORDEN_BASES: Record<OrdenCatalogo, { movie: string; tv: string }> = {
   },
 };
 
-/**
- * Las filas de Inicio: las dos cosas mezcladas, como siempre. Cada sección
- * tiene las suyas más abajo.
- */
+/** Las filas de Inicio, mezcladas; cada sección tiene las suyas abajo. */
 const CATALOG_ROWS: RowSpec[] = [
   // Lo primero que se ve: lo más taquillero y comentado del mundo esta semana.
   {
@@ -193,11 +170,7 @@ function soloAnime(...generos: number[]): string {
   return `with_genres=${[ANIMACION, ...generos].join(",")}&with_original_language=${IDIOMA_ANIME}`;
 }
 
-/**
- * Anime: sobre todo series. Pisos de votos más bajos que en Series: el anime
- * tiene menos votos en TMDB que una serie de Netflix y con los de siempre
- * salían filas cortas.
- */
+/** Anime con pisos de votos más bajos: en TMDB tiene menos votos y las filas salían cortas. */
 const ANIME_TV = "sort_by=popularity.desc&vote_count.gte=30&include_adult=false";
 const FILAS_ANIME: RowSpec[] = ([
   { title: "Anime popular", path: `/discover/tv?${soloAnime()}&${ANIME_TV}`, mediaType: "tv" },
@@ -243,10 +216,7 @@ const FILAS_POR_SECCION: Record<SeccionCatalogo, RowSpec[]> = {
   anime: FILAS_ANIME,
 };
 
-/**
- * A dónde lleva el título de una fila: la cuadrilla de su género en su
- * sección. En Anime se conserva el tipo, porque ahí hay series y películas.
- */
+/** La cuadrícula de su género en su sección; en Anime conserva el tipo. */
 export function enlaceDeFila(fila: Pick<RowSpec, "mediaType" | "generoId" | "seccion">): string {
   const params = new URLSearchParams();
   const ruta = fila.seccion === "anime" ? SECCIONES.anime.ruta : rutaDeTipo(fila.mediaType);
@@ -256,11 +226,7 @@ export function enlaceDeFila(fila: Pick<RowSpec, "mediaType" | "generoId" | "sec
   return cadena ? `${ruta}?${cadena}` : ruta;
 }
 
-/**
- * Prefijo de los ids que salen de TMDB, para que no puedan chocar con los
- * escritos a mano en catalog.json. La ficha reconstruye el tmdbId a partir de
- * aquí, así que ninguna tarjeta necesita estar dada de alta en el JSON.
- */
+/** Prefijo para no chocar con los ids escritos a mano en `catalog.json`. */
 const TMDB_ID_PREFIX = "tmdb-";
 
 function toCatalogId(tmdbId: number): string {
@@ -290,9 +256,7 @@ function toCatalogItem(entry: TmdbListEntry): ResolvedCatalogItem {
     // Las temporadas solo hacen falta en la ficha, y allí se piden aparte con
     // fetchTitle(). Pedirlas aquí costaría una petición por serie.
     seasons: [],
-    // Una fila del catálogo trae lo justo para pintar una tarjeta. El reparto,
-    // los géneros y la duración solo se piden al abrir la ficha: hacerlo aquí
-    // serían veinte peticiones más por cada fila que se enseña.
+    // Solo lo de la tarjeta: reparto, géneros y duración al abrir la ficha.
     tagline: "",
     duracion: null,
     generos: [],
@@ -306,11 +270,7 @@ function toCatalogItem(entry: TmdbListEntry): ResolvedCatalogItem {
   };
 }
 
-/**
- * Todas las filas, en paralelo: una petición por fila y cada una cacheada un
- * día. Las que vengan vacías (sin clave, o TMDB caído) se descartan en vez de
- * dejar un hueco con título y nada debajo.
- */
+/** En paralelo, cacheadas un día; las vacías se descartan en vez de dejar un título sin nada. */
 export async function fetchCatalogRows(seccion?: SeccionCatalogo): Promise<CatalogSection[]> {
   const filas = seccion ? FILAS_POR_SECCION[seccion] : CATALOG_ROWS;
   const [rows, latino] = await Promise.all([
@@ -326,18 +286,12 @@ export async function fetchCatalogRows(seccion?: SeccionCatalogo): Promise<Catal
     filaEnLatino(seccion),
   ]);
   const llenas: CatalogSection[] = rows.filter((row) => row.items.length > 0);
-  // Segunda, detrás de Tendencias: es lo nuevo que de verdad se oye en
-  // latino, y lo que más se busca en casa. Sin `href`: no hay cuadrilla
-  // «todas las de Vimeus» a la que llevar.
+  // Segunda, tras Tendencias: lo nuevo en latino es lo más buscado en casa.
   if (latino.items.length > 0) llenas.splice(Math.min(1, llenas.length), 0, latino);
   return llenas;
 }
 
-/**
- * «Recién llegadas en latino»: lo último que añadió Vimeus (su API, ver
- * `vimeus.ts`). En Inicio, películas; en Series, series; en Anime, anime. Sin
- * `VIMEUS_API_KEY` sale vacía y no se pinta.
- */
+/** Lo último que añadió Vimeus. Sin `VIMEUS_API_KEY` sale vacía y no se pinta. */
 async function filaEnLatino(seccion?: SeccionCatalogo): Promise<CatalogSection> {
   const tipo = seccion === "series" ? "series" : seccion === "anime" ? "animes" : "movies";
   const titulo = seccion === "series" ? "Series recién llegadas en latino" : seccion === "anime" ? "Anime recién llegado en latino" : "Recién llegadas en latino";
@@ -351,13 +305,7 @@ function sinGeneros(entradas: TmdbListEntry[], fuera?: readonly number[]): TmdbL
   return entradas.filter((entrada) => !entrada.generoIds.some((id) => fuera.includes(id)));
 }
 
-/**
- * Catálogo filtrado por tipo y/o género.
- *
- * Con "todo" se piden películas y series a la vez y se intercalan por orden de
- * popularidad, para que la rejilla no salga con todas las películas primero y
- * las series enterradas al final.
- */
+/** Con "todo", películas y series intercaladas por popularidad, no unas tras otras. */
 export interface PaginaCatalogo {
   items: ResolvedCatalogItem[];
   pagina: number;
@@ -371,11 +319,7 @@ export async function fetchFiltered(
   generoId: number | null,
   /** Ids válidos en cada tipo; los conjuntos de TMDB no coinciden. */
   generosValidos?: { movie: Set<number>; tv: Set<number> },
-  /**
-   * Página pedida. Nada se guarda: cada página se trae de TMDB cuando alguien
-   * navega a ella y se descarta al salir. El catálogo entero son cientos de
-   * miles de fichas, y almacenarlas obligaría a mantenerlas al día.
-   */
+  /** Cada página se pide al visitarla y no se guarda: son cientos de miles de fichas. */
   pagina = 1,
   /** Criterio de orden; por defecto el de siempre, popularidad. */
   orden: OrdenCatalogo = "populares",
@@ -384,16 +328,9 @@ export async function fetchFiltered(
   /** Solo animación japonesa: la sección Anime. Ver `secciones.ts`. */
   anime = false
 ): Promise<PaginaCatalogo> {
-  /**
-   * El género solo se manda al tipo donde existe. Sin esto, pedir "Terror" en
-   * series devuelve cero: TMDB acepta la consulta pero ese id no pertenece a su
-   * lista de series, así que no encaja con nada y el resultado sale vacío sin
-   * ninguna pista de por qué.
-   */
+  /** El género solo al tipo donde existe: si no, TMDB devuelve cero sin explicación. */
   const generoPara = (mediaType: MediaType) => {
-    // Sin género elegido, las series no se llenan de noticias ni de late
-    // shows (ver `SIN_ENTREVISTAS`). Con un género elegido se respeta lo
-    // pedido, también si es «Noticias».
+    // Sin género elegido, las series sin noticias ni late shows; con uno, se respeta.
     if (generoId && generosValidos && !generosValidos[mediaType].has(generoId)) return null;
     // En Anime el género se suma a Animación (coma = «y» en TMDB), nunca la
     // sustituye: «Comedia» ahí es comedia de anime, no cualquier comedia.
@@ -452,11 +389,7 @@ export async function searchCatalog(query: string): Promise<ResolvedCatalogItem[
   return entradas ? entradas.map(toCatalogItem) : null;
 }
 
-/**
- * «También te puede interesar», al final de una ficha. Reusa `toCatalogItem`
- * —el mismo mapeo que arma las filas curadas— para no duplicar qué campos
- * hacen falta para pintar una tarjeta.
- */
+/** Reusa `toCatalogItem` para no duplicar qué hace falta para una tarjeta. */
 export async function fetchSimilar(mediaType: MediaType, tmdbId: number): Promise<ResolvedCatalogItem[]> {
   return (await fetchRecommendations(mediaType, tmdbId)).map(toCatalogItem);
 }

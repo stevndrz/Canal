@@ -1505,10 +1505,6 @@ html[data-pantalla="tv"] .player-fallo .player-btn svg {
 }
 
 @media (max-width: 640px) {
-  .atv-btn.is-opcional {
-    display: none;
-  }
-
   .atv-volumen-riel {
     display: none;
   }
@@ -1517,9 +1513,14 @@ html[data-pantalla="tv"] .player-fallo .player-btn svg {
     font-size: var(--texto-xs);
   }
 
+  /* Centrado en el hueco que deja la barra de abajo (88px en el teléfono), no
+     en el vídeo entero: en un iPhone SE el vídeo mide 158px de alto, la
+     barra va en una capa encima y el riel cruzaba el botón por la mitad. El
+     toque se lo llevaba el riel y «Reproducir» no respondía. */
   .atv-play-central {
-    width: 68px;
-    height: 68px;
+    bottom: 88px;
+    width: 56px;
+    height: 56px;
   }
 
   /* La fila entera cabe en el ancho del teléfono: objetivos de 36px y
@@ -1543,14 +1544,35 @@ html[data-pantalla="tv"] .player-fallo .player-btn svg {
     margin-inline: 2px;
   }
 
+  /* El tiempo, encima del riel y a la derecha: en la fila de botones no
+     cabía («0:56 / 1:35:50» son 110px) y se montaba sobre el volumen mientras
+     «pantalla completa» se salía por el borde. */
+  .atv-fila {
+    position: relative;
+  }
+
   .atv-tiempo {
-    padding: 0 4px;
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 22px);
+    padding: 0;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  }
+
+  /* El volumen de un teléfono son sus botones. */
+  .atv-volumen {
+    display: none;
+  }
+
+  /* Lo de la derecha no se encoge ni se corta: si algo falta, que no sea
+     pantalla completa. */
+  .atv-grupo.is-derecha {
+    flex-shrink: 0;
   }
 }
 
 @media (max-width: 380px) {
-  .atv-btn.is-velocidad,
-  .atv-tiempo-dur {
+  .atv-btn.is-velocidad {
     display: none;
   }
 }
@@ -3102,32 +3124,6 @@ html[data-pantalla="tv"] .player-fallo .player-btn svg {
   padding: clamp(16px, 2.4vh, 30px) clamp(16px, 3vw, 48px) 0;
 }
 
-.esqueleto-titulo-grande {
-  width: clamp(200px, 20vw, 330px);
-  height: clamp(28px, 2.6vw, 50px);
-  border-radius: 10px;
-}
-
-.esqueleto-buscador {
-  width: min(576px, 100%);
-  height: clamp(44px, 3.6vw, 58px);
-  margin: clamp(14px, 2vh, 26px) auto 0;
-  border-radius: 999px;
-}
-
-.esqueleto-pildoras {
-  display: grid;
-  grid-auto-flow: column;
-  justify-content: center;
-  gap: 10px;
-  margin-top: clamp(14px, 2vh, 26px);
-}
-
-.esqueleto-pildoras > span {
-  height: 44px;
-  border-radius: 999px;
-}
-
 .esqueleto-riel {
   margin-top: clamp(20px, 3.4vh, 40px);
 }
@@ -3148,9 +3144,6 @@ html[data-pantalla="tv"] .player-fallo .player-btn svg {
 .esqueleto-destinos > span,
 .esqueleto-reloj,
 .esqueleto-titulo,
-.esqueleto-titulo-grande,
-.esqueleto-buscador,
-.esqueleto-pildoras > span,
 .esqueleto-tarjeta,
 .esqueleto-cartel {
   background: var(--bg-elevated, #1c1c1f);
@@ -3459,169 +3452,331 @@ body {
   color: var(--text, #f5f5f7);
 }
 
-.livetv-acerca-nota {
-  margin: 0;
-  font-size: var(--texto-2xs);
-  color: var(--soft, rgba(245, 245, 247, 0.56));
-}
-
-/* ── La guía de canales del reproductor ──────────────────────────────
-   Asoma por abajo sobre el vídeo, así que su fondo tiene que apoyar el texto
-   sin tapar la imagen: degradado, no panel opaco. */
-.guia {
+/* ── La guía del reproductor, como la de una caja de cable ───────────
+   Canales en filas, horas en columnas y el detalle de lo elegido abajo
+   (`guia-interactiva.tsx`). Se abre ENCIMA del vídeo en reproducción: fondo
+   en degradado casi opaco y SIN `backdrop-filter`, que obligaría a desenfocar
+   una imagen que cambia 30 veces por segundo. Sin `gap` en flex (las teles con
+   Chromium < 84 lo ignoran): márgenes, o rejilla, que sí lo tiene. */
+.guia-tv {
+  --canal-ancho: clamp(170px, 18vw, 320px);
+  --fila-alto: clamp(46px, 6.6vh, 74px);
   position: absolute;
   inset: auto 0 0;
-  /* Entre el velo de los controles (25) y su capa (30): por debajo del velo,
-     el degradado oscuro de abajo apagaba la guía entera mientras se veían los
-     controles. La capa sigue encima, pero con la guía abierta solo enseña la
-     fila de arriba y no recibe toques fuera de sus botones. */
+  /* Entre el velo (25) y la capa de controles (30). Ver `--capa-video-guia`. */
   z-index: var(--capa-video-guia);
-  /* Abajo ya no hay barra que esquivar: los controles subieron al centro y
-     arriba (ver `controles-vivo.tsx`). Solo el margen seguro del televisor. */
-  padding: clamp(16px, 2.4vh, 28px) 0 clamp(28px, 5vh, 64px);
-  /* Degradado opaco, SIN `backdrop-filter`.
-     Este panel se abre ENCIMA del vídeo en reproducción, que es el peor sitio
-     posible para un desenfoque de fondo: obliga a copiar y desenfocar una
-     imagen que cambia 25-30 veces por segundo. El degradado ya oscurece lo que
-     hay detrás, que es para lo que estaba. */
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.97) 30%, rgba(0, 0, 0, 0.82) 70%, transparent);
+  padding: clamp(40px, 9vh, 120px) var(--margen) clamp(18px, 4vh, 48px);
+  background: linear-gradient(
+    0deg,
+    rgba(var(--fondo-rgb), 0.97) 0%,
+    rgba(var(--fondo-rgb), 0.94) 78%,
+    rgba(var(--fondo-rgb), 0) 100%
+  );
+  color: var(--tinta-1);
   animation: cc-entrar 220ms var(--ease, ease) both;
 }
 
-.guia-cabecera {
-  display: flex;
+.guia-tv-cabecera {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: clamp(10px, 1.4vh, 16px);
-  font-size: var(--texto-xs);
+  column-gap: 16px;
+  margin-bottom: clamp(8px, 1.2vh, 14px);
+}
+
+.guia-tv-cabecera h2 {
+  margin: 0;
+  font-size: var(--texto-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.guia-tv-dia {
+  font-size: var(--texto-sm);
   color: var(--tinta-3);
 }
 
-.guia-tira {
+/* «Jue, 12/11»: solo la fecha. En el contenedor ponía «Mis Canales Y…». */
+.guia-tv-fecha {
+  text-transform: capitalize;
+}
+
+.guia-tv-dia b {
+  font-weight: 600;
+  color: var(--tinta-1);
+}
+
+.guia-tv-reloj {
+  font-size: var(--texto-sm);
+  font-weight: 600;
+  color: var(--tinta-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.guia-tv-horas {
   display: flex;
-  gap: clamp(10px, 1vw, 16px);
-  overflow-x: auto;
-  padding: 6px 0 10px;
-  scroll-snap-type: x proximity;
+  margin-bottom: 6px;
 }
 
-/* La cabecera y la tira arrancaban en x = 0, y un televisor recorta hasta un
-   5% de cada borde (*overscan*): el primer canal y «4.816 canales» quedaban
-   medio fuera. El mismo margen que el resto de la app, que a 1920 ronda ese
-   5%. La tira lo lleva por dentro para que al recorrer los canales sigan
-   pasando de borde a borde. */
-.guia-cabecera,
-.guia-tira {
-  padding-left: var(--margen);
-  padding-right: var(--margen);
+.guia-tv-esquina {
+  flex: none;
+  width: var(--canal-ancho);
 }
 
-.guia-tira {
-  scroll-padding-inline: var(--margen);
-}
-
-.guia-canal {
-  flex: 0 0 clamp(140px, 13vw, 200px);
-  width: clamp(140px, 13vw, 200px);
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  scroll-snap-align: center;
-}
-
-.guia-canal-arte {
+.guia-tv-columnas {
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radio-tarjeta);
-  overflow: hidden;
-  background: linear-gradient(145deg, var(--arte-desde), var(--arte-hasta));
-  /* Solo crece animado; el anillo aparece en seco (animar `box-shadow`
-     repinta en cada fotograma, y esto va encima del vídeo). */
-  transition: transform var(--dur-media) var(--ease);
+  display: flex;
+  flex: 1;
+  min-width: 0;
 }
 
-.guia-canal-arte img {
-  max-width: 68%;
-  max-height: 68%;
+.guia-tv-columnas span {
+  flex: none;
+  padding-left: 10px;
+  border-left: 1px solid var(--borde);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dónde va la emisión: una raya roja, el mismo rojo de EN VIVO. */
+.guia-tv-ahora {
+  position: absolute;
+  top: -2px;
+  bottom: -6px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: var(--radio-pill);
+  background: var(--vivo);
+}
+
+.guia-tv-fila {
+  display: flex;
+  height: var(--fila-alto);
+}
+
+.guia-tv-fila + .guia-tv-fila {
+  margin-top: 4px;
+}
+
+.guia-tv-canal {
+  display: grid;
+  grid-template-columns: 2.6em 2.4em minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  flex: none;
+  width: var(--canal-ancho);
+  height: 100%;
+  margin-right: 2px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radio-sm) 0 0 var(--radio-sm);
+  background: var(--superficie-1);
+  color: var(--tinta-2);
+  font-size: var(--texto-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.guia-tv-canal em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta-3);
+}
+
+.guia-tv-canal img,
+.guia-tv-canal b {
+  width: 100%;
+  height: 1.9em;
   object-fit: contain;
 }
 
-.guia-canal-arte b {
-  font-size: var(--texto-xl);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+.guia-tv-canal b {
+  display: grid;
+  place-items: center;
+  font-size: var(--texto-xs);
   color: var(--tinta-3);
 }
 
-.guia-canal-arte em {
-  position: absolute;
-  top: 6px;
-  left: 8px;
-  font-style: normal;
-  font-size: var(--texto-2xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--tinta-2);
-}
-
-.guia-canal p {
-  margin: 0;
-  font-size: var(--texto-xs);
-  font-weight: 500;
-  color: var(--tinta-2);
+.guia-tv-canal span {
   overflow: hidden;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* El ENFOCADO: el realce de las tarjetas del resto de la app, crecer y
-   rodearse de blanco. Es solo del foco (y del ratón encima). */
-.guia-canal:hover .guia-canal-arte,
-.guia-canal:focus-visible .guia-canal-arte,
-[data-input="dpad"] .guia-canal:focus .guia-canal-arte {
-  transform: scale(var(--foco-escala));
-  box-shadow: var(--foco-borde), var(--foco-sombra);
-}
-
-/* El ELEGIDO, el canal que suena: una marca, no el anillo. Antes llevaba el
-   mismo realce que el foco, y con el mando sobre otro canal había dos piezas
-   «enfocadas» a la vez: desde el sofá no se sabía cuál era cuál. Ahora lleva
-   la etiqueta «Viendo» en rojo de directo y un filo fino, que se distinguen
-   del anillo blanco incluso cuando coinciden (foco sobre el que suena). */
-.guia-canal.is-active .guia-canal-arte {
-  box-shadow: inset 0 0 0 2px var(--vivo);
-}
-
-/* Foco sobre el que suena: el anillo del foco Y la marca, los dos. */
-.guia-canal.is-active:hover .guia-canal-arte,
-.guia-canal.is-active:focus-visible .guia-canal-arte,
-[data-input="dpad"] .guia-canal.is-active:focus .guia-canal-arte {
-  box-shadow: var(--foco-borde), var(--foco-sombra), inset 0 0 0 2px var(--vivo);
-}
-
-.guia-canal-ahora {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  padding: 0.2em 0.55em;
-  border-radius: var(--radio-sm);
-  background: var(--vivo);
-  color: var(--vivo-tinta);
-  font-size: var(--texto-2xs);
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.guia-canal.is-active p,
-.guia-canal:hover p {
+.guia-tv-fila.is-foco .guia-tv-canal {
+  background: var(--superficie-3);
   color: var(--tinta-1);
+}
+
+/* El que suena: punto rojo delante del nombre, como en Casa. */
+.guia-tv-fila.is-sonando .guia-tv-canal span::before {
+  content: "";
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.4em;
+  border-radius: var(--radio-pill);
+  background: var(--vivo);
+  vertical-align: 0.1em;
+}
+
+.guia-tv-programas {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0 var(--radio-sm) var(--radio-sm) 0;
+}
+
+.guia-tv-programa {
+  flex: none;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-left: 2px solid var(--fondo);
+  background: var(--superficie-1);
+  color: var(--tinta-2);
+  font-size: var(--texto-sm);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.guia-tv-programa:first-child {
+  border-left: 0;
+}
+
+.guia-tv-programa.is-ahora {
+  background: var(--superficie-2);
+  color: var(--tinta-1);
+}
+
+.guia-tv-programa.is-hueco {
+  color: var(--tinta-3);
+}
+
+/* Empezó antes de la franja: «‹ Alguien como tú», como en el cable. */
+.guia-tv-programa.is-cortado::before {
+  content: "‹ ";
+  color: var(--tinta-3);
+}
+
+.guia-tv-fila.is-foco .guia-tv-programa {
+  background: var(--superficie-3);
+}
+
+/* Lo elegido: blanco lleno, lo único que se lee a tres metros sin buscar. */
+.guia-tv-fila .guia-tv-programa.is-elegido {
+  background: var(--acento);
+  color: var(--acento-tinta);
+  font-weight: 600;
+}
+
+.guia-tv-programa.is-elegido.is-cortado::before {
+  color: inherit;
+}
+
+.guia-tv-cargando {
+  height: 100%;
+  background: var(--superficie-1);
+  opacity: 0.6;
+}
+
+.guia-tv-detalle {
+  min-height: calc(var(--texto-lg) * 3.4);
+  margin-top: clamp(10px, 1.8vh, 20px);
+}
+
+.guia-tv-detalle-titulo {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--texto-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guia-tv-detalle-meta {
+  margin: 4px 0 0;
+  font-size: var(--texto-sm);
+  color: var(--tinta-2);
+}
+
+.guia-tv-detalle-meta span + span::before {
+  content: " · ";
+  color: var(--tinta-3);
+}
+
+.guia-tv-barra {
+  display: block;
+  width: min(420px, 40%);
+  height: 4px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: var(--radio-pill);
+  background: var(--relleno);
+}
+
+.guia-tv-barra i {
+  display: block;
+  height: 100%;
+  background: var(--tinta-1);
+}
+
+.guia-tv-pistas {
+  margin: 10px 0 0;
+  font-size: var(--texto-xs);
+  color: var(--tinta-3);
+}
+
+/* Teléfono: una hora, cinco filas, y el canal solo con número y logo. */
+@media (max-width: 680px) {
+  .guia-tv {
+    --canal-ancho: 92px;
+    --fila-alto: 52px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .guia-tv-canal {
+    grid-template-columns: 1.8em minmax(0, 1fr);
+    column-gap: 6px;
+    padding: 0 8px;
+  }
+
+  .guia-tv-canal span {
+    display: none;
+  }
+
+  .guia-tv-pistas {
+    display: none;
+  }
+}
+
+/* Teléfono en horizontal: arriba están Salir y el sonido del reproductor, y
+   la cabecera de la guía caía debajo de ellos. Se quita (la hora ya la dice la
+   rejilla) y se deja hueco para esos botones. */
+@media (max-height: 520px) {
+  .guia-tv {
+    padding-top: 76px;
+    padding-bottom: 12px;
+  }
+
+  .guia-tv-cabecera,
+  .guia-tv-pistas {
+    display: none;
+  }
+
+  .guia-tv-detalle {
+    min-height: 0;
+    margin-top: 8px;
+  }
 }
 
 /* ── Ajustes ─────────────────────────────────────────────────────────
@@ -3631,6 +3786,26 @@ body {
    Ajustes del iPhone: grupos con rótulo, filas separadas por una línea. */
 .ajustes-columna > * + * {
   margin-top: clamp(24px, 3.6vh, 40px);
+}
+
+/* PC ancho: los cuatro grupos en dos columnas. En una sola, de 880px pegada a
+   la izquierda, media pantalla de 1440 quedaba vacía y había que bajar para
+   llegar a «Canales» y «Avanzado». Columnas CSS y no rejilla: cada grupo mide
+   distinto y así no quedan huecos. La tele no: con el mando, una sola lista
+   que se recorre arriba y abajo es lo más fácil. */
+@media (min-width: 1320px) {
+  :root:not([data-pantalla="tv"]) .ui-contenedor.ajustes[data-ancho="lectura"] {
+    max-width: calc(2 * 760px + 48px + 2 * var(--margen));
+  }
+
+  :root:not([data-pantalla="tv"]) .ajustes-columna {
+    columns: 2;
+    column-gap: 48px;
+  }
+
+  :root:not([data-pantalla="tv"]) .ajustes-columna > * {
+    break-inside: avoid;
+  }
 }
 
 .ajustes-lista {
@@ -3791,6 +3966,156 @@ body {
   }
 }
 
+/* ── Canales: el directo en franja ───────────────────────────────────
+   En Inicio la señal es la portada. En Canales lo que se viene a usar es la
+   lista, y con el reproductor de Inicio (16:9 casi a todo el alto) no se veía
+   ni una fila sin bajar, ni en PC ni en iPhone. Aquí el vídeo encoge a una
+   miniatura con el rótulo y los mandos al lado, como el «ahora suena» de una
+   app de música.
+
+   Solo CSS y sobre el mismo `LiveCard`: moverlo a otra parte del árbol lo
+   desmontaría al pasar de Inicio a Canales, y la señal volvería a sintonizar.
+   El logo del rótulo sobra: el canal se está viendo justo al lado. */
+.live-slot.is-franja .vivo-logo {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .live-slot.is-franja {
+    padding-top: calc(var(--topbar-h) + 20px);
+  }
+
+  .live-slot.is-franja .live-card-marco {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .live-slot.is-franja .live-card-video {
+    flex: 0 0 auto;
+    width: clamp(280px, 26vw, 480px);
+  }
+
+  /* Al lado y no encima del vídeo: en una miniatura, el rótulo sobre la
+     imagen la taparía entera. */
+  .live-slot.is-franja .live-card-pie {
+    position: static;
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    margin: 0 0 0 clamp(16px, 1.8vw, 32px);
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    pointer-events: auto;
+  }
+
+  .live-slot.is-franja .live-card-pie .vivo-info {
+    text-shadow: none;
+  }
+
+  .live-slot.is-franja .live-card-pie .player-bar {
+    flex-shrink: 0;
+    margin: 0 0 0 16px;
+  }
+}
+
+/* Con el directo en imagen en imagen y otra pestaña delante: la tarjeta sigue
+   montada para que la ventanita no se cierre, pero no se ve ni ocupa sitio.
+   Sin `display: none`, que en algunos navegadores para el vídeo. */
+.live-slot.is-flotando {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Teléfono: mini reproductor, como el de YouTube al bajar a los comentarios.
+   De borde a borde el vídeo medía 390×219 y, con el rótulo y los mandos
+   debajo, llegaba a la barra de abajo: no se veía ni un canal. Anterior y
+   siguiente sobran con la lista justo debajo; el silencio no, que en el
+   iPhone la señal arranca muda. Doble toque o «Pantalla completa» la agranda. */
+@media (max-width: 680px) and (orientation: portrait) {
+  .live-slot.is-franja {
+    padding-top: calc(var(--topbar-h) + 10px);
+  }
+
+  .live-slot.is-franja .live-card {
+    padding: 0 var(--margen);
+    margin-bottom: 16px;
+  }
+
+  .live-slot.is-franja .live-card-marco {
+    display: flex;
+    align-items: center;
+  }
+
+  .live-slot.is-franja .live-card-video {
+    flex: 0 0 42%;
+    border-radius: var(--radio-tarjeta);
+    box-shadow: 0 0 0 1px var(--borde-sutil);
+  }
+
+  .live-slot.is-franja .live-card-pie {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 0 0 12px;
+    padding-inline: 0;
+  }
+
+  /* `wrap`: con «Botones grandes» (52px) no caben en una fila, y partida en
+     dos se usa; salida de la pantalla, no. */
+  .live-slot.is-franja .live-card-pie .player-bar {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    margin-top: 4px;
+    padding: 0;
+  }
+
+  .live-slot.is-franja .player-btn.is-transport {
+    display: none;
+  }
+
+  .live-slot.is-franja .player-bar-extras {
+    gap: 2px;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  /* Los cuatro a 44 (el mínimo para el dedo) y no a 48: así caben en una
+     fila junto a la miniatura. */
+  .live-slot.is-franja .player-bar:not(.is-big) .player-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .live-slot.is-franja .vivo-linea {
+    margin-bottom: 2px;
+  }
+
+  .live-slot.is-franja .vivo-nombre {
+    font-size: var(--texto-base);
+  }
+
+  .live-slot.is-franja .vivo-programa {
+    font-size: var(--texto-xs);
+  }
+}
+
+/* Cuatro mandos de 44px (el mínimo para el dedo) junto a la miniatura: en un
+   teléfono de 320px no cabían y «Pantalla completa» se salía de la pantalla.
+   Ahí la miniatura cede ancho. */
+@media (max-width: 360px) and (orientation: portrait) {
+  .live-slot.is-franja .live-card-video {
+    flex-basis: 28%;
+  }
+}
+
 /* ── Mi enlace ───────────────────────────────────────────────────────
    La tercera vía de reproducción. Hecha con las primitivas: el margen lo pone
    `ContenedorVista`, los campos son `Campo`, «Añadir» es `Boton` primario y
@@ -3817,19 +4142,11 @@ body {
   margin-bottom: 18px;
 }
 
-.fuente-reproductor {
-  margin: clamp(20px, 3vh, 36px) 0 clamp(28px, 4.5vh, 56px);
-}
-
 .fuente-marco.is-cargando {
   aspect-ratio: 16 / 9;
   width: 100%;
   border-radius: var(--radio-panel);
   background: linear-gradient(135deg, var(--arte-desde), var(--arte-hasta));
-}
-
-.fuente-guardados {
-  margin-top: clamp(28px, 4.5vh, 56px);
 }
 
 /* Lista agrupada, como la de Ajustes. Sin `overflow: hidden`: recortaría el
@@ -4045,14 +4362,6 @@ body {
   color: var(--text, #ededed);
 }
 
-/* El encabezado de Cine y series vive DENTRO de la caja del buscador, que ya
-   pone sus propios márgenes laterales: sin esto heredaría el `padding` de
-   `.section-heading`, pensado para encabezados a sangre, y quedaría desalineado
-   con el buscador que tiene justo debajo. */
-.catalogo-encabezado {
-  padding: 0 0 clamp(4px, 0.8vh, 10px);
-}
-
 /* ── Canales que han dejado de responder ─────────────────────────────────
    Se apagan y se etiquetan, pero siguen enteros y pulsables: la lista IPTV
    resucita canales continuamente, y esconderlos en silencio ya fue un error
@@ -4123,11 +4432,7 @@ body {
   margin-right: clamp(10px, 1vw, 20px);
 }
 
-/* Píldoras del catálogo y de Canales. */
-[data-sin-gap] .livetv-cats > *:not(:last-child) {
-  margin-bottom: 6px;
-}
-
+/* Píldoras del catálogo. */
 [data-sin-gap] .catalogo-chip:not(:last-child) {
   margin-right: 8px;
 }
@@ -4159,8 +4464,8 @@ body {
 /* ═══ Casa ═══════════════════════════════════════════════════════════════
    Los canales que se ven de cajón. NO es un riel, y por eso no comparte nada
    con `.rail`: un riel dice «hay más si sigues» —flechas, scroll, tarjetas
-   pegadas al margen izquierdo esperando compañía— y aquí son tres, siempre los
-   mismos, y no va a haber un cuarto.
+   pegadas al margen izquierdo esperando compañía— y aquí son unos pocos
+   (`canalesDeCasa`: hoy, cuatro), siempre los mismos.
 
    Centrados y grandes porque es lo primero que se ve al abrir y lo que se pide
    en voz alta desde el sofá: «pon el tres». */
@@ -4233,8 +4538,8 @@ body {
   vertical-align: 0.12em;
 }
 
-/* El logo, con sitio de sobra: son los tres canales que hay que reconocer de
-   un vistazo desde tres metros. */
+/* El logo, con sitio de sobra: son los canales que hay que reconocer de un
+   vistazo desde tres metros. */
 .casa-arte {
   display: grid;
   place-items: center;
@@ -4276,16 +4581,47 @@ body {
   color: var(--soft, rgba(245, 245, 247, 0.56));
 }
 
-/* En vertical no caben tres de ese ancho: se reparten el sitio que haya. */
+/* En vertical no caben de ese ancho: se reparten el sitio que haya, todas
+   en una fila. `--casa-n` lo pone `fila-casa.tsx` con cuántas son; con un
+   `repeat(3…)` fijo, la cuarta (TN23) bajaba sola a otra fila. */
 @media (max-width: 680px) {
   .casa-fila {
     grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--casa-n, 3), minmax(0, 1fr));
     gap: 8px;
   }
 
   .casa-boton {
     width: auto;
+  }
+}
+
+
+/* Lo que dan ahora, debajo del número: una línea, cortada si no cabe. Las
+   tarjetas se alinean arriba (`align-items: start`): con una sin programa y
+   otra con él, centradas bailaban a alturas distintas. */
+.casa .casa-fila {
+  align-items: start;
+}
+
+.casa-programa {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: var(--texto-xs);
+  color: var(--tinta-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.casa-hasta {
+  color: var(--tinta-3);
+}
+
+/* En el teléfono no cabe la hora: queda el título. */
+@media (max-width: 680px) {
+  .casa-hasta {
+    display: none;
   }
 }
 
@@ -4599,8 +4935,7 @@ body {
 /* El rojo del directo con su tinta: un rótulo de 12px en negrita y
    mayúsculas, que es texto grande en la práctica y se lee como marca antes
    que como palabra. */
-.vivo-pildora.is-vivo,
-.vivo-pildora.is-emitiendo {
+.vivo-pildora.is-vivo {
   background: var(--vivo);
   color: var(--vivo-tinta);
 }
@@ -5105,23 +5440,6 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   }
 }
 
-/* La guía: el canal que suena, en blanco y con el punto rojo del directo.
-   La regla general de `.guia-canal p` lo dejaba en gris, igual que los demás. */
-.guia .guia-canal.is-active p:first-of-type {
-  color: var(--tinta-1);
-  font-weight: 600;
-}
-
-.guia .guia-canal.is-active p:first-of-type::before {
-  content: "";
-  display: inline-block;
-  width: 0.5em;
-  height: 0.5em;
-  margin-right: 0.4em;
-  border-radius: var(--radio-pill);
-  background: var(--vivo);
-  vertical-align: 0.1em;
-}
 
 /* ═══ La tele, sin desenfoques ══════════════════════════════════════════
    Medido (Chromium con la CPU a 6×, bajando por Cine y series con el mando):
@@ -5334,10 +5652,28 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   font-size: clamp(28px, 3.6vw, 56px);
 }
 
+/* El arte solo tiñe la parte de arriba. A toda página y oscurecido dejaba
+   la pantalla de un marrón sucio, distinto con cada película. */
+.cine-portada.con-teatro .cine-portada-velo {
+  background: linear-gradient(
+    180deg,
+    rgba(var(--fondo-rgb), 0.35) 0%,
+    rgba(var(--fondo-rgb), 0.82) 38%,
+    var(--fondo) 62%
+  );
+}
+
 .cine-portada.con-teatro .cine-portada-fondo {
-  filter: blur(40px) brightness(0.55);
+  filter: blur(56px) saturate(1.25);
+  opacity: 0.5;
   transform: scale(1.1);
   animation: cine-fondo-entra 900ms var(--ease) both;
+}
+
+/* Con el estante encima, el reproductor cede su alto: todo —qué hay, cuál
+   está elegida y el botón de empezar— cabe en una pantalla sin bajar. */
+.cine-portada.con-teatro.con-estante {
+  --cine-ancho: min(1180px, max(420px, calc((100svh - var(--topbar-h) - 560px) * 16 / 9)));
 }
 
 .cine-teatro {
@@ -5367,6 +5703,13 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   --cine-ancho: min(1500px, max(420px, calc((100svh - var(--topbar-h) - 360px) * 16 / 9)));
 }
 
+:root[data-pantalla="tv"] .cine-portada.con-teatro.con-estante {
+  /* 730 y no 620: las tarjetas del estante llevan una línea más (duración o
+     «Iban por…») y, con 620, el botón principal quedaba 23 px bajo el borde.
+     El resto es margen para el recorte de imagen de las teles. */
+  --cine-ancho: min(1500px, max(420px, calc((100svh - var(--topbar-h) - 730px) * 16 / 9)));
+}
+
 :root[data-pantalla="tv"] .cine-halo,
 .cine-teatro.is-inmersivo .cine-halo {
   display: none;
@@ -5382,15 +5725,55 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   background: #000;
 }
 
+/* Con `isolation: isolate`, la portada es una capa propia y el reproductor
+   (z 65) solo competía dentro de ella: la barra (z 60, fuera) se quedaba
+   encima, y en la tele el logo pisaba la píldora «Juntos». Mientras dura el
+   inmersivo, la portada suelta su capa; lo que hay detrás queda tapado. */
+.cine-portada.con-inmersivo {
+  isolation: auto;
+}
+
 .cine-teatro.is-inmersivo > .atv {
   box-shadow: none;
 }
 
 /* ── Presencia ─────────────────────────────────────────────────────── */
+/* La fila de la sala: quién está (y cómo) y, a su lado, el código. */
+.cine-sala {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+
+.cine-sala-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-pill);
+  background: var(--relleno-sutil);
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--tinta-3);
+}
+
+.cine-codigo {
+  font-size: var(--texto-md);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.18em;
+  color: var(--tinta-1);
+}
+
 .cine-presencia {
   display: flex;
   flex-wrap: wrap;
-  gap: clamp(14px, 2vw, 28px);
+  gap: 10px 22px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -5398,44 +5781,68 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
 
 .cine-persona {
   display: flex;
-  flex-direction: column;
+  min-width: 0;
   align-items: center;
-  gap: 8px;
-  max-width: 96px;
-  font-size: var(--texto-2xs);
-  font-weight: 600;
+  gap: 10px;
   color: var(--tinta-3);
   transition: color 500ms var(--ease);
 }
 
+.cine-persona-texto {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
 .cine-persona-nombre {
-  max-width: 100%;
+  max-width: 11em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--texto-sm);
+  font-weight: 600;
+}
+
+.cine-persona-estado {
+  font-size: var(--texto-2xs);
+  font-weight: 500;
+  color: var(--tinta-4);
 }
 
 .cine-persona-circulo {
+  position: relative;
   display: grid;
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   place-items: center;
   border: 1px solid var(--borde-fuerte);
   border-radius: 50%;
-  background: var(--cristal);
-  font-size: var(--texto-sm);
+  background: var(--relleno);
+  font-size: var(--texto-xs);
   font-weight: 650;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--tinta-1);
-  opacity: 0.45;
-  backdrop-filter: blur(14px);
   transition:
     opacity 500ms var(--ease),
     background-color 500ms var(--ease),
     color 500ms var(--ease),
-    box-shadow 500ms var(--ease),
     transform 500ms var(--ease);
+}
+
+/* El punto de estado, montado sobre el borde del círculo. */
+.cine-persona-punto {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--fondo);
+  border-radius: 50%;
+  background: var(--tinta-4);
+  transition: background-color 500ms var(--ease);
 }
 
 .cine-persona.is-aqui {
@@ -5446,18 +5853,53 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   border-color: transparent;
   background: var(--tinta-1);
   color: var(--fondo);
-  opacity: 1;
-  box-shadow: 0 0 0 6px var(--relleno), 0 0 28px var(--borde-fuerte);
   animation: cine-llega 600ms var(--ease) both;
+}
+
+.cine-persona.is-activo .cine-persona-punto {
+  background: var(--tinta-1);
+}
+
+.cine-persona.is-viendo .cine-persona-punto {
+  background: var(--exito);
+  animation: cine-late 2.4s var(--ease) infinite;
+}
+
+.cine-persona.is-viendo .cine-persona-estado {
+  color: var(--exito);
+}
+
+/* Fuera un momento: sigue siendo de la sala, pero apagado. */
+.cine-persona.is-ausente .cine-persona-circulo {
+  opacity: 0.5;
+}
+
+.cine-persona.is-esperando .cine-persona-circulo {
+  border-style: dashed;
+  background: transparent;
+  color: var(--tinta-4);
+}
+
+.cine-persona.is-esperando .cine-persona-punto {
+  display: none;
+}
+
+@keyframes cine-late {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--exito-fondo);
+  }
+  50% {
+    box-shadow: 0 0 0 5px var(--exito-fondo);
+  }
 }
 
 @keyframes cine-llega {
   from {
     transform: scale(0.88);
-    box-shadow: 0 0 0 0 transparent, 0 0 0 transparent;
   }
   55% {
-    transform: scale(1.1);
+    transform: scale(1.08);
   }
   to {
     transform: scale(1);
@@ -5477,8 +5919,7 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   gap: 4px 8px;
 }
 
-.cine-boton-principal,
-.cine-boton-cristal {
+.cine-boton-principal {
   display: inline-flex;
   min-height: 52px;
   align-items: center;
@@ -5500,8 +5941,7 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
     box-shadow var(--dur-media) var(--ease);
 }
 
-.cine-boton-principal svg,
-.cine-boton-cristal svg {
+.cine-boton-principal svg {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
@@ -5513,28 +5953,15 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   box-shadow: var(--sombra-1);
 }
 
-.cine-boton-cristal {
-  border-color: var(--borde-fuerte);
-  background: var(--cristal);
-  color: var(--tinta-1);
-  backdrop-filter: blur(16px);
-}
-
 .cine-boton-principal:hover {
   background: var(--acento-hover);
 }
 
-.cine-boton-cristal:hover {
-  background: var(--cristal-fuerte);
-}
-
-.cine-boton-principal:active,
-.cine-boton-cristal:active {
+.cine-boton-principal:active {
   transform: scale(0.97);
 }
 
-.cine-boton-principal:disabled,
-.cine-boton-cristal:disabled {
+.cine-boton-principal:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -5545,8 +5972,7 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   color: var(--tinta-3);
 }
 
-.cine-boton-texto,
-.cine-boton-pequeno {
+.cine-boton-texto {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -5567,18 +5993,7 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
     box-shadow var(--dur-media) var(--ease);
 }
 
-.cine-boton-pequeno {
-  font-size: var(--texto-xs);
-}
-
-.cine-boton-pequeno svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-.cine-boton-texto:hover,
-.cine-boton-pequeno:hover {
+.cine-boton-texto:hover {
   color: var(--tinta-1);
   background: var(--relleno-sutil);
 }
@@ -5591,10 +6006,14 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   position: relative;
 }
 
-.cine-pie {
-  display: flex;
-  justify-content: center;
-  padding: clamp(8px, 2vh, 20px) var(--margen) 0;
+/* Vistas juntos: el historial de la sala, con las filas de «Usar un enlace». */
+.cine-vistas {
+  width: min(calc(100% - 2 * var(--margen)), 1180px);
+  margin: clamp(20px, 3.5vh, 44px) auto 0;
+}
+
+.cine-vistas .cine-estante-titulo {
+  padding-inline: 0;
 }
 
 /* ── Estante ───────────────────────────────────────────────────────── */
@@ -5632,6 +6051,34 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
 .cine-estante-fila > li {
   flex: none;
   scroll-snap-align: start;
+}
+
+/* Arriba de la portada: lo primero que se lee es qué hay para ver. Más
+   pequeño que suelto, para no echar el reproductor de la primera pantalla. */
+.cine-portada-contenido > .cine-estante {
+  position: relative;
+  padding-top: 0;
+  margin-bottom: clamp(10px, 2.5vh, 28px);
+}
+
+.cine-portada-contenido > .cine-estante .cine-estante-titulo {
+  padding-inline: 0;
+}
+
+/* El hueco de 8px deja sitio al aro del foco, que el desbordamiento recortaría. */
+.cine-portada-contenido > .cine-estante .cine-estante-fila {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  scroll-padding-inline: 8px;
+}
+
+.cine-portada-contenido > .cine-estante .cine-poster {
+  width: clamp(72px, 6vw, 96px);
+}
+
+/* El título ya se lee bajo su póster: aquí acompaña, no encabeza. */
+.cine-portada.con-teatro.con-estante .cine-titulo {
+  font-size: clamp(24px, 2.6vw, 40px);
 }
 
 .cine-poster {
@@ -5719,20 +6166,8 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   box-shadow: var(--cine-aro), var(--foco-sombra);
 }
 
-.cine-boton-cristal:focus-visible,
-[data-input="dpad"] .cine-boton-cristal:focus {
-  outline: none;
-  transform: scale(1.06);
-  border-color: transparent;
-  background: var(--tinta-1);
-  color: var(--fondo);
-  box-shadow: var(--foco-borde), var(--foco-sombra);
-}
-
 .cine-boton-texto:focus-visible,
-.cine-boton-pequeno:focus-visible,
-[data-input="dpad"] .cine-boton-texto:focus,
-[data-input="dpad"] .cine-boton-pequeno:focus {
+[data-input="dpad"] .cine-boton-texto:focus {
   outline: none;
   transform: scale(1.06);
   background: var(--tinta-1);
@@ -5998,10 +6433,6 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   .cine-boton-principal {
     flex: 1 1 100%;
   }
-
-  .cine-boton-cristal {
-    flex: 1 1 100%;
-  }
 }
 
 @media (min-width: 1100px) {
@@ -6014,17 +6445,18 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   width: 220px;
 }
 
-:root[data-pantalla="tv"] .cine-persona {
-  max-width: 120px;
+/* Arriba de la portada, más contenido: a tres metros se lee igual y deja
+   ver el reproductor sin bajar. */
+:root[data-pantalla="tv"] .cine-portada-contenido > .cine-estante .cine-poster {
+  width: 132px;
 }
 
 :root[data-pantalla="tv"] .cine-persona-circulo {
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
 }
 
-:root[data-pantalla="tv"] .cine-boton-principal,
-:root[data-pantalla="tv"] .cine-boton-cristal {
+:root[data-pantalla="tv"] .cine-boton-principal {
   min-height: 64px;
   padding: 0 36px;
 }
@@ -6047,7 +6479,6 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
 :root[data-pantalla="tv"] .cine-cuenta,
 :root[data-pantalla="tv"] .cine-hoja,
 :root[data-pantalla="tv"] .cine-cabecera-pildora,
-:root[data-pantalla="tv"] .cine-boton-cristal,
 :root[data-pantalla="tv"] .cine-boton-redondo,
 :root[data-pantalla="tv"] .cine-pildora {
   backdrop-filter: none;
@@ -6067,7 +6498,6 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
 
   .cine-persona-circulo,
   .cine-boton-principal,
-  .cine-boton-cristal,
   .cine-boton-redondo,
   .cine-poster img {
     transition: none;
@@ -6084,4 +6514,347 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   100% {
     opacity: 1;
   }
+}
+
+/* ── Mi enlace por estados: una pantalla, un siguiente paso ───────────
+   Vacío, eligiendo, sala esperando, viendo y en pausa (`fuente-view.tsx`).
+   Aquí va lo que esos estados añaden a la familia `.cine-*` de arriba. */
+
+/* Sin película que enseñar, la portada deja de ser una pantalla entera con el
+   texto abajo: empieza arriba, bajo la cabecera, y mide lo que mide. */
+.cine-portada.is-vacia {
+  display: block;
+  height: auto;
+  min-height: 0;
+  padding-top: calc(var(--topbar-h) + clamp(8px, 2vh, 24px));
+}
+
+.cine-portada.is-vacia .cine-portada-contenido {
+  max-width: 46rem;
+  padding-bottom: clamp(20px, 4vh, 48px);
+}
+
+/* Una sola escala de títulos: el de aquí mide como el de una película. */
+.cine-portada.is-vacia .cine-titulo {
+  font-size: clamp(28px, 3.6vw, 56px);
+}
+
+.cine-vacio {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(12px, 1.8vh, 20px);
+}
+
+.cine-vacio-frase {
+  max-width: 38rem;
+  margin: 0;
+  font-size: var(--texto-base);
+  line-height: 1.45;
+  color: var(--tinta-2);
+}
+
+.cine-pasos {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.cine-pasos li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--texto-sm);
+  color: var(--tinta-2);
+  counter-increment: paso;
+}
+
+.cine-pasos li::before {
+  content: counter(paso);
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radio-pill);
+  background: var(--relleno);
+  font-size: var(--texto-xs);
+  font-weight: 650;
+  color: var(--tinta-1);
+}
+
+/* Qué está haciendo el PC que sube las películas. */
+.cine-pc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--texto-sm);
+  color: var(--tinta-3);
+}
+
+/* En `em`: en la tele el texto es mucho mayor y un icono fijo se perdía. */
+.cine-pc svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+.cine-pc[data-tono="activo"] {
+  color: var(--tinta-1);
+}
+
+.cine-pc[data-tono="aviso"] {
+  color: var(--tinta-2);
+}
+
+/* En pausa: quién pausó y por dónde van. Se lee antes que el botón. */
+.cine-pausa {
+  position: relative;
+  margin: 0;
+  font-size: var(--texto-base);
+  font-weight: 600;
+  color: var(--tinta-1);
+}
+
+/* Tarjetas del estante: lo que hace falta para elegir, sin abrir nada. */
+.cine-poster-marco {
+  position: relative;
+  display: block;
+}
+
+.cine-poster-nueva {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 3px 8px;
+  border-radius: var(--radio-pill);
+  background: var(--acento);
+  font-size: var(--texto-2xs);
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--acento-tinta);
+}
+
+.cine-poster-barra {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--radio-pill);
+  background: rgba(var(--fondo-rgb), 0.65);
+}
+
+.cine-poster-barra i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tinta-1);
+}
+
+.cine-poster-dato {
+  display: block;
+  margin-top: -4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--texto-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tinta-3);
+}
+
+/* Esqueletos: solo opacidad (un `transform` en un ancestro rompe las barras fijas). */
+.cine-esqueleto {
+  display: block;
+  border-radius: var(--radio-tarjeta);
+  background: var(--relleno);
+  animation: cine-late 1100ms ease-in-out infinite alternate;
+}
+
+.cine-esqueleto-fila {
+  display: flex;
+  gap: clamp(12px, 1.2vw, 20px);
+}
+
+.cine-esqueleto.is-poster {
+  width: clamp(72px, 6vw, 96px);
+  aspect-ratio: 2 / 3;
+}
+
+.cine-esqueleto.is-titulo {
+  width: min(60%, 22rem);
+  height: clamp(28px, 3.6vw, 44px);
+}
+
+.cine-esqueleto.is-teatro {
+  width: min(100%, 44rem);
+  aspect-ratio: 16 / 9;
+}
+
+@keyframes cine-late {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cine-esqueleto {
+    animation: none;
+  }
+}
+
+:root[data-pantalla="tv"] .cine-esqueleto.is-poster {
+  width: 132px;
+}
+
+.cine-estante-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+
+.cine-estante-cabeza .cine-estante-titulo {
+  margin-bottom: 0;
+}
+
+.cine-estante-cabeza .cine-pc {
+  align-self: center;
+}
+
+.cine-vacio .cine-estante-titulo {
+  padding-inline: 0;
+}
+
+/* ── Mi enlace, más limpio (2026-11-11) ───────────────────────────────
+   Las acciones secundarias eran palabras grises sueltas en dos o tres filas,
+   con «Usar un enlace» aparte, centrado y lejos. Ahora son una sola fila bajo
+   una línea fina, alineada con el borde del contenido. */
+.cine-secundarias {
+  width: 100%;
+  gap: 0 2px;
+  /* Cada botón lleva 14px de relleno: sin esto el texto empezaba 14px más
+     adentro que el título y el botón principal. */
+  margin-left: -14px;
+}
+
+/* La línea, como primer elemento de la fila y sin el desplazamiento de arriba:
+   empieza donde empieza el texto. */
+.cine-secundarias::before {
+  content: "";
+  flex: 0 0 calc(100% - 14px);
+  height: 1px;
+  margin: 0 0 6px 14px;
+  background: var(--borde-sutil);
+}
+
+.cine-secundarias:empty {
+  display: none;
+}
+
+.cine-mini-avatar {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: var(--radio-pill);
+  background: var(--relleno);
+  font-size: var(--texto-2xs);
+  font-weight: 650;
+  color: var(--tinta-1);
+}
+
+/* Menos aire muerto entre las acciones y lo que viene debajo. */
+.cine-portada.con-teatro .cine-portada-contenido,
+.cine-portada.is-vacia .cine-portada-contenido {
+  padding-bottom: clamp(12px, 2vh, 28px);
+}
+
+.cine-vistas {
+  margin-top: clamp(12px, 2.4vh, 28px);
+}
+
+:root[data-pantalla="tv"] .cine-mini-avatar {
+  width: 1.6em;
+  height: 1.6em;
+}
+
+/* ── El QR de la sala y la bienvenida de quien entra por enlace ─────── */
+
+/* En una esquina del reproductor, mientras se espera a la otra persona: no
+   mueve nada de la página y se va en cuanto alguien entra o la película arranca. */
+.cine-qr {
+  position: absolute;
+  top: clamp(10px, 1.6vw, 28px);
+  right: clamp(10px, 1.6vw, 28px);
+  z-index: 25;
+  display: flex;
+  width: clamp(112px, 11vw, 168px);
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 8px 10px;
+  border-radius: var(--radio-md);
+  background: var(--acento);
+  box-shadow: var(--sombra-2);
+  color: var(--acento-tinta);
+  pointer-events: none;
+}
+
+.cine-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Claro de fondo y oscuro encima: al revés, muchas cámaras no lo leen. */
+.cine-qr-fondo {
+  fill: var(--acento);
+}
+
+.cine-qr-tinta {
+  fill: var(--acento-tinta);
+}
+
+.cine-qr figcaption {
+  font-size: var(--texto-2xs);
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:root[data-pantalla="tv"] .cine-qr {
+  width: clamp(180px, 13vw, 260px);
+}
+
+/* En el teléfono se invita con la hoja de compartir: el QR sobra (y no cabe). */
+@media (max-width: 680px) {
+  .cine-qr {
+    display: none;
+  }
+}
+
+.cine-bienvenida {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.cine-bienvenida-paso {
+  margin: 0 0 4px;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--tinta-3);
 }

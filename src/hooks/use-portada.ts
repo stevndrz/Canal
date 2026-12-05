@@ -4,12 +4,8 @@ import { useEffect, useState } from "react";
 import { arteDe, audiosDelMaster, type Arte } from "@/lib/ver-juntos/portada";
 
 /**
- * El arte de TMDB de «Nuestras películas», buscado por su título.
- *
- * Pasa por `/api/buscar` porque la credencial de TMDB no sale al navegador.
- * Se recuerda en `localStorage` una semana: el póster de una película no
- * cambia, y la tele no tiene que volver a pedirlo cada vez que abre Mi enlace.
- * Sin TMDB (sin clave, caído) no se recuerda nada y la portada va sin imagen.
+ * Arte de TMDB de «Nuestras películas» por título, vía `/api/buscar` (la credencial no sale).
+ * Se recuerda una semana: un póster no cambia. Sin TMDB no se recuerda nada.
  */
 const CLAVE = "canalcasa:arte-peliculas";
 const DURA_MS = 7 * 24 * 3600_000;
@@ -22,6 +18,35 @@ function leerRecordado(): Recordado {
   } catch {
     return {};
   }
+}
+
+/**
+ * Una petición por título y visita: cada cambio de la lista lo volvía a pedir todo y
+ * agotaba el cupo por IP que comparte `/api/pusher/auth` (no se podía entrar en la sala).
+ */
+const enCurso = new Map<string, Promise<Arte | null | undefined>>();
+
+function pedirArte(titulo: string): Promise<Arte | null | undefined> {
+  const ya = enCurso.get(titulo);
+  if (ya) return ya;
+  const peticion = fetch(`/api/buscar?q=${encodeURIComponent(titulo.slice(0, 80))}`)
+    .then((respuesta) => (respuesta.ok ? respuesta.json() : null))
+    .then((datos: { resultados?: unknown; disponible?: boolean } | null) => {
+      if (!datos?.disponible) return undefined;
+      const encontrado = arteDe(datos.resultados, titulo);
+      try {
+        const todo = leerRecordado();
+        todo[titulo] = { arte: encontrado, en: Date.now() };
+        window.localStorage.setItem(CLAVE, JSON.stringify(todo));
+      } catch {
+        // Sin almacenamiento: se volverá a buscar la próxima vez.
+      }
+      return encontrado;
+    })
+    // Sin arte: la portada se ve con el fondo liso.
+    .catch(() => undefined);
+  enCurso.set(titulo, peticion);
+  return peticion;
 }
 
 export function useArte(titulos: readonly string[]): Record<string, Arte | null> {
@@ -43,27 +68,15 @@ export function useArte(titulos: readonly string[]): Record<string, Arte | null>
     setArte(yaSabido);
     if (faltan.length === 0) return;
 
-    const controlador = new AbortController();
-    for (const titulo of faltan) {
-      fetch(`/api/buscar?q=${encodeURIComponent(titulo.slice(0, 80))}`, { signal: controlador.signal })
-        .then((respuesta) => (respuesta.ok ? respuesta.json() : null))
-        .then((datos: { resultados?: unknown; disponible?: boolean } | null) => {
-          if (!datos?.disponible) return;
-          const encontrado = arteDe(datos.resultados, titulo);
-          setArte((antes) => ({ ...antes, [titulo]: encontrado }));
-          try {
-            const todo = leerRecordado();
-            todo[titulo] = { arte: encontrado, en: Date.now() };
-            window.localStorage.setItem(CLAVE, JSON.stringify(todo));
-          } catch {
-            // Sin almacenamiento: se volverá a buscar la próxima vez.
-          }
-        })
-        .catch(() => {
-          // Sin arte: la portada se ve con el fondo liso.
-        });
+    let vivo = true;
+    for (const titulo of new Set(faltan)) {
+      pedirArte(titulo).then((encontrado) => {
+        if (vivo && encontrado !== undefined) setArte((antes) => ({ ...antes, [titulo]: encontrado }));
+      });
     }
-    return () => controlador.abort();
+    return () => {
+      vivo = false;
+    };
   }, [clave]);
 
   return arte;

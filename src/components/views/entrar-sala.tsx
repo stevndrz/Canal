@@ -9,14 +9,13 @@ import { iniciales } from "./sala-cine";
 
 const ALIAS_SUGERIDOS = ["Steven", "Tele sala", "Tele cuarto", "Teléfono"];
 
-/**
- * Elegir el alias de este aparato: lo que verá el otro en su círculo y en
- * «Juntos · Steven ✓». Se elige una vez y se recuerda. Con sugerencias para
- * no tener que teclear en la tele.
- */
+/** El alias de este aparato, una vez y recordado; con sugerencias para no teclear en la tele. */
 export function ElegirAlias({ inicial, alGuardar }: { inicial: string; alGuardar: (nombre: string) => void }) {
   const [nombre, setNombre] = useState(inicial);
-  const limpio = limpiarNombre(nombre);
+  const escrito = limpiarNombre(nombre);
+  /** Cuatro cifras aquí son el código escrito en la casilla equivocada (pasó). */
+  const pareceCodigo = new RegExp(`^\\d{${LARGO_CODIGO}}$`).test(escrito);
+  const limpio = pareceCodigo ? "" : escrito;
   return (
     <form
       className="cine-alias flex flex-col gap-4"
@@ -33,7 +32,7 @@ export function ElegirAlias({ inicial, alGuardar }: { inicial: string; alGuardar
       </div>
       <Campo
         tamano="lg"
-        etiqueta="Tu alias"
+        etiqueta="Tu nombre"
         type="text"
         autoComplete="off"
         maxLength={24}
@@ -41,6 +40,11 @@ export function ElegirAlias({ inicial, alGuardar }: { inicial: string; alGuardar
         onChange={(evento) => setNombre(evento.target.value)}
         placeholder="Ej.: Steven"
       />
+      {pareceCodigo && (
+        <Aviso tono="aviso" className="fuente-aviso">
+          Eso parece el código de la sala. Aquí va tu nombre; el código se pide en el siguiente paso.
+        </Aviso>
+      )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Sugerencias">
         {ALIAS_SUGERIDOS.map((sugerido, i) => (
           <Chip
@@ -61,10 +65,7 @@ export function ElegirAlias({ inicial, alGuardar }: { inicial: string; alGuardar
   );
 }
 
-/**
- * Escribir el código de la sala: con los números del mando o con el teclado
- * de la pantalla, que se maneja con las flechas. A la cuarta cifra entra solo.
- */
+/** El código con los números del mando o el teclado de pantalla; a la cuarta cifra entra solo. */
 export function TecladoCodigo({ alCompletar, error }: { alCompletar: (codigo: string) => void; error?: string }) {
   const [codigo, setCodigo] = useState("");
   // También en una ref: con el mando las cifras pueden llegar más deprisa que
@@ -91,11 +92,7 @@ export function TecladoCodigo({ alCompletar, error }: { alCompletar: (codigo: st
     setCodigo(codigoRef.current);
   }, []);
 
-  /**
-   * Los números del mando, esté donde esté el foco. En captura y cortando la
-   * propagación: si no, la app los tomaba también por un número de canal
-   * (`useMarcado`) y se iba a la tele.
-   */
+  /** En captura y sin propagar: si no, `useMarcado` los tomaba por un número de canal. */
   useEffect(() => {
     const alTecla = (evento: KeyboardEvent) => {
       const objetivo = evento.target as HTMLElement | null;

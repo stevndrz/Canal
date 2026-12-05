@@ -8,20 +8,8 @@ import { EstadoVacio } from "./estado-vacio";
 import { indiceSiguiente } from "./teclas";
 
 /**
- * Una pantalla entera con un solo mensaje: la 404 y el error general.
- *
- * Estas pantallas viven fuera del armazón: no hay barra, ni `useSpatialNav`,
- * ni nadie que escuche el mando. Antes, en la 404 el foco se quedaba en
- * `<body>` y ni las flechas ni Atrás hacían nada: en una tele, un callejón
- * sin salida que solo se arreglaba apagándola. Aquí se cubre lo mínimo:
- *
- * - **Primer foco** en la primera acción, solo en una tele. En el teléfono
- *   y en el PC no: un anillo blanco nada más cargar parece un fallo de
- *   pintado, y con teclado basta un Tab.
- * - **Flechas** entre las acciones, en el orden en que se ven. Si no hay
- *   nada enfocado, la primera flecha enfoca la primera acción.
- * - **Atrás** (Escape, 10009 de Tizen, 461 de webOS) lleva a Inicio, o a
- *   donde diga `alAtras`.
+ * Pantalla de un solo mensaje (404, error), fuera del armazón: pone primer foco en la tele,
+ * flechas entre acciones y Atrás a Inicio, o la tele quedaba sin salida.
  */
 export function PantallaMensaje({
   icono,
@@ -40,9 +28,7 @@ export function PantallaMensaje({
   const router = useRouter();
   const raiz = useRef<HTMLElement>(null);
 
-  // `alAtras` cambia de identidad en cada render del padre; guardado en una
-  // ref, el efecto de teclado se monta una vez y no se pierde ninguna tecla
-  // entre desmontar y volver a montar el oyente.
+  // En una ref: el efecto de teclado se monta una vez y no se pierde ninguna tecla.
   const atras = useRef(alAtras);
   useEffect(() => {
     atras.current = alAtras;

@@ -1,38 +1,6 @@
 /**
- * Lo mínimo para que el JS arranque en los televisores de 2019 (Samsung
- * Tizen 5.0 = Chromium 63; LG webOS 4.x = Chromium 53).
- *
- * `browserslist` (package.json) ya hace que SWC reescriba la SINTAXIS nueva
- * (`?.`, `??`, campos de clase…). Lo que no puede reescribir son las cosas que
- * el código da por existentes, y la primera es `globalThis` (Chromium 71):
- * Turbopack envuelve CADA archivo en `(globalThis.TURBOPACK||…).push(…)`, así
- * que sin él no corre ni una línea — medido con un Chromium 63 real.
- *
- * ## La carrera, y por qué hay red de seguridad
- *
- * Este guion va en línea en `<head>`, pero React coloca antes las hojas de
- * estilo y los `<script async>` de Next. Un guion en línea **espera a que
- * terminen de cargar las hojas de estilo que tiene delante**; uno `async` no.
- * Así que en un televisor, el primer archivo de JS puede descargarse y
- * ejecutarse antes que esto, y fallar en `globalThis`.
- *
- * Se probó la alternativa obvia, `experimental.inlineCss` (sin hoja externa no
- * hay espera): funciona, pero el HTML de Inicio pasaba de 21 KB a 124 KB con
- * gzip en TODOS los aparatos, porque Next manda el CSS dos veces.
- *
- * Lo que se hace en cambio: si `globalThis` faltaba, se vuelve a insertar cada
- * archivo de `/_next/static/chunks/` que ya se había descargado y no llegó a
- * registrarse. Es seguro por dos motivos, comprobados en el runtime:
- *
- * - Un archivo que falló en `globalThis` falló en su PRIMERA expresión: no
- *   dejó nada a medias.
- * - Si por la carrera alguno se ejecuta dos veces, el runtime ignora los
- *   módulos ya registrados (`t.has(r) || t.set(r, …)`).
- *
- * En un navegador moderno `globalThis` existe y todo esto no hace nada.
- *
- * Solo se rellena lo que falta y lo que se ha visto hacer falta: cada línea
- * viaja en el HTML de todos los aparatos.
+ * Lo mínimo para arrancar en teles de 2019 (Chromium 53-63): `globalThis`, que Turbopack usa
+ * en cada archivo. Si algún chunk se adelantó a este guion, se reinserta (seguro: falló al principio).
  */
 const RED_DE_SEGURIDAD = `if(typeof globalThis==="undefined"){self.globalThis=self;(function(){
 var hechos={},ruta=function(s){return String(s).split("?")[0];};

@@ -1,32 +1,14 @@
 #!/usr/bin/env node
 /**
- * Comprobador de addons de Stremio para `STREMIO_MANIFESTS`.
+ * ¿Sirven los addons de `STREMIO_MANIFESTS`? Con los mismos filtros que la app: cuántos enlaces
+ * llegan, cuántos pasan y si responden. Sale con 1 si ninguno aporta enlaces.
  *
- * El problema que resuelve: `fuentesDirectas` (src/lib/resolvers/stremio.ts)
- * descarta en silencio todo lo que no sea un enlace http(s) directo. Si el
- * addon que pusiste solo devuelve torrents —que es lo que devuelven casi todos
- * sin una cuenta de debrid detrás—, la ficha se queda exactamente igual que
- * antes y no hay ni un aviso que lo explique. Este script pone delante lo que
- * pasa: cuántos enlaces llegan, cuántos sobreviven al filtro y, sobre todo, si
- * los que sobreviven **responden de verdad**.
- *
- * Aplica LOS MISMOS filtros que la app, a propósito: lo que aquí sale como
- * «servirían» es literalmente lo que verías como botones «Directo · …».
- *
- * Uso:
  *   node scripts/probar-addon.mjs <url-addon> [<url-addon>…]
  *   node scripts/probar-addon.mjs                # usa STREMIO_MANIFESTS
  *   node scripts/probar-addon.mjs <url> --no-check      # sin verificar enlaces
  *   node scripts/probar-addon.mjs <url> --pelicula tt0111161
  *
- * La URL es la BASE del addon, la que lleva `/manifest.json` detrás — con su
- * trozo de configuración si lo tiene:
- *   https://torrentio.strem.fun/realdebrid=XXXX
- *
- * Sale con código 1 si ningún addon aporta enlaces utilizables, para poder
- * encadenarlo en un script.
- *
- * Sin dependencias: solo Node >= 20 (fetch global).
+ * La URL es la BASE del addon (sin `/manifest.json`), con su configuración: https://torrentio.strem.fun/realdebrid=XXXX
  */
 
 /* ── CLI ─────────────────────────────────────────────────────────────── */
@@ -70,10 +52,7 @@ async function pedirJson(url) {
   return response.json();
 }
 
-/**
- * El MISMO filtro que `fuentesDirectas`. Si cambia allí, cambia aquí: el valor
- * de este script depende por completo de que las dos listas coincidan.
- */
+/** El MISMO filtro que `fuentesDirectas`: si cambia allí, cambia aquí. */
 function esUtilizable(stream) {
   if (!stream.url || stream.infoHash) return false;
   if (!/^https?:\/\//i.test(stream.url)) return false;
@@ -81,13 +60,7 @@ function esUtilizable(stream) {
   return true;
 }
 
-/**
- * ¿El enlace responde?
- *
- * Con `Range: bytes=0-1`: pide dos bytes en vez de la película entera. Un 200 o
- * un 206 valen; un 403 es lo típico de un enlace firmado contra otra IP, que es
- * el fallo que de otro modo solo se descubre dándole al play en el sofá.
- */
+/** Con `Range: bytes=0-1`: un 403 es el enlace firmado contra otra IP, que si no se descubre en el sofá. */
 async function comprobarEnlace(url) {
   try {
     const response = await fetch(url, {

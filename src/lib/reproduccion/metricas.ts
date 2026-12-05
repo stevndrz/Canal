@@ -1,15 +1,8 @@
 import { track } from "@vercel/analytics";
 
 /**
- * Telemetría de reproducción real, para dejar de adivinar rendimiento por
- * lectura de código. Sale por Vercel Analytics porque la app ya vive en
- * Vercel: cero infraestructura nueva que mantener.
- *
- * Solo tres eventos — arranque, atasco, fallo — porque son los tres que de
- * verdad separan "el reproductor va bien" de "el reproductor va mal" para
- * quien mira el panel. Cambios de calidad de hls.js quedan fuera a propósito:
- * en una lista IPTV con conexión floja son constantes, y contarlos todos
- * ahogaría el panel sin añadir nada que "hubo un atajo" ya no diga.
+ * Telemetría real por Vercel Analytics (ya está ahí): arranque, atasco y fallo. Los cambios
+ * de calidad no, que en IPTV son constantes y ahogarían el panel.
  */
 
 export type MotorMedido = "hls" | "mpegts" | "flv" | "native";
@@ -34,4 +27,40 @@ export function registrarAtasco(desde: number, motor: MotorMedido, contexto: Con
 
 export function registrarFallo(motor: MotorMedido, contexto: ContextoMedido): void {
   track("reproduccion_fallo", { motor, contexto });
+}
+
+/**
+ * Fallos de la sala contados por cada aparato: casi nada pasa por el servidor y los registros
+ * duran una hora. Sin datos de nadie: ni código, ni alias, ni título.
+ */
+export type FalloDeSala = "no_arranco" | "sin_sonido" | "desincronia" | "corte" | "sin_conexion";
+
+/** Un mismo fallo, como mucho una vez cada tanto: un wifi malo no debe mandar cien eventos. */
+const ENTRE_IGUALES_MS = 30_000;
+/** Y un tope por visita, por si algo entra en bucle. */
+const MAX_POR_VISITA = 40;
+
+/** Aparte de `registrarSala` para probarlo sin navegador ni reloj. */
+export function crearFreno(entreIgualesMs = ENTRE_IGUALES_MS, maximo = MAX_POR_VISITA) {
+  const ultimo = new Map<string, number>();
+  let enviados = 0;
+  return (clave: string, ahora: number): boolean => {
+    if (enviados >= maximo) return false;
+    const antes = ultimo.get(clave);
+    if (antes !== undefined && ahora - antes < entreIgualesMs) return false;
+    ultimo.set(clave, ahora);
+    enviados += 1;
+    return true;
+  };
+}
+
+const frenoSala = crearFreno();
+
+export function registrarSala(que: FalloDeSala, datos: Record<string, string | number> = {}): void {
+  if (!frenoSala(que, Date.now())) return;
+  try {
+    track(`sala_${que}`, datos);
+  } catch {
+    // Medir nunca puede romper la película.
+  }
 }

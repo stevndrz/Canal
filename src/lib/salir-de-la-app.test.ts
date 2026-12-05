@@ -3,12 +3,7 @@ import { salirDeLaApp } from "./salir-de-la-app";
 
 const global = globalThis as unknown as Record<string, unknown>;
 
-/**
- * Estas pruebas corren en Node, donde `window` no existe (ver
- * `vitest.config.ts`). Se apunta `window` a `globalThis` para poder colgar de
- * él los objetos que inyecta cada televisor; el caso «no hay navegador» tiene
- * su propia prueba, que lo quita.
- */
+/** En Node no hay `window`: se apunta a `globalThis` para colgarle lo de cada tele. */
 beforeEach(() => {
   global.window = globalThis;
 });
@@ -52,9 +47,7 @@ describe("salirDeLaApp", () => {
   });
 
   it("si Tizen está a medias, sigue probando en vez de reventar", () => {
-    // Pasa de verdad: el objeto `tizen` existe sin el privilegio declarado y
-    // `getCurrentApplication` lanza. Sin el try/catch, Atrás dejaría de
-    // funcionar del todo en la pantalla de inicio.
+    // Pasa de verdad: sin el privilegio, `getCurrentApplication` lanza, y sin try/catch Atrás moriría.
     const platformBack = vi.fn();
     global.tizen = {
       application: {

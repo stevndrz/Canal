@@ -11,33 +11,36 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "addon": "node scripts/probar-addon.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "e2e": "playwright test --trace off"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
-    "@vercel/speed-insights": "^2.0.0",
-    "hls.js": "^1.7.3",
+    "@vercel/speed-insights": "^2.1.0",
+    "hls.js": "^1.7.4",
     "iptv-playlist-parser": "^0.15.2",
-    "lucide-react": "^1.45.0",
+    "lucide-react": "^1.77.0",
     "mpegts.js": "^1.8.2",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "pusher-js": "^8.6.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@csstools/postcss-cascade-layers": "6.0.2",
-    "@tailwindcss/postcss": "4.3.3",
-    "@types/node": "26.5.1",
+    "@playwright/test": "1.65.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "eslint": "9.39.4",
-    "eslint-config-next": "^16.3.4",
-    "postcss": "^8.5.28",
-    "tailwindcss": "4.3.3",
+    "eslint": "10.15.0",
+    "eslint-config-next": "^16.4.6",
+    "postcss": "^8.5.33",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
-    "vitest": "^5.0.0"
+    "vitest": "^5.1.1"
   },
   "engines": {
     "node": ">=20.9"

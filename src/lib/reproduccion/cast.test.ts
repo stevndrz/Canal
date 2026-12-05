@@ -89,9 +89,7 @@ describe("describirErrorCast", () => {
 
 describe("emisionTrasEstado", () => {
   it("conectarse NO es estar emitiendo", () => {
-    // El fallo que dejaba el botón muerto: el teléfono habla con el
-    // Chromecast, la carga del canal falla, y el botón se queda diciendo
-    // «Dejar de transmitir» sin haber transmitido nada.
+    // El fallo del botón muerto: conecta, falla la carga y decía «Dejar de transmitir».
     expect(emisionTrasEstado(false, "conectado")).toBe(false);
   });
 
@@ -105,9 +103,7 @@ describe("emisionTrasEstado", () => {
   });
 
   it("sin pantallas Chromecast no opina: AirPlay puede estar emitiendo", () => {
-    // Este hook cubre las dos vías. Si Google Cast apagara la bandera al no
-    // ver ningún Chromecast, apagaría también el estado de un AirPlay que
-    // está funcionando, y el botón perdería la forma de cortarlo.
+    // Google Cast sin pantallas no apaga un AirPlay que funciona.
     expect(emisionTrasEstado(true, "sin-pantallas")).toBe(true);
     expect(emisionTrasEstado(false, "sin-pantallas")).toBe(false);
   });

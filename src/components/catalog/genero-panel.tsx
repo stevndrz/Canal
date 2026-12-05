@@ -7,24 +7,8 @@ import { useGridNavigation } from "@/hooks/use-grid-navigation";
 import type { TmdbGenre } from "@/lib/catalog/tmdb";
 
 /**
- * El género, detrás de un botón.
- *
- * Los géneros estaban sueltos en la cabecera y se partían en dos líneas
- * centradas. Con mando eso es lo peor de los dos mundos: veinte paradas
- * seguidas, y bajar desde «Terror» caía donde quisiera la geometría porque las
- * dos líneas no se alinean entre sí. La cabecera entera pedía unas veintiséis
- * pulsaciones antes de llegar al contenido.
- *
- * Aquí son **una** parada que dice el género activo, y una rejilla al abrirla.
- * Una rejilla es lo que `useGridNavigation` sabe recorrer —elige el vecino más
- * cercano en la dirección de la flecha, no el siguiente del DOM— y además
- * enseña los veinte a la vez, en lugar de esconder dos tercios fuera del borde
- * como hacía el carrusel.
- *
- * **Siguen siendo enlaces.** El filtro vive en la URL (`?tipo=&genero=&orden=`),
- * no en estado de cliente: se puede compartir, el botón atrás deshace y
- * funciona sin JavaScript. Lo único que aporta este componente es cuándo se
- * ven.
+ * El género detrás de un botón: sueltos eran ~26 pulsaciones de mando hasta el contenido.
+ * Una rejilla la recorre bien `useGridNavigation`. Siguen siendo enlaces.
  */
 export function GeneroPanel({
   generos,
@@ -78,15 +62,8 @@ export function GeneroPanel({
 }
 
 /**
- * El panel en sí, en un componente aparte y no dentro de un `{abierto && …}`.
- *
- * No es una manía de organización: `useGridNavigation` engancha su escucha en
- * `containerRef.current` **cuando corre su efecto**, y sus dependencias son la
- * ref y el selector, que nunca cambian. Declarado en el componente de fuera,
- * ese efecto corría una vez al montar —con el panel cerrado y la ref en
- * `null`— y no volvía a correr nunca: las flechas no movían nada dentro del
- * panel. Montando el panel como componente propio, su efecto corre cuando el
- * nodo ya existe.
+ * Componente aparte y no `{abierto && …}`: `useGridNavigation` engancha su escucha al
+ * montar, y montado con el panel cerrado la ref era `null` y las flechas no iban.
  */
 function PanelAbierto({
   generos,
@@ -116,15 +93,7 @@ function PanelAbierto({
       objetivo?.focus();
     }, 30);
 
-    /**
-     * Atrás cierra el panel, y solo el panel.
-     *
-     * Escucha en el propio panel y no en `window`: `useSpatialNav` también
-     * atiende Atrás —para salir de la sección— y si los dos lo vieran, una
-     * pulsación cerraría el panel **y** saldría del catálogo de un tirón. El
-     * hook se aparta solo cuando el foco está dentro de un `role="dialog"`,
-     * así que basta con quedárselo aquí.
-     */
+    /** Atrás cierra solo el panel: escucha aquí y no en `window`, o también saldría del catálogo. */
     const alPulsar = (evento: KeyboardEvent) => {
       if (evento.key === "Escape" || evento.key === "Backspace" || evento.keyCode === 10009) {
         evento.preventDefault();

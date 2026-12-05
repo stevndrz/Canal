@@ -2,37 +2,15 @@
 
 import { ChevronLeft, Pause, Play, SkipBack, SkipForward, Volume2, VolumeX } from "lucide-react";
 import type { PlayerAction } from "@/components/player/player-controls";
-import { BarraPrograma, InfoVivo } from "@/components/player/info-vivo";
-import type { EstadoEmision } from "@/lib/telemetria";
+import { BarraPrograma, InfoVivo, type EstadoEmision } from "@/components/player/info-vivo";
 import type { Channel } from "@/lib/types";
 
 /**
- * La capa de pantalla completa: el reproductor de vídeo de iPhone y Apple TV,
- * que es el que ya sabe usar todo el mundo.
+ * Capa de pantalla completa al estilo iPhone/Apple TV: arriba lo que cambia de modo,
+ * el dial en el centro y el rótulo abajo.
  *
- *   ┌──────────────────────────────────────────────┐
- *   │ ‹ Salir                       🔇  ☰  ⎚       │   lo que cambia de modo
- *   │                                              │
- *   │              ⏮     ⏯     ⏭                   │   el dial, en el centro
- *   │                                              │
- *   │ [logo] ● EN VIVO  102 · Guatemala            │
- *   │        Canal 7                               │   el rótulo
- *   │        Noticiero          20:00 ━━━━── 21:00 │
- *   └──────────────────────────────────────────────┘
- *
- * Antes todo iba en una sola fila abajo —transporte, sonido, guía, cast,
- * «Salir» y una chuleta de teclas— y la cabecera repetía el estado en
- * versalitas tecleadas arriba. Era mucho que leer para lo que se hace casi
- * siempre, que es mirar y, de vez en cuando, pausar o cambiar de canal.
- *
- * **Orden del DOM ≠ orden visual, a propósito.** ← y → recorren los botones en
- * el orden del documento (`moverFoco` en `fullscreen-player.tsx`), así que el
- * dial va primero: desde Pausar, la flecha derecha lleva a «siguiente» y no a
- * «Salir». La rejilla los pone luego en su sitio.
- *
- * La raíz no recibe toques (`pointer-events: none`): solo los botones. Así un
- * toque en la imagen sigue llegando al vídeo y pausa, que es lo que mira
- * `esToqueEnElVideo`.
+ * El DOM va en otro orden a propósito: ←→ siguen el documento y el dial va primero.
+ * La raíz no recibe toques, para que tocar la imagen siga pausando.
  */
 export function ControlesVivo({
   channel,

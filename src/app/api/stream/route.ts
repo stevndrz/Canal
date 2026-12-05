@@ -8,36 +8,12 @@ import { excedeLimite, identificarCliente, respuestaLimite } from "@/lib/limite-
 import { servidoresConElTitulo } from "@/lib/catalog/disponibilidad";
 
 /**
- * Lista de servidores para reproducir un título: **responde al instante**,
- * sin esperar ninguna búsqueda.
- *
- * 1. **Servidores embed** (Vimeus, VidSrc, VideoEasy): plantillas de iFrame
- *    que arrancan ya. Varios traen selector de idioma/servidor dentro del
- *    propio reproductor; el precio son sus anuncios, que desde aquí no se
- *    pueden bloquear (viven dentro del frame ajeno).
- * 2. **Servidores «Directo»**: si hay addons de Stremio configurados
- *    (`STREMIO_MANIFESTS`), enlaces .mp4/.m3u8 que la ficha reproduce en su
- *    propio `<video>` — la vía sin anuncios.
- *
- * Sin `dynamic = "force-dynamic"`: bajo `cacheComponents` las exportaciones de
- * configuración de segmento ya no existen en rutas. Sigue respondiendo en
- * vivo —lee la petición y consulta disponibilidad por request— porque no hay
- * nada que cachear aquí, igual que antes.
+ * Servidores para reproducir un título, al instante: embeds y, si hay addons de
+ * Stremio, enlaces directos sin anuncios.
  */
 /**
- * Techos de lo que se acepta en la consulta.
- *
- * No son validación de formato —eso ya estaba— sino de **tamaño del espacio de
- * claves**. Estos tres valores viajan dentro de la URL que se le pregunta a
- * cada proveedor, y esa URL es la clave de la caché de `disponibilidad.ts`.
- * Aceptando cualquier entero hasta 2^53, quien llama dispone de un espacio de
- * claves infinito: cada petición es un fallo de caché garantizado y, con él,
- * peticiones salientes de verdad hacia los proveedores.
- *
- * Los topes van holgados sobre lo que existe —TMDB anda por el millón largo de
- * ids, y ninguna serie tiene mil temporadas— así que no rechazan nada real; lo
- * que hacen es dejar el espacio de claves en algo finito y del tamaño del
- * catálogo, no del tamaño de un entero.
+ * Topes del espacio de claves: estos valores forman la clave de caché de
+ * `disponibilidad.ts`; sin techo, cada petición sería un fallo de caché.
  */
 const MAX_TMDB_ID = 100_000_000;
 const MAX_TEMPORADA = 1_000;
@@ -51,12 +27,7 @@ function enRango(valor: string | null, tope: number): number | undefined {
 }
 
 export async function GET(request: Request) {
-  /**
-   * Esta es la ruta que más amplifica de la app: con `STREMIO_MANIFESTS`
-   * configurado, UNA petición entrante dispara una llamada a TMDB más una por
-   * cada manifiesto, todas en paralelo. Sin freno, es el mejor sitio para
-   * hacer daño con el menor esfuerzo.
-   */
+  /** La ruta que más amplifica: una petición dispara TMDB más un viaje por manifiesto. */
   if (excedeLimite(identificarCliente(request))) return respuestaLimite();
 
   const params = new URL(request.url).searchParams;
@@ -71,21 +42,11 @@ export async function GET(request: Request) {
   const season = enRango(params.get("season"), MAX_TEMPORADA);
   const episode = enRango(params.get("episode"), MAX_EPISODIO);
 
-  /**
-   * En un televisor, los de puerta antirrobot van los últimos. Ver
-   * `ordenarParaTelevisor`: allí está el porqué y lo que cuesta.
-   */
+  /** En un televisor, los de puerta antirrobot van los últimos (ver `ordenarParaTelevisor`). */
   const enTelevisor = esTelevisorUA(request.headers.get("user-agent") ?? "");
   const candidatos = servidoresEmbed(type, { tmdbId, season, episode }, enTelevisor);
 
-  /**
-   * Fuera los que ya han dicho que no tienen este título.
-   *
-   * Antes se ofrecían igual y quien estuviera delante se encontraba el «Not
-   * Found» del proveedor dentro del marco. Ver `disponibilidad.ts`: solo se
-   * pregunta a los que responden con un estado que ya se comprobó qué
-   * significa, y si la pregunta falla el servidor se conserva.
-   */
+  /** Fuera los que ya dijeron que no tienen el título, para no enseñar su «Not Found». */
   const servidores: ServidorStream[] = numerarServidores(
     await servidoresConElTitulo(candidatos),
   );

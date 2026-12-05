@@ -7,17 +7,7 @@ import { TopNav } from "@/components/shell/top-nav";
 import { esTelevisorUA } from "@/lib/dispositivo";
 import { NavegacionCatalogo } from "./navegacion-catalogo";
 
-/**
- * Cuando el título no existe, o TMDB no lo devuelve.
- *
- * Antes la ficha se abría igual, con «Sin título» de cabecera y un
- * reproductor buscando algo que no hay: cualquier `tmdb-N` de la URL se
- * aceptaba sin preguntar. Ahora se dice lo que pasa, con las mismas piezas
- * que la portada de bienvenida, y se ofrece volver al catálogo.
- *
- * Con un mando el foco empieza en «Volver al catálogo», por lo mismo que
- * en la portada: es lo único que hay que hacer aquí.
- */
+/** Si TMDB no devuelve el título se dice, en vez de abrir una ficha «Sin título». */
 export function FichaNoEncontrada() {
   const primario = useRef<HTMLAnchorElement | null>(null);
 

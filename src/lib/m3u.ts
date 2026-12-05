@@ -9,27 +9,10 @@ import { serverConfig } from "@/lib/config.server";
 import { paraRegistro } from "./url-segura";
 import { fuenteOficial } from "./fuentes-oficiales";
 
+/** Lo que produce el parseo, sin `id` ni EPG (la guía es otra fuente y puede fallar sola). */
 /**
- * Lo que produce el parseo de la lista M3U: todavía sin `id` (lo asigna
- * `page.tsx` al numerar) ni datos de EPG (se cruzan aparte, porque la guía es
- * una fuente independiente que puede fallar sin tumbar la lista de canales).
- */
-/**
- * Un canal recién interpretado, antes de empaquetarlo. Sin `id` —es la
- * posición— y **sin `number`**: se rellenaba aquí y el cliente lo sobrescribía
- * al llegar, o sea 30 KB que se bajaban, se interpretaban y se tiraban. Ahora
- * lo pone `desempaquetarCanales` en su misma pasada.
- *
- * `tvgId` viaja aparte de `Channel` a propósito: solo hace falta en el
- * servidor para cruzar con la guía EPG (`findProgrammes` en `epg.ts`) y
- * `empaquetarCanales` no lo copia a la tupla que sí llega al navegador, así
- * que añadirlo aquí no pesa nada en el cliente.
- *
- * `tema` y `pais` tampoco son campos de `Channel`: viajan como un par por
- * combinación en el paquete (ver `ParEmpaquetado`), no uno por canal. Y aquí
- * `category` sigue siendo la categoría de NUMERACIÓN de siempre —de ella
- * salen el orden, la posición (el `id` de los favoritos), el número y la clave
- * de fusión—: cambiarla es renumerar, y eso lo decide el dueño.
+ * Sin `id` (es la posición) ni `number` (lo pone `desempaquetarCanales`). `tvgId`, `tema` y
+ * `pais` no llegan al navegador como campos; `category` sigue siendo la de numeración.
  */
 export type ParsedChannel = Omit<Channel, "id" | "number"> & {
   tvgId: string;
@@ -63,39 +46,18 @@ type RawM3uChannel = {
 const ADULT_CONTENT = /\b(xxx|adult|porn|erotic|erotico|hentai|playboy)\b/i;
 
 /**
- * Los únicos esquemas que llegan a reproducirse, y por tanto los únicos que se
- * dejan pasar.
- *
- * Esta lista la escribe quien controle el M3U, no quien despliega, y su `url`
- * acaba en `hls.loadSource()`, en `video.src` y en lo que se manda al
- * Chromecast. Todos los demás sitios de la app que reciben una URL de fuera ya
- * comprueban el esquema —`stremio.ts`, `buildEmbedUrl`, `urlUtilizable`— y este
- * era el único que no: entraba tal cual.
- *
- * No cambia lo que se ve. `rtmp:`, `rtsp:` y compañía no los reproduce ningún
- * navegador, así que las entradas que se descartan son las que habrían dado
- * pantalla negra. Lo que se evita es que un `javascript:` o un `data:` de una
- * lista ajena viaje hasta el cliente esperando encontrar un hueco donde sí
- * cuente.
+ * Solo `http(s)`: la URL la escribe quien controla la lista y acaba en `video.src`.
+ * Los descartados (rtmp, rtsp…) no los reproduce ningún navegador.
  */
 const ESQUEMA_REPRODUCIBLE = /^https?:\/\//i;
 
-/**
- * Tope de espera al descargar la lista. Sin él, un origen que no responde deja
- * la petición colgada hasta que la plataforma corta la función entera y la
- * página no llega a pintarse.
- */
+/** Sin tope, un origen que no responde cuelga la función y la página no se pinta. */
 const M3U_TIMEOUT_MS = 8000;
 
 /** Cuánto se reutiliza la lista ya interpretada antes de volver a descargarla. */
 const PLAYLIST_CACHE_MS = 5 * 60 * 1000;
 
-/**
- * Tope de tamaño de la lista. El tiempo de espera solo no protege: un origen
- * rápido con un cuerpo enorme agota la memoria antes de que el reloj sirva de
- * nada, y `response.text()` no tiene freno. 20 MB deja margen de sobra — la
- * lista por defecto son 1,6 MB.
- */
+/** El tiempo solo no protege: un cuerpo enorme agota la memoria antes. La de por defecto son 1,6 MB. */
 const MAX_M3U_BYTES = 20 * 1024 * 1024;
 
 export function getM3uSourceUrl(): string {
@@ -103,19 +65,8 @@ export function getM3uSourceUrl(): string {
 }
 
 /**
- * Cuando `cacheComponents` (PPR) termina de fotografiar el armazón estático de
- * `/`, Next corta en seco cualquier `fetch()` que quedara pendiente fuera de
- * esa foto — es la señal interna de «esto es dinámico, sigue detrás», no un
- * fallo de la lista M3U. Como esta función ya devuelve `null` y deja seguir a
- * quien llama, ya se está haciendo exactamente lo que pide el mensaje de Next
- * («should handle it in that context»); lo único que sobra es registrarlo
- * como error, que en cada build imprimía un fallo que no existe.
- *
- * No hay API pública para reconocerlo — el único rastro es el `digest`
- * interno de Next, `HANGING_PROMISE_REJECTION` (`dynamic-rendering-utils.js`).
- * Se compara la cadena en vez de importar `next/dist/server/...`: si el
- * nombre cambiara en una versión futura, esto deja de filtrar el ruido en vez
- * de arriesgarse a romper el build por depender de una ruta interna.
+ * Next corta los `fetch` pendientes al terminar el prerender: no es un fallo y no se registra.
+ * Se compara el `digest` como texto para no depender de una ruta interna de Next.
  */
 function esRechazoDePrerenderCompletado(error: unknown): boolean {
   return (
@@ -129,9 +80,7 @@ function esRechazoDePrerenderCompletado(error: unknown): boolean {
 async function fetchM3uText(): Promise<string | null> {
   const source = getM3uSourceUrl();
   try {
-    // `no-store` a propósito: la caché de datos de Next descarta respuestas de
-    // más de 2 MB, y estas listas las superan de largo. El almacenamiento lo
-    // hace loadM3uPlaylist(), que además evita volver a descargar.
+    // `no-store`: la caché de Next descarta respuestas de más de 2 MB; la guarda `loadM3uPlaylist()`.
     const response = await fetch(source, {
       cache: "no-store",
       signal: AbortSignal.timeout(M3U_TIMEOUT_MS),
@@ -167,10 +116,7 @@ async function fetchM3uText(): Promise<string | null> {
   return null;
 }
 
-/**
- * Algunas listas referencian su guía de programación (EPG XMLTV) en la primera
- * línea: `#EXTM3U url-tvg="https://.../epg.xml.gz"`.
- */
+/** La guía XMLTV que algunas listas declaran en la primera línea (`url-tvg=`). */
 export function extractEpgUrl(m3uText: string): string | null {
   const headerLine = m3uText.split("\n", 1)[0] ?? "";
   const match = headerLine.match(/\b(?:url-tvg|x-tvg-url|tvg-url)="([^"]+)"/i);
@@ -195,31 +141,17 @@ function getGroupTitle(item: RawM3uChannel): string {
 /** Etiquetas de calidad/códec que las listas pegan al final del nombre. */
 const QUALITY_TAG = /(?:fhd|uhd|4k|8k|hd|sd|hevc|h\.?26[45]|x26[45]|av1|\d{2,3}\s?fps)/;
 
-/**
- * Restos de atributos que se cuelan en el nombre cuando quien generó la lista
- * partió mal la línea `#EXTINF`. El gist trae entradas cuyo nombre es
- * literalmente un trozo de user-agent: `like Gecko) Chrome/120.0 ...",SIL TV`.
- */
+/** Restos de atributos colados en el nombre por una línea `#EXTINF` mal partida (pasa en el gist). */
 const SPILLED_ATTRIBUTES = /gecko\)|chrome\/|libvlc|group-title|user-agent|safari\//i;
 
-/**
- * Rescata el nombre real de una entrada mal formada.
- *
- * En `#EXTINF` el nombre es lo que va tras la última coma, así que cuando se
- * detecta basura de atributos se toma ese trozo. Se hace solo en ese caso: hay
- * canales con coma legítima en el nombre y partirlos siempre los estropearía.
- */
+/** Tras la última coma, solo si hay basura: hay nombres con coma legítima. */
 function rescueSpilledName(rawName: string): string {
   if (!SPILLED_ATTRIBUTES.test(rawName)) return rawName;
   const afterLastComma = rawName.slice(rawName.lastIndexOf(",") + 1).trim();
   return afterLastComma || rawName;
 }
 
-/**
- * Quita sufijos de calidad y notas del nombre, ej.
- * `BBC Persian (720p) (HEVC) [Not 24/7]` -> `BBC Persian`. Se repite porque
- * suelen venir apilados.
- */
+/** `BBC Persian (720p) (HEVC) [Not 24/7]` → `BBC Persian`; en bucle porque vienen apilados. */
 export function cleanChannelName(rawName: string): string {
   let result = rescueSpilledName(rawName).trim();
   let previous: string;
@@ -234,12 +166,7 @@ export function cleanChannelName(rawName: string): string {
   return result || rawName.trim();
 }
 
-/**
- * Los `tvg-id` estilo iptv-org codifican el país del canal:
- * `Canal3.gt@SD` -> `gt`, `00sReplay.us@SD` -> `us`. Es una señal mucho más
- * fiable que adivinar por el nombre, sobre todo para distinguir el "Canal 3"
- * de Guatemala del de Argentina.
- */
+/** `Canal3.gt@SD` → `gt`: mucho más fiable que adivinar por el nombre. */
 function countryFromTvgId(tvgId: string): string {
   const match = tvgId.match(/\.([a-z]{2})(?:@|$)/i);
   return match ? match[1].toLowerCase() : "";
@@ -253,24 +180,18 @@ function getDeduplicationKey(item: RawM3uChannel): string {
   return `name:${normalizeText(item.name || item.title || "")}`;
 }
 
-// Un Collator reutilizado en vez de String.localeCompare: con listas de más de
-// 10.000 canales la diferencia es de ~1300 ms a ~50 ms, porque localeCompare
-// reconstruye el colador en cada comparación.
+// Un `Collator` reutilizado: `localeCompare` lo rehace en cada comparación (~1300 ms → ~50 ms).
 const nameCollator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 
 function sortChannels(channels: ParsedChannel[]): ParsedChannel[] {
-  // Se calcula el rango una sola vez por canal: hacerlo dentro del comparador
-  // significaría recorrer las expresiones regulares en cada comparación, y con
-  // listas de miles de canales eso son cientos de miles de evaluaciones.
+  // El rango una vez por canal, no dentro del comparador.
   const rank = new Map(channels.map((channel) => [channel, priorityRank(channel.name, channel.category)]));
 
   return [...channels].sort((a, b) => {
     const byCategory = compareByCategory(a.category, b.category);
     if (byCategory !== 0) return byCategory;
 
-    // Dentro de la categoría mandan los canales importantes, en su orden. El
-    // número de canal no interviene: en una lista con miles de señales de
-    // varios países no dice nada de lo que alguien quiere ver.
+    // Dentro de la categoría mandan los importantes; el número de la lista no dice nada.
     const byPriority = (rank.get(a) ?? 0) - (rank.get(b) ?? 0);
     if (byPriority !== 0) return byPriority;
 
@@ -301,13 +222,7 @@ export function parseM3uChannels(m3uText: string): ParsedChannel[] {
     if (!unique.has(key)) unique.set(key, item);
   }
 
-  /**
-   * Segunda fuente del mismo canal: la misma señal suele venir dos veces con
-   * URLs distintas («ESPN», «ESPN HD», «ESPN FHD» → todo es «ESPN» tras
-   * `cleanChannelName`). Guardar las dos como canales distintos duplicaba la
-   * lista y partía la memoria de caídos; guardar la segunda como
-   * `streamUrlBackup` da un reintento gratis cuando la primera no responde.
-   */
+  /** La misma señal con otra URL va como `streamUrlBackup`: duplicarla partía la memoria de caídos. */
   const porNombre = new Map<string, ParsedChannel>();
   const enOrden: ParsedChannel[] = [];
   const claveNombre = (nombre: string, categoria: string) =>
@@ -317,10 +232,7 @@ export function parseM3uChannels(m3uText: string): ParsedChannel[] {
     const name = cleanChannelName(item.name || item.title || item.tvg?.name || `Canal ${index + 1}`);
     const group = getGroupTitle(item);
     const tvgId = item.tvg?.id?.trim() ?? "";
-    // El logo de la lista manda; si no trae, se busca por nombre en el índice local.
-    // El logo sale de la lista y acaba en un `<img src>`: mismo criterio. Sin
-    // esquema válido se cae al índice local, que es el camino que ya existía
-    // para las entradas sin logo.
+    // El logo de la lista manda si tiene esquema válido (acaba en un `<img>`); si no, el índice local.
     const deLaLista = item.tvg?.logo || item.logo || "";
     const logoUrl =
       (ESQUEMA_REPRODUCIBLE.test(deLaLista.trim()) ? deLaLista : "") || findLogoUrl(name) || "";
@@ -336,9 +248,7 @@ export function parseM3uChannels(m3uText: string): ParsedChannel[] {
     const clave = claveNombre(name, category);
     const existente = porNombre.get(clave);
     if (!existente) {
-      // El tema y el país se leen de la lista, y solo del primero de cada
-      // fusión: la clave de fusión no cambia (ver arriba), así que un
-      // respaldo de otro país sigue colgando del primero como hasta ahora.
+      // Tema y país del primero de cada fusión: la clave de fusión no cambia.
       const tema = temaDeCanal({ nombre: name, grupo: group });
       const pais = paisDeCanal({ nombre: name, tvgCountry: item.tvg?.country ?? "", tvgId });
       const canal: ParsedChannel = { name, category, logoUrl, streamUrl, tvgId, tema, pais };
@@ -366,15 +276,8 @@ export function parseM3uChannels(m3uText: string): ParsedChannel[] {
 }
 
 /**
- * Lista ya descargada e interpretada, guardada en memoria del proceso.
- *
- * La caducidad es por tiempo y no por contenido: comparar el texto obligaba a
- * descargar los 3 MB en cada visita solo para descubrir que no había cambiado.
- * Así, dentro de la ventana no se toca la red siquiera.
- *
- * El reloj es `performance.now()` y no `Date.now()`: para caducar algo dentro
- * del mismo proceso basta un reloj monótono, y Next 16 marca `Date.now()`
- * como valor inestable al prerenderizar (era el «1 Issue» de Inicio en dev).
+ * Caché en memoria por tiempo, no por contenido (comparar exigía descargarla). Reloj monótono:
+ * Next marca `Date.now()` como inestable al prerenderizar.
  */
 let cachedPlaylist: { source: string; playlist: M3uPlaylist; expiresAt: number } | null = null;
 

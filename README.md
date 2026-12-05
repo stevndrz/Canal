@@ -1,328 +1,113 @@
-# 📺 CanalCasa
+# CanalCasa
 
-Plataforma de streaming de TV para hogares guatemaltecos. Organiza canales nacionales, películas/series y más desde una única lista M3U (Gist), sin base de datos ni autenticación: la página queda 100% libre de infraestructura.
+Aplicación web familiar para ver televisión en directo desde una lista M3U,
+un catálogo de películas y series (TMDB y servidores externos) y «Ver juntos»
+sincronizado entre aparatos con Pusher. No tiene base de datos ni cuentas: el
+servidor descarga y normaliza la lista y el catálogo en cada petición, y cada
+aparato guarda lo suyo en `localStorage`. Se usa en televisores (Samsung Tizen,
+TCL con Android), iPhone y PC.
 
-## 🚀 Inicio rápido
+## Stack
 
-### Requisitos previos
+- Next.js 16 (App Router, Turbopack) y React 19, en TypeScript
+- Tailwind CSS 4 más dos hojas propias: `src/app/shell.css` y `src/app/globals.css`
+- Reproducción: hls.js, mpegts.js y `<video>` nativo
+- Pusher (`pusher-js`) para «Ver juntos»
+- Pruebas: Vitest (lógica de `src/lib`) y Playwright (`e2e/`)
+- Despliegue en Vercel, con `@vercel/analytics` y `@vercel/speed-insights`
 
-- **Node.js** 18.18+ (recomendado 20+)
-- Una lista M3U pública (por defecto se usa un [Gist](https://gist.github.com) con los canales de Guatemala)
+## Estructura
 
-### Instalación (desarrollo local)
+```
+src/
+  app/          Rutas: inicio, peliculas/, series/, anime/, sistema/ y api/
+    api/        buscar, canales, guia, pusher/auth, salud, stream
+  components/   livetv/, catalog/, player/, media/, shell/, views/ y los reproductores
+  hooks/        Estado con ciclo de vida: foco, mando, cast, progreso, sala
+  lib/          Lógica pura con sus pruebas (*.test.ts); config.ts y config.server.ts
+e2e/            Pruebas de Playwright y su servidor de datos falsos
+scripts/        Guía diaria, lista M3U, películas en R2, comprobadores
+empaque/        Envoltorios para Tizen y Android TV
+docs/           Arquitectura, seguridad, empaquetado y el equipo de agentes
+```
+
+El detalle de cada carpeta y las reglas que lo sostienen están en
+[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
+
+## Desarrollo
+
+Requiere Node.js 20.9 o superior.
 
 ```bash
 npm install
-npm run dev
+npm run dev        # http://localhost:3000
+npm run verify     # tipos, lint, pruebas unitarias y build (lo mismo que el CI)
+npm run e2e        # Playwright: compila y arranca la app en el puerto 3210
 ```
 
-Abre [http://localhost:3000](http://localhost:3000).
-
-Por defecto la app carga la lista M3U desde el Gist configurado en `src/lib/m3u.ts`. Para usar otra lista sin tocar el código, define la variable de entorno `M3U_URL` (ver abajo).
-
----
-
-## ☁️ Despliegue en Vercel
-
-1. Sube el proyecto a GitHub e impórtalo en Vercel (detecta Next.js automáticamente).
-2. (Opcional) En **Settings → Environment Variables**, define `M3U_URL` si quieres apuntar a una lista distinta a la que trae el código por defecto.
-3. Despliega. No hace falta configurar ninguna base de datos: la lista de canales se descarga en cada request (`revalidate: 30`) directamente desde la URL del M3U.
-
-### Actualizar la lista de canales
-
-No hace falta redesplegar ni tocar el código:
-
-1. Edita el archivo M3U que apunta `M3U_URL` (o el Gist por defecto).
-2. Agrega/quita bloques `#EXTINF` con su URL de stream.
-3. Guarda los cambios. La página los recoge automáticamente (caché de 30s).
-
-La importación elimina duplicados por URL de stream y organiza los canales priorizando Guatemala, deportes, noticias, películas/series, infantil, música, religión, entretenimiento e idioma.
-
----
-
-## ⚙️ Variables de entorno
-
-Ninguna es obligatoria: la app arranca recién clonada, sin configurar nada.
-
-| Variable             | Para qué                                                        |
-|----------------------|-----------------------------------------------------------------|
-| `M3U_URL`            | Otra lista de canales en vez del Gist que trae el código. ⚠️ **No apuntes a una lista de pago en un despliegue público**: sus URLs de emisión llevan tu usuario y contraseña dentro, y `/api/canales` las reparte a quien las pida ([por qué](docs/SEGURIDAD.md)) |
-| `EPG_URL`            | Guía de programación en XMLTV. Sin ella las filas no dicen qué dan. Ponerla además **desactiva** el `url-tvg` que venga dentro de la lista, que lo elige quien controle esa lista y no tú |
-| `TMDB_API_KEY`       | Credencial de TMDB. **No hay ninguna de reserva**: sin ella, Cine y series lo dice en pantalla y los canales siguen igual |
-| `STREMIO_MANIFESTS`  | Addons que sirven enlaces directos — **la vía sin anuncios**      |
-| `NEXT_PUBLIC_EMBED_PROVIDER_MOVIE` / `_TV` | Un servidor de embeds propio, delante de la lista |
-| `NEXT_PUBLIC_PUSHER_KEY` / `NEXT_PUBLIC_PUSHER_CLUSTER` / `PUSHER_SECRET` | «Ver juntos» en Mi enlace (plan gratis de [Pusher](https://pusher.com), con **Enable client events** activado). Sin la clave, el panel no aparece. El secreto **no** lleva `NEXT_PUBLIC_` |
-| `VIMEUS_API_KEY` | API key de Vimeus (**Sensitive**, solo servidor): el riel «Recién llegadas en latino» y la marca «Latino» por episodio. Sin ella, Vimeus funciona igual por iframe; solo faltan esos extras |
-| `NEXT_PUBLIC_VIMEUS_VIEW_KEY` | Opcional: la *view key* de Vimeus (pública, va en el iframe). Trae por defecto la de la cuenta de la casa |
-| `NEXT_PUBLIC_PELICULAS_URL` | URL pública del bucket de R2 con «Nuestras películas» (`https://pub-….r2.dev`). Ver [docs/PELICULAS-JUNTOS.md](docs/PELICULAS-JUNTOS.md) |
-| `NEXT_PUBLIC_CANALES_CASA` | Los canales que se ven de cajón, separados por comas. Salen los primeros en Canales y tienen su riel en Inicio, **en todos los aparatos** |
-| `CANALES_EN_HTML=todos` | Marcha atrás: manda los 7.822 canales en el HTML, como antes |
-
-Las que llevan credencial viven en [`src/lib/config.server.ts`](src/lib/config.server.ts),
-con `import "server-only"`, para que no puedan cruzar al navegador ni por
-accidente; las públicas, en [`src/lib/config.ts`](src/lib/config.ts).
-
----
-
-## 🚫 Películas sin anuncios (`STREMIO_MANIFESTS`)
-
-Los servidores «Servidor 1, 2, 3…» son iFrames de terceros: su reproductor, sus
-anuncios, y desde fuera **no se puede tocar nada de lo que pasa dentro**. Es el
-precio de que sean gratis.
-
-La única salida real no es bloquear sus anuncios, es **no usar su reproductor**.
-Eso es lo que hace `STREMIO_MANIFESTS`: un addon de Stremio es simplemente una
-URL que, dada una película por su id de IMDB, responde con una lista de enlaces
-de vídeo en JSON. Cuando alguno de esos enlaces es un `.mp4`/`.m3u8` directo,
-CanalCasa lo reproduce **en su propio `<video>` con hls.js** y el iFrame ajeno
-deja de existir: sin anuncios, sin sandbox y sin nada de nadie. Aparecen en la
-ficha como botones «Directo · …» junto a los demás.
-
-```bash
-STREMIO_MANIFESTS="https://addon-uno.example,https://addon-dos.example"
-```
-
-La URL es la **base** del addon, la que lleva `/manifest.json` detrás, incluido
-su trozo de configuración si lo tiene. La app pide `{base}/stream/movie/tt….json`.
-
-**El detalle que decide si esto te sirve:** [`stremio.ts`](src/lib/resolvers/stremio.ts)
-descarta todo lo que no sea http(s) directo, y **la mayoría de addons devuelven
-torrents**, que un navegador no puede reproducir. Para que un torrent se
-convierta en enlace directo hace falta un servicio de *debrid* configurado
-dentro de la URL del addon. Sin eso la lista llega vacía y la ficha se queda
-igual que antes, sin avisar.
-
-Por eso existe el comprobador, que aplica **los mismos filtros que la app**:
-
-```bash
-npm run addon -- https://tu-addon.example/con-su-configuracion
-```
-
-Dice cuántos enlaces llegan, cuántos sobreviven al filtro y —lo importante— si
-responden de verdad. Un enlace firmado contra la IP de quien lo pidió da 403
-desde el servidor, y ese fallo de otro modo solo se descubre dándole al play.
-
-> Dos avisos que ahorran tiempo. **Uno:** la petición sale del *servidor*
-> (`/api/stream`), no del navegador; los addons que bloquean IPs de centro de
-> datos fallan igual en Vercel. **Dos:** usa únicamente fuentes autorizadas.
-
----
-
-## 🛠️ Scripts disponibles
-
-| Comando            | Descripción                                        |
-|--------------------|----------------------------------------------------|
-| `npm run dev`      | Inicia el servidor de desarrollo (Turbo)           |
-| `npm run build`    | Compila la aplicación para producción              |
-| `npm run start`    | Inicia el servidor de producción                   |
-| `npm run lint`     | Ejecuta ESLint                                     |
-| `npm run typecheck`| Verifica tipos con TypeScript                      |
-| `npm run test`     | Pruebas de la lógica pura (vitest)                 |
-| `npm run addon`    | Comprueba si un addon de Stremio sirve enlaces     |
-| `npm run verify`   | **Los cuatro de golpe.** Lo mismo que corre en CI  |
-
----
-
-## 🏗️ Arquitectura del proyecto
-
-```
-Canal/
-├── src/
-│   ├── app/
-│   │   ├── globals.css         # Tokens, restablecimientos y pantallas propias
-│   │   ├── shell.css           # El armazón: barra, rieles, tarjetas, canales
-│   │   ├── layout.tsx          # Layout raíz con metadata
-│   │   ├── page.tsx            # Canales en vivo (SSR, dynamic)
-│   │   ├── peliculas/          # Catálogo TMDB y la ficha de cada título
-│   │   └── api/                # `canales`, `buscar` y `stream`: lo que no va en el HTML
-│   ├── components/
-│   │   ├── stream-player.tsx   # Reproductor de canales (hls.js / mpegts.js)
-│   │   ├── native-player.tsx   # Reproductor de enlaces directos, con controles
-│   │   ├── catalog/            # Ficha, servidores, filtros, buscador del catálogo
-│   │   ├── livetv/             # Pestaña de canales: lista, categorías, detalle
-│   │   ├── media/              # Tarjetas y rieles, compartidos por todo
-│   │   ├── player/             # Barra de controles y guía, compartidas
-│   │   ├── shell/              # Barra superior
-│   │   └── views/              # Una por destino: inicio, buscar, favoritos, ajustes…
-│   ├── hooks/                  # Navegación con mando, pantalla completa, cast…
-│   └── lib/
-│       ├── m3u.ts              # Descarga y normaliza la lista M3U (categorías, dedupe)
-│       ├── lista-canales.ts    # La lista lista para el cable, memorizada por descarga
-│       ├── canales-empaquetados.ts # Cómo viajan los canales, y el recorte de la portada
-│       ├── types.ts            # Tipo `Channel` compartido
-│       ├── catalog/            # TMDB, proveedores de reproducción, descubrimiento
-│       ├── reproduccion/       # Qué motor reproduce cada enlace, cast, bucles
-│       ├── resolvers/          # Fuentes directas (addons de Stremio)
-│       └── fuente-propia/      # «Mi enlace»: validar URLs y magnets
-├── scripts/                    # Utilidades sueltas (lista M3U, probar addons)
-├── next.config.ts
-├── package.json
-└── tsconfig.json
-```
-
-La lógica que se puede razonar sin montar un componente vive en `src/lib` y
-tiene pruebas; los componentes se quedan con el estado y el DOM. Las trampas de
-la cascada CSS están en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
-
-No hay `db/` ni `DATABASE_URL`: todo el estado vive en memoria del servidor (por
-request) y en `localStorage` del navegador. Lo que cada aparato recuerda:
-
-| Clave | Qué guarda |
-|---|---|
-| `canalcasa:ajustes` | Los Ajustes de reproducción |
-| `canalcasa:ultimo` | El último canal visto, con su nombre para poder verificarlo |
-| `canalcasa:caidos` | Qué canales han dejado de responder — ver [`canales-caidos.ts`](src/lib/canales-caidos.ts) |
-| `canalcasa:favorites` · `canalcasa:recents` · `canalcasa:fuentes` | Favoritos, historial y «Mi enlace» |
-
-Lo compartido entre aparatos NO va por ahí: va por configuración
-(`NEXT_PUBLIC_CANALES_CASA`), que se cambia en un sitio y aparece en todos.
-
-Sí hay `api/`:
-
-- `/api/buscar` y `/api/stream` existen para no sacar la credencial de TMDB al
-  navegador.
-- `/api/canales` sirve la lista completa. **El HTML de la portada solo lleva los
-  ~200 canales que se pintan al abrir**; el resto llega por aquí, ya con la
-  primera pantalla dibujada y desde una respuesta que sí se cachea en el borde.
-  Con eso la portada pasó de 376 KB a 58 KB comprimidos. El porqué y el cómo
-  están en [`src/lib/canales-empaquetados.ts`](src/lib/canales-empaquetados.ts);
-  lo importante es que **el `id` de cada canal no cambia**, porque los favoritos
-  guardados son ids.
-
----
-
-## 📡 Reproducción de video
-
-El reproductor (`src/components/stream-player.tsx`) reproduce las URLs del M3U **directamente**, sin proxy intermedio:
-
-- **HLS (`.m3u8` o sin extensión, el caso más común en listas IPTV)** → [`hls.js`](https://github.com/video-dev/hls.js) si el navegador lo soporta (Chrome, Firefox, Edge); en Safari se usa reproducción nativa.
-- **MPEG-TS / FLV (`.ts`, `.flv`)** → [`mpegts.js`](https://github.com/xqq/mpegts.js).
-- **Otros formatos (`.mp4`, `.webm`, `.mkv`, `.mov`)** → `<video>` nativo.
-
-El componente se carga con `next/dynamic` (`ssr: false`) porque estas librerías dependen de globals del navegador (`self`, `MediaSource`) y no pueden evaluarse en el servidor.
-
-> Si un canal específico no carga, normalmente es porque esa fuente no tiene CORS habilitado para reproducción web — no es un problema de la app. El botón **Reintentar** vuelve a intentar la conexión ante cortes momentáneos de la señal.
-
----
-
-## ⭐ Favoritos (sin base de datos)
-
-Los favoritos se guardan en `localStorage` del navegador (clave `canalcasa:favorites`), identificados por la URL del stream. No se pierden al recargar la página, pero son locales a cada navegador/dispositivo.
-
----
-
-## 📺 Optimización para TV
-
-CanalCasa está diseñada para funcionar en Smart TVs y pantallas grandes.
-
-### Navegación con control remoto
-
-Durante la reproducción a pantalla completa
-([`fullscreen-player.tsx`](src/components/fullscreen-player.tsx)):
-
-| Tecla                    | Acción                                    |
-|--------------------------|-------------------------------------------|
-| `↑` `↓` `←` `→`          | Zapear al canal anterior / siguiente      |
-| `Enter` / OK             | Abrir y cerrar la guía de canales         |
-| `Espacio` / `K`          | Play / Pausa                              |
-| `M`                      | Silenciar / activar sonido                |
-| cualquier otra           | Despertar los controles                   |
-
-Fuera del reproductor manda la navegación espacial
-([`use-spatial-nav.ts`](src/hooks/use-spatial-nav.ts)): las flechas mueven el
-foco entre piezas, y `Esc`, `Retroceso` o la tecla Atrás del mando (`GoBack`,
-`BrowserBack`) vuelven atrás.
-
-> Pantalla completa se pide con doble clic sobre el vídeo o con su botón, no
-> con una tecla: `requestFullscreen` solo funciona dentro de un gesto.
-
-### Buenas prácticas para TV
-
-1. **Foco visible**: la pieza enfocada se ilumina con un borde **blanco** (`--foco-borde`) y crece un 6%. Es el gesto del televisor, y es uno solo en toda la app.
-2. **Controles del reproductor**: Se auto-ocultan después de 4 segundos para no distraer.
-3. **Tipografía fluida**: los tamaños van en `clamp()` contra el viewport, así que crecen solos en un televisor sin necesidad de un salto por resolución.
-4. **Scroll suave**: El canal seleccionado siempre se mantiene visible con `scrollIntoView`.
-5. **Reduced motion**: Respeta `prefers-reduced-motion` para usuarios sensibles.
-
----
-
-## 🎨 Guía de estilos
-
-Lenguaje de televisor: fondo negro real, foco como protagonista, texto siempre
-debajo de la imagen. Los tokens viven en `src/app/shell.css`.
-
-| Token             | Uso                                              |
-|-------------------|--------------------------------------------------|
-| `--bg` `#000`     | Fondo. Negro real: en un OLED se apaga del todo  |
-| `--text` `#f5f5f7`| Texto principal                                  |
-| `--muted` / `--soft` / `--faint` | Los tres escalones de menos presencia |
-| `--gold` `#ffd60a`| Favoritos y valoraciones                         |
-| `--red` `#ff453a` | El punto del directo                             |
-| `--margen`        | Margen lateral **único** de toda la app          |
-| `--foco-borde`    | Borde blanco de 4px del foco                     |
-
-Dos hojas: `shell.css` (armazón) y `globals.css` (tokens, restablecimientos y
-pantallas propias). El reparto y las trampas de la cascada están en
-[`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
-
----
-
-## 🧑‍💻 Cómo agregar un campo a `Channel`
-
-> ⚠️ **Piénsalo dos veces.** La lista se serializa entera dentro del HTML de la
-> portada: un campo de treinta caracteres son 230 KB más que descargar y, sobre
-> todo, **interpretar** — que en un televisor barato es lo que se nota. Si el
-> valor se puede calcular en el cliente, calcúlalo ahí; si es constante, no lo
-> mandes. Ya se retiraron cuatro campos por esto (`description`, `logoText`,
-> `isFavorite`, `isLive`): sumaban 1,4 MB.
-
-1. Actualiza `Channel` en `src/lib/types.ts` (`ParsedChannel` se deriva solo).
-2. Llena el campo al construir el objeto en `parseM3uChannels` (`src/lib/m3u.ts`).
-3. Si puede faltar, decláralo opcional y **omite la clave** en vez de asignar
-   `undefined`: React lo serializa como el texto literal `"$undefined"`.
-
-## 🧑‍💻 Cómo agregar un atajo de teclado
-
-En [`src/components/fullscreen-player.tsx`](src/components/fullscreen-player.tsx),
-dentro del `switch (event.key)` de `onKeyDown`:
-
-```ts
-case "r":
-case "R":
-  event.preventDefault();
-  // Acción para la tecla R
-  return;
-```
-
-Ojo con el `default`, que llama a `wake()`: cualquier tecla no reconocida
-despierta los controles a propósito. Un `case` nuevo que no haga `return` se
-comería también ese comportamiento.
-
----
-
-## 👥 El equipo de agentes
-
-Cinco agentes, cada uno dueño de una zona del código: canales, catálogo, diseño,
-calidad y dispositivos. Quién es quién, cómo se invocan y las reglas que
-comparten están en [`docs/EQUIPO.md`](docs/EQUIPO.md).
-
----
-
-## 🧪 Verificación
-
-```bash
-npm run verify   # tipos + estilo + pruebas + compilación
-```
-
-`npm run build` es el que de verdad atrapa los fallos: este proyecto ya se cayó
-en producción con un 500 porque `hls.js` y `mpegts.js` llegaron al paquete del
-servidor.
-
-Los componentes se comprueban con Playwright contra la app real, no con jsdom:
-el detalle de por qué está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
-
----
-
-## 📄 Licencia
-
-Uso privado. Hecho para hogares guatemaltecos · Usa únicamente fuentes autorizadas.
+Para `npm run e2e`, la primera vez: `npx playwright install chromium`. Se lanza
+con el servidor de desarrollo parado, porque compila en `.next`.
+
+Otros scripts: `build`, `start`, `lint`, `typecheck`, `test`, `test:watch` y
+`addon` (comprueba un addon de Stremio; ver ARQUITECTURA).
+
+## Variables de entorno
+
+Ninguna es obligatoria: la app compila y arranca recién clonada (el CI compila
+sin secretos a propósito). Solo `src/lib/config.ts` (públicas) y
+`src/lib/config.server.ts` (servidor, con `import "server-only"`) leen
+`process.env`.
+
+| Variable | Dónde | Para qué |
+|---|---|---|
+| `M3U_URL` | Servidor | Lista de canales. Por defecto, un gist público. No uses una lista de pago en un despliegue público: `/api/canales` reparte sus URLs ([SEGURIDAD](docs/SEGURIDAD.md)) |
+| `EPG_URL` | Servidor | Guías XMLTV separadas por comas; sustituye a las de por defecto (rama `guia`, la de la lista y `fuentes-guia.ts`). `no` apaga la guía |
+| `TMDB_API_KEY` | Servidor, secreta | Catálogo de películas y series. Sin ella, la sección lo indica y los canales siguen igual |
+| `TMDB_API_BASE` | Servidor | Espejo o simulador de TMDB para pruebas. Por defecto, la API pública |
+| `STREMIO_MANIFESTS` | Servidor | URLs base de addons de Stremio, separadas por comas: enlaces directos sin iframe |
+| `PUSHER_SECRET` | Servidor, secreta | Firma las salas de «Ver juntos» en `/api/pusher/auth` |
+| `VIMEUS_API_KEY` | Servidor, secreta | Listados en latino de Vimeus. Sin ella, Vimeus funciona por iframe sin esos extras |
+| `CANALES_EN_HTML` | Servidor | `todos` manda la lista entera en el HTML en vez de ~200 canales |
+| `NEXT_PUBLIC_PUSHER_KEY` | Pública | Clave de Pusher. Sin ella no aparece «Ver juntos» |
+| `NEXT_PUBLIC_PUSHER_CLUSTER` | Pública | Clúster de Pusher. Por defecto `mt1` |
+| `NEXT_PUBLIC_PELICULAS_URL` | Pública | URL del bucket de R2 con «Nuestras películas» ([PELICULAS-JUNTOS](docs/PELICULAS-JUNTOS.md)) |
+| `NEXT_PUBLIC_VIMEUS_VIEW_KEY` | Pública | *View key* de Vimeus para el iframe. Trae una por defecto |
+| `NEXT_PUBLIC_CANAL_INICIAL` | Pública | Canal de arranque, por nombre. Por defecto `Canal 7` |
+| `NEXT_PUBLIC_CANALES_CASA` | Pública | Canales fijos de todos los aparatos, separados por comas |
+| `NEXT_PUBLIC_EMBED_PROVIDER_MOVIE` / `_TV` | Pública | Servidor de embeds propio; admite `{tmdbId}`, `{season}` y `{episode}` |
+
+Las `NEXT_PUBLIC_*` se graban al compilar: cambiarlas exige redesplegar.
+
+## Despliegue
+
+Vercel, conectado a este repositorio de GitHub:
+
+1. Proyecto `canal`, framework Next.js, Node 24.x. No hay `vercel.json` ni
+   base de datos que preparar.
+2. Producción sale de `main`. Las demás ramas generan vistas previas, que
+   piden sesión de Vercel (los dominios propios no).
+3. Las variables van en *Settings → Environment Variables*. Las secretas
+   (`TMDB_API_KEY`, `PUSHER_SECRET`, `VIMEUS_API_KEY`) se marcan *Sensitive* y
+   nunca llevan `NEXT_PUBLIC_`.
+
+Flujos de GitHub Actions (`.github/workflows/`):
+
+- `ci.yml`: `npm audit`, tipos, lint, pruebas y build; y en otro trabajo, `npm run e2e`.
+- `guia.yml`: cada madrugada reescribe la rama `guia` con la guía de canales. No se toca a mano.
+- `revisar-fuentes.yml`: cada lunes comprueba canales y servidores y abre un issue si algo cae.
+- `apk.yml`: a mano, genera el APK para Android TV.
+
+## Documentación
+
+- [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md): dónde vive cada cosa, reglas, pruebas, reproducción y mando
+- [`docs/SEGURIDAD.md`](docs/SEGURIDAD.md): credenciales, CSP y riesgos aceptados
+- [`docs/EMPAQUETADO.md`](docs/EMPAQUETADO.md): instalar en Tizen y Android TV
+- [`docs/PELICULAS-JUNTOS.md`](docs/PELICULAS-JUNTOS.md): películas propias en R2 y «Ver juntos»
+- [`docs/FUENTE-PROPIA.md`](docs/FUENTE-PROPIA.md): «Mi enlace»
+- [`docs/VIMEUS-JUNTOS.md`](docs/VIMEUS-JUNTOS.md): Vimeus en «Ver juntos»
+- [`docs/SALUD-CODIGO.md`](docs/SALUD-CODIGO.md): estado del código y plan de refactor
+- [`docs/EQUIPO.md`](docs/EQUIPO.md) y [`AGENTS.md`](AGENTS.md): el equipo de agentes y sus reglas
+
+## Licencia
+
+[MIT](LICENSE).

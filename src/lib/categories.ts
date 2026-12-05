@@ -1,10 +1,4 @@
-/**
- * Clasificación de canales y estilo visual por categoría.
- *
- * Las listas M3U públicas grandes suelen traer `group-title` en inglés y sin
- * `tvg-country`/`tvg-id`, así que la clasificación se apoya sobre todo en el
- * nombre del canal y ese `group-title`.
- */
+/** Clasificación por categoría: las listas públicas casi no traen país, así que manda el nombre y `group-title`. */
 
 import { normalizeText } from "./text";
 
@@ -24,18 +18,10 @@ export const CATEGORY_ORDER = [
   "General",
 ] as const;
 
-/**
- * Señales inequívocas de canal guatemalteco: pueden aparecer en cualquier parte
- * del texto sin riesgo de confundirse con canales de otros países.
- */
+/** Señales que no se confunden con canales de otros países, en cualquier parte del texto. */
 const GUATEMALA_SIGNALS = /\b(guatemal\w*|chapin\w*|guatevision|tn ?23|totovision|tigo ?sports)\b/;
 
-/**
- * Nombres genéricos que SOLO cuentan si el canal se llama exactamente así.
- * Media Latinoamérica tiene un "Canal 3" o un "Canal 13" (Formosa, Jujuy,
- * Chiapas, Boaco...), así que buscarlos como subcadena llenaba la categoría
- * Guatemala de canales de otros países.
- */
+/** Solo con el nombre exacto: medio continente tiene un «Canal 3» o un «Canal 13». */
 const GUATEMALA_EXACT_NAMES = /^(canal ?[3789]|canal ?1[13]|canal ?2[07]|canal ?11 tutv)$/;
 
 /** Reglas en orden: la primera que coincide gana. */
@@ -67,13 +53,8 @@ export function classifyChannel({ name, group = "", country = "", language = "" 
   const normalizedCountry = normalizeText(country).trim();
   const haystack = normalizeText(`${name} ${group} ${country} ${language}`);
 
-  // Guatemala se evalúa primero y con reglas propias: es la categoría
-  // prioritaria y la que más se contamina si se adivina por el nombre.
-  //
-  // Cuando la lista dice de qué país es el canal (por `tvg-country` o por el
-  // sufijo del `tvg-id`, ej. `Canal3.gt@SD`), esa información manda y el
-  // nombre no se consulta: así "Tigo Sports" de Bolivia o "Canal 3" de
-  // Formosa no acaban en la categoría de Guatemala.
+  // Guatemala primero y con reglas propias: es la que más se contamina adivinando.
+  // Si la lista dice el país (`tvg-country` o sufijo del `tvg-id`), manda sobre el nombre.
   if (normalizedCountry) {
     return /\bgt\b/.test(normalizedCountry) ? "Guatemala" : classifyByContent(haystack);
   }
@@ -101,11 +82,7 @@ export function compareByCategory(a: string, b: string): number {
   return (indexA === -1 ? CATEGORY_ORDER.length : indexA) - (indexB === -1 ? CATEGORY_ORDER.length : indexB);
 }
 
-/**
- * Canales guatemaltecos principales, en el orden en que deben aparecer en el
- * acceso rápido. Se emparejan por nombre; los que no estén en la lista M3U
- * cargada simplemente no aparecen.
- */
+/** Guatemaltecos principales en el orden del acceso rápido; los que no estén en la lista no salen. */
 export const FEATURED_CHANNEL_PATTERNS: { label: string; pattern: RegExp }[] = [
   { label: "Canal 3", pattern: /^canal ?3$|^tres$|^trecevision$/ },
   { label: "Canal 7", pattern: /^canal ?7$|^siete$|^televisiete$/ },
@@ -119,17 +96,7 @@ export const FEATURED_CHANNEL_PATTERNS: { label: string; pattern: RegExp }[] = [
   { label: "Totovisión", pattern: /totovision/ },
 ];
 
-/**
- * Canales que deben salir primero dentro de su categoría, en este orden.
- *
- * La lista M3U trae miles de canales y el número que traiga cada uno no dice
- * nada de lo que la gente quiere ver: hay decenas de "Canal 5" de países
- * distintos. Aquí manda la importancia real, no el número.
- *
- * Guatemala reutiliza `FEATURED_CHANNEL_PATTERNS`, que ya define ese orden para
- * el acceso rápido: tener dos listas del mismo país acabaría con una
- * desactualizada respecto a la otra.
- */
+/** Primeros dentro de su categoría: el número de la lista no dice nada. Guatemala reutiliza el acceso rápido. */
 const CHANNEL_PRIORITY: Record<string, RegExp[]> = {
   Guatemala: FEATURED_CHANNEL_PATTERNS.map((featured) => featured.pattern),
   Deportes: [
@@ -157,9 +124,7 @@ const CHANNEL_PRIORITY: Record<string, RegExp[]> = {
     /studio ?universal/,
     /^sony$|sony ?channel/,
     /^axn$/,
-    // Detrás de los de pago, las marcas gratuitas que la lista pública sí
-    // trae: sin ellas, la sección «Películas y series» de Canales salía en
-    // orden alfabético («30A TV Classic Movies», «ABN Bible Movies»…).
+    // Las marcas gratuitas que la lista sí trae; sin ellas, «Películas y series» salía alfabética.
     /^pluto ?tv ?(cine|peliculas|series)/,
     /^pluto ?tv/,
     /rakuten/,
@@ -205,10 +170,7 @@ const CHANNEL_PRIORITY: Record<string, RegExp[]> = {
   ],
 };
 
-/**
- * Posición del canal dentro de la lista de importantes de su categoría.
- * Devuelve un número grande si no está, para que caiga detrás de todos ellos.
- */
+/** Posición entre los importantes; un número grande si no está, para que caiga detrás. */
 export function priorityRank(name: string, category: string): number {
   const patterns = CHANNEL_PRIORITY[category];
   if (!patterns) return Number.MAX_SAFE_INTEGER;

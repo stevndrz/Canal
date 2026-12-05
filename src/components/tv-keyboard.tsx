@@ -8,30 +8,15 @@ interface TvKeyboardProps {
   onKey: (char: string) => void;
   onBackspace: () => void;
   onClear: () => void;
-  /**
-   * La tecla «A» es la entrada de la vista (`data-nav-entrada`): al llegar con
-   * el mando, el foco cae en el teclado y no en un campo de texto que, en la
-   * tele, no se puede escribir. Ver `buscar-view.tsx`.
-   */
+  /** La «A» es la entrada de la vista: en la tele no se puede escribir en el campo. */
   entrada?: boolean;
 }
 
-/**
- * Las piezas de cada tecla, con los tokens de la paleta: relleno sutil en
- * reposo y el blanco del FOCO al enfocarla (con la tinta del fondo encima),
- * que es lo que se ve desde el sofá. Ninguna tecla está «elegida», así que el
- * acento no aparece aquí. Sin transición de color: solo se anima opacidad o
- * transformación, y el blanco tiene que estar ya en la tecla al soltar la
- * flecha, no llegar un instante después.
- */
+/** Sin transición de color: el blanco del foco tiene que estar ya al soltar la flecha. */
 const BASE =
   "grid min-h-12 place-items-center rounded-[var(--radio-md)] border border-[var(--borde-sutil)] bg-relleno font-medium text-tinta-2 hover:bg-[var(--relleno-hover)] hover:text-tinta-1 focus:bg-[var(--foco)] focus:text-fondo";
 
-/**
- * Teclado en pantalla para el mando. Las teclas son cuadradas y fluidas
- * (mínimo 48 px de alto y 44 de ancho), así que la cuadrícula nunca desborda
- * sobre los resultados.
- */
+/** Teclado en pantalla para el mando; teclas fluidas para no desbordar sobre los resultados. */
 export function TvKeyboard({ onKey, onBackspace, onClear, entrada = false }: TvKeyboardProps) {
   const keyClass = `${BASE} aspect-square min-w-11 flex-1 text-lg`;
   const wideClass = `${BASE} flex-[1_1_96px] px-4 text-sm`;

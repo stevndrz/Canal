@@ -5,20 +5,8 @@ import type { Channel } from "@/lib/types";
 import { claveDeId, idsDeClaves, idsEnOrden, leerGuardado, migrarIdsAClaves } from "@/lib/claves-canal";
 
 /**
- * Favoritos y recientes de canales, guardados por CLAVE ESTABLE
- * (`claves-canal.ts`) y no por posición en la lista.
- *
- * Hacia fuera la forma no cambia — `ids: Set<number>`, `toggle(id)`… — para
- * que ningún componente tenga que enterarse: la traducción clave ↔ id se hace
- * aquí, contra la lista que haya en ese momento.
- *
- * **Migración.** Lo viejo vive en `canalcasa:favorites` / `canalcasa:recents`
- * (ids). Lo nuevo, en `canalcasa:favoritos` / `canalcasa:recientes` (claves).
- * Mientras no se haya podido migrar, todo funciona exactamente como antes,
- * leyendo y escribiendo lo viejo. En cuanto la lista permite traducir sin
- * perder nada (`migrarIdsAClaves`), se escribe lo nuevo y desde entonces solo
- * se usa eso. **Lo viejo no se borra**: queda como copia de seguridad en el
- * aparato por si algo saliera mal.
+ * Favoritos y recientes por clave estable, no por posición; hacia fuera siguen siendo ids.
+ * Migra de las claves viejas cuando se puede sin perder nada, y no borra lo viejo.
  */
 
 type Estado = { claves: string[] } | { ids: number[] };
@@ -43,10 +31,7 @@ function escribir(clave: string, valor: unknown) {
   }
 }
 
-/**
- * El estado guardado, migrado en cuanto se puede. Compartido por favoritos y
- * recientes: lo único que cambia es qué se hace con la lista.
- */
+/** Estado guardado, migrado en cuanto se puede; compartido por favoritos y recientes. */
 function useGuardado(nueva: string, vieja: string, channels: readonly Channel[], listaCompleta: boolean) {
   const [estado, setEstado] = useState<Estado>({ claves: [] });
 
@@ -139,12 +124,6 @@ export function useRecientesDeCanal(channels: readonly Channel[], listaCompleta:
     [channels, limite, setEstado],
   );
 
-  /**
-   * El objeto, memorizado. Devolver `{ ids, push }` a pelo creaba una identidad
-   * nueva en cada render, y eso llegaba lejos: cambiaba `select` en
-   * `dashboard.tsx`, con él el `onOpen` de las tarjetas, y el comparador de
-   * `memo(MediaCard)` dejaba de acertar. Medido: 121 tarjetas repintadas por
-   * sintonizar un canal.
-   */
+  /** Memoizado: una identidad nueva por render acababa repintando 121 tarjetas. */
   return useMemo(() => ({ ids, push }), [ids, push]);
 }

@@ -15,15 +15,7 @@ const IDIOMAS: Record<string, string> = {
   de: "Alemán",
 };
 
-/**
- * Lo que va debajo del vídeo, en dos columnas.
- *
- * Sinopsis y reparto ocupan la ancha; la ficha técnica va al lado en vez de
- * convertirse en otra fila más de una lista vertical interminable.
- *
- * Extraído de `TitleDetail` junto con `FichaPortada`: entre las dos se llevan
- * 200 de sus 388 líneas y el anidamiento baja de catorce niveles a cinco.
- */
+/** Bajo el vídeo: sinopsis y reparto a lo ancho, ficha técnica al lado. */
 export function FichaColumnas({
   item,
   isSeries,
@@ -75,13 +67,7 @@ export function FichaColumnas({
   );
 }
 
-/**
- * La columna estrecha: una lista de definiciones con lo que se sabe del
- * título.
- *
- * Cada dato se omite si falta, en lugar de enseñar «Duración: —». Una ficha a
- * medias con huecos vacíos parece rota; sin ellos, simplemente es más corta.
- */
+/** Cada dato se omite si falta: una ficha con huecos parece rota. */
 function FichaTecnica({
   item,
   isSeries,

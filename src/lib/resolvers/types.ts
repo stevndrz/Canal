@@ -1,43 +1,21 @@
-/**
- * Contrato de `/api/stream`, compartido por el servidor y el navegador
- * (`ficha-reproductor.tsx`). Este archivo no puede importar nada que lea
- * `process.env`: llega hasta el cliente.
- */
+/** Contrato de `/api/stream` para servidor y navegador: nada que lea `process.env`. */
 
-/**
- * Un servidor de reproducción.
- *
- * - `embed` (por omisión): página con reproductor ajeno → iFrame.
- * - `video`: enlace directo (.mp4/.m3u8) → `<video>` propio, sin anuncios.
- */
+/** `embed`: reproductor ajeno en iframe. `video`: enlace directo en `<video>` propio. */
 export interface ServidorStream {
   id: string;
   /** Lo que se lee en el botón ("Servidor 1", "Servidor 2"). */
   label: string;
   url: string;
-  /**
-   * URL que va al `src` del iframe. En general coincide con `url`, pero
-   * `vimeus` se sirve del proxy propio para que sus scripts de anuncios no
-   * lleguen al reproductor. `disponibilidad.ts` usa `url` porque la
-   * comprobación 404/500 debe ir contra el origen real.
-   */
+  /** Lo que va al `src` del iframe; hoy igual a `url`. La comprobación 404/500 va contra `url`. */
   urlEmbed?: string;
   tipo?: "embed" | "video";
-  /**
-   * El proveedor esconde su reproductor tras una comprobación antirrobot que
-   * en un televisor puede no pasar nunca, dejando el marco recargándose. No se
-   * puede detectar desde fuera, así que la ficha ofrece antes la salida.
-   */
+  /** En una tele puede no pasar nunca y no se detecta desde fuera: la ficha ofrece antes la salida. */
   puertaAntirrobot?: boolean;
   /** Trae subtítulos en español. Se enseña en el botón: es lo que se busca. */
   subtitulos?: boolean;
   /** Doblaje latino (Vimeus). También se enseña en el botón. */
   latino?: boolean;
-  /**
-   * Este proveedor responde con un estado HTTP distinto cuando NO tiene el
-   * título, así que se le puede preguntar antes de ofrecerlo. Ver
-   * `lib/catalog/disponibilidad.ts` para la tabla de lo comprobado.
-   */
+  /** Dice con su estado HTTP si no tiene el título. Ver `lib/catalog/disponibilidad.ts`. */
   compruebaPorEstado?: boolean;
 }
 

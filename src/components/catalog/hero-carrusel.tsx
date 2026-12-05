@@ -11,16 +11,8 @@ export interface Destacado {
 }
 
 /**
- * Varios destacados en el héroe, con puntos para cambiar entre ellos.
- *
- * **Nunca cambia solo.** Un carrusel automático mueve el fondo mientras
- * alguien lee la sinopsis y, con el mando, se lleva el botón que se iba a
- * pulsar. Aquí solo cambia cuando la persona elige un punto: con el dedo, el
- * ratón, o con el mando (bajar desde «Ver ahora», ← → y OK).
- *
- * Los puntos son botones de verdad, con nombre («Destacado 2 de 5: Duna»)
- * para el lector de pantalla, y crecen en la tele y bajo el dedo hasta los
- * 44 px de objetivo aunque el punto que se ve sea pequeño.
+ * Varios destacados con puntos. Nunca cambia solo: movería el fondo mientras se lee
+ * y se llevaría el botón del mando.
  */
 export function HeroCarrusel({ destacados }: { destacados: Destacado[] }) {
   const [actual, setActual] = useState(0);
@@ -48,9 +40,7 @@ export function HeroCarrusel({ destacados }: { destacados: Destacado[] }) {
     ) : null;
 
   return (
-    // Sin `key` por título, a propósito: con ella React montaría el héroe de
-    // nuevo al cambiar, los puntos incluidos, y el foco del mando se perdería
-    // justo en el botón que se acaba de pulsar.
+    // Sin `key` por título: remontar el héroe perdería el foco del mando en el punto pulsado.
     <HeroDestacado
       item={elegido.item}
       trailerUrl={elegido.trailerUrl}

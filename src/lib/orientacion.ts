@@ -1,27 +1,8 @@
 import { esIPhone, esTelevisorUA } from "@/lib/dispositivo";
 
 /**
- * Girar el teléfono Android a horizontal al entrar a pantalla completa.
- *
- * Sin esto, quien sostiene el teléfono en vertical y pulsa «Pantalla» ve una
- * franja de 412×232 en una pantalla de 412×915: la pantalla completa no le ha
- * dado nada. Girada, la imagen pasa a 732×412, que es lo que hace YouTube.
- *
- * Solo donde tiene sentido, y por eso tantas guardas:
- * - **iPhone**: `webkitEnterFullscreen` abre el reproductor del sistema, que ya
- *   gira solo. Y `screen.orientation.lock` no existe en iOS.
- * - **Televisor**: ya es horizontal, y algunas teles rechazan el bloqueo con
- *   un error que no aporta nada.
- * - **Ratón**: un monitor no gira; bloquear ahí no hace nada o, peor, lanza.
- * - **Tableta**: se sostiene de cualquier manera y el vídeo cabe bien en las
- *   dos; que decida quien la sostiene, no la app.
- * - **Sin pantalla completa concedida**: Chrome solo deja bloquear la
- *   orientación dentro de ella, así que se llama DESPUÉS del `await` de
- *   `requestFullscreen`.
- *
- * Nunca lanza: la WebView del APK (que ya va en horizontal por su manifiesto),
- * Firefox o iPadOS rechazan el bloqueo, y eso no puede tumbar la pantalla
- * completa que sí se consiguió.
+ * Girar el Android a horizontal a pantalla completa (412×232 → 732×412). Ni iPhone, ni tele, ni
+ * ratón, ni tableta, y solo tras conceder la pantalla completa. Nunca lanza.
  */
 export async function girarAHorizontal(): Promise<void> {
   if (!puedeGirar()) return;
@@ -35,13 +16,7 @@ export async function girarAHorizontal(): Promise<void> {
   }
 }
 
-/**
- * Devolver la orientación al sistema al salir.
- *
- * Hay que llamarlo en TODAS las salidas —el botón «Salir», Atrás, el gesto de
- * volver de Android, que solo dispara `fullscreenchange`—: si no, el teléfono
- * se queda girado en Inicio con la página pensada para vertical.
- */
+/** En todas las salidas (también el gesto Atrás de Android), o queda girado en Inicio. */
 export function soltarOrientacion(): void {
   try {
     screen.orientation?.unlock?.();

@@ -25,6 +25,8 @@ import {
 import { useCast, type SubtituloCast } from "@/hooks/use-cast";
 import { useSeguirViendo } from "@/hooks/use-progreso";
 import { useFullscreen } from "@/hooks/use-fullscreen";
+import { useImagenEnImagen } from "@/hooks/use-imagen-en-imagen";
+import { useSesionDeMedios } from "@/hooks/use-sesion-de-medios";
 import { esIPhone } from "@/lib/dispositivo";
 import { extensionDe } from "@/lib/extension";
 import { accionDeTecla } from "@/lib/teclas-mando";
@@ -38,20 +40,8 @@ import {
 import { marcarInicio, registrarArranque, registrarAtasco, registrarFallo } from "@/lib/reproduccion/metricas";
 
 /**
- * Reproductor nativo para los enlaces propios del catálogo (`manual`).
- *
- * **Todo control lleva `data-nav`.** `useSpatialNav` solo recoge `[data-nav]`
- * y además hace `preventDefault()` en las cuatro flechas, así que un mando no
- * puede llegar a nada que no lo lleve — y en un televisor no hay Tab. Sin
- * estos atributos, esta pantalla era un callejón sin salida: no se podía ni
- * pausar, ni silenciar, ni salir de pantalla completa.
- *
- * Solo aquí tiene sentido añadir controles avanzados: en las fichas de tipo
- * `embed` manda el reproductor del proveedor, con sus propios controles.
- *
- * Reutiliza el mismo patrón de recuperación de errores que el de canales, pero
- * añade barra de progreso (una película sí se busca, un canal en vivo no),
- * selector de pistas de audio y de subtítulos.
+ * Reproductor de enlaces propios. Todo control lleva `data-nav`: el mando no llega a
+ * nada más. Añade lo que el vivo no tiene: progreso, audio y subtítulos.
  */
 
 interface AudioTrackOption {
@@ -104,30 +94,15 @@ export const NativePlayer = memo(function NativePlayer({
 }: {
   streams: ManualStream[];
   title: string;
-  /**
-   * Con qué nombre recordar por dónde iba esto. Sin ella no se sigue nada.
-   *
-   * Es opcional porque no todo lo que pasa por aquí se puede retomar: quien
-   * llame decide. Ver `lib/progreso.ts` para las claves.
-   */
+  /** Clave para recordar por dónde iba; sin ella no se sigue. Ver `lib/progreso.ts`. */
   claveProgreso?: string;
-  /**
-   * Quien necesite el `<video>` de verdad —hoy, la sala de «Ver juntos»— lo
-   * recibe aquí al montarse y `null` al desmontarse. Ver `use-ver-juntos.ts`.
-   */
+  /** Entrega el `<video>` a quien lo necesite (la sala de «Ver juntos»), y `null` al desmontar. */
   alVideo?: (video: HTMLVideoElement | null) => void;
-  /**
-   * Un aviso que va DENTRO del reproductor —hoy, el de la sala: «Toca para
-   * activar el sonido»—. Dentro y no encima de la página: así se ve también
-   * con el contenedor a pantalla completa, y justo donde se está mirando.
-   */
+  /** Aviso dentro del reproductor, para que se vea también a pantalla completa. */
   superpuesto?: React.ReactNode;
   /** Ocupa todo su contenedor, sin esquinas: la sala a pantalla completa. */
   inmersivo?: boolean;
-  /**
-   * Lo que va arriba a la izquierda en vez del título —la píldora de «Juntos»
-   * de la sala—. Se esconde con los controles.
-   */
+  /** Lo de arriba a la izquierda en vez del título (la píldora «Juntos»). Se esconde con los controles. */
   cabecera?: React.ReactNode;
   /** Imagen antes de arrancar (el fondo de TMDB en Mi enlace). */
   poster?: string;
@@ -142,15 +117,8 @@ export const NativePlayer = memo(function NativePlayer({
   const atascoDesde = useRef<number | null>(null);
 
   /**
-   * Pausa síncrona al ocultarse.
-   *
-   * Con `cacheComponents` activado (ver `next.config.ts`), Next no desmonta
-   * la ficha al navegar a otra sección: la oculta con `<Activity>`, que es
-   * `display:none` conservando el DOM. Eso no para un `<video>` — la limpieza
-   * de más abajo sí lo hace, pero vive en un `useEffect` normal, que corre
-   * DESPUÉS de pintar. Mientras tanto la película seguía sonando de fondo con
-   * el canal ya sintonizado encima: el «duplicado» al cambiar de pestaña.
-   * `useLayoutEffect` corre en el mismo commit que oculta el árbol.
+   * Pausa al ocultarse: `<Activity>` conserva el DOM y la limpieza normal llega tarde,
+   * con la película sonando bajo el canal. `useLayoutEffect` corre en el mismo commit.
    */
   useLayoutEffect(() => {
     const video = videoRef.current;
@@ -179,9 +147,7 @@ export const NativePlayer = memo(function NativePlayer({
   /** Línea de subtítulo activa, para pintarla en la capa propia. */
   const [subtitleText, setSubtitleText] = useState("");
   /* ── Chrome estilo Apple TV ───────────────────────────────────────────
-     La barra vive ENCIMA del vídeo (overlay) y se esconde sola cuando nadie
-     la toca: eso es lo que la hace leer como un reproductor de tvOS y no
-     como un mando suelto debajo de una imagen. */
+     La barra va encima del vídeo y se esconde sola, como en tvOS. */
   const [showControls, setShowControls] = useState(true);
   const [volume, setVolume] = useState(1);
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -189,29 +155,18 @@ export const NativePlayer = memo(function NativePlayer({
   const [bufferedEnd, setBufferedEnd] = useState(0);
   /** Qué desplegable flota sobre la barra: solo uno a la vez, como en tvOS. */
   const [openMenu, setOpenMenu] = useState<null | "version" | "audio" | "subs" | "speed">(null);
-  const [isPip, setIsPip] = useState(false);
   /** Vista previa del tiempo al pasar por la barra, y si se está arrastrando. */
   const [scrubPreview, setScrubPreview] = useState<number | null>(null);
   const [seeking, setSeeking] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /**
-   * Con qué se tocó el vídeo y si la barra se veía en ese momento. Con el
-   * dedo, tocar el vídeo enseña o esconde la barra —como en cualquier app de
-   * vídeo del teléfono— y no pausa: antes, el toque para ver los controles
-   * pausaba la película, y en «Ver juntos» se la pausaba también al otro.
-   */
+  /** Con el dedo, tocar el vídeo enseña o esconde la barra y no pausa (en la sala pausaba a todos). */
   const toqueRef = useRef<{ tactil: boolean; barraVisible: boolean }>({ tactil: false, barraVisible: true });
   const progressRef = useRef<HTMLDivElement | null>(null);
 
   const stream = streams[streamIndex] ?? streams[0];
   const subtitles = useMemo(() => stream?.subtitles ?? [], [stream]);
 
-  /**
-   * Los subtítulos también tienen que verse en la tele al transmitir: sin
-   * pasarlos al hook, el receptor recibe el vídeo mudo de letras. Memoizado
-   * para que la identidad no cambie en cada render (el hook los usa en
-   * efectos).
-   */
+  /** Los subtítulos también al transmitir, o la tele los recibe sin letras. Memoizado: el hook los usa en efectos. */
   const subtitulosCast = useMemo<SubtituloCast[]>(
     () =>
       subtitles.map((pista) => ({
@@ -232,6 +187,8 @@ export const NativePlayer = memo(function NativePlayer({
       subtituloActivo: activeSubtitle,
     });
   const { isFullscreen, isSupported: canFullscreen, toggleFullscreen } = useFullscreen(containerRef, videoRef);
+  // Título, carátula y controles en la pantalla de bloqueo y en los auriculares.
+  useSesionDeMedios(videoRef, title, poster, Boolean(stream));
 
   /**
    * Por dónde iba, si se sabe. Escribe directo, sin estado: ver el hook.
@@ -268,12 +225,8 @@ export const NativePlayer = memo(function NativePlayer({
       registrarFallo(motor, "pelicula");
     };
 
-    // Misma regla que el motor de canales: en los WebKit con AirPlay el HLS
-    // va nativo (ver `prefiereNativoPorAirplay`), hls.js solo para el resto.
-    // Y la librería se descarga SOLO aquí dentro (`cargarHls`, promesa
-    // cacheada en el motor): un `import` de nivel de módulo la metía en el
-    // chunk del reproductor aunque el enlace fuera un `.mp4` que el `<video>`
-    // lee solo —~580 KB pagados por nada—.
+    // Como en canales: en WebKit con AirPlay, HLS nativo. hls.js se descarga solo aquí,
+    // para no pagar ~580 KB al reproducir un `.mp4`.
     if (motor === "hls" && !prefiereNativoPorAirplay(video)) {
       const urlActual = stream.url;
       cargarHls()
@@ -294,15 +247,7 @@ export const NativePlayer = memo(function NativePlayer({
           }
           hlsRef.current = hls;
 
-          /**
-           * Las pistas de audio solo son accesibles de forma fiable por hls.js:
-           * Chrome no expone video.audioTracks.
-           *
-           * Se leen en `AUDIO_TRACKS_UPDATED` y no en `MANIFEST_PARSED`: en
-           * hls.js 1.7 la lista todavía está vacía en `MANIFEST_PARSED` (medido
-           * con un HLS de dos audios: `[]` ahí, «Latino» e «Inglés» un instante
-           * después). Leyendo solo allí, el selector de idioma no salía nunca.
-           */
+          /** En `AUDIO_TRACKS_UPDATED`: en hls.js 1.7 la lista aún está vacía en `MANIFEST_PARSED`. */
           const leerAudios = () => {
             if (cancelled) return;
             const tracks = hls.audioTracks ?? [];
@@ -313,12 +258,8 @@ export const NativePlayer = memo(function NativePlayer({
           hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, leerAudios);
 
           /**
-           * Recuperación acotada según la política común del motor
-           * (`planAnteErrorFatal`). Abandonar NO es rendirse del todo: antes de
-           * dar el enlace por muerto se prueba UNA vía más — entregarlo al
-           * `<video>` tal cual, porque varios televisores leen HLS de forma
-           * nativa aunque su MSE falle; si tampoco puede, `error` cae en
-           * `onNativeError`, que ya enseña el aviso de siempre.
+           * Recuperación acotada (`planAnteErrorFatal`). Antes de abandonar se prueba el `<video>`
+           * a pelo: varias teles leen HLS nativo aunque su MSE falle.
            */
           const recuperacion: EstadoRecuperacion = { intentos: 0, mediosRecuperados: false };
           hls.on(Hls.Events.ERROR, (_event, data) => {
@@ -358,11 +299,7 @@ export const NativePlayer = memo(function NativePlayer({
       video.src = stream.url;
     }
 
-    /**
-     * Audios del HLS nativo (Safari, iPhone). Allí no hay hls.js que los
-     * cuente: el propio `<video>` los expone en `audioTracks` —Chrome no—, y
-     * se cambia de uno a otro con `enabled`.
-     */
+    /** HLS nativo (Safari): el `<video>` expone `audioTracks` y se cambia con `enabled`. */
     const pistasNativas = (video as VideoConAudios).audioTracks;
     const leerAudiosNativos = () => {
       if (cancelled || hlsRef.current || !pistasNativas) return;
@@ -381,12 +318,8 @@ export const NativePlayer = memo(function NativePlayer({
       leerAudiosNativos();
 
       /**
-       * Retomar donde se quedó, una sola vez y solo si queda algo por ver.
-       *
-       * Va aquí y no antes porque hasta `loadedmetadata` el `<video>` no acepta
-       * un `currentTime`: asignarlo antes se pierde en silencio. Y se compara
-       * con la duración ya conocida para no saltar al final de un archivo
-       * distinto que reutilizara la clave.
+       * Retomar una vez, tras `loadedmetadata` (antes el `currentTime` se pierde), y solo
+       * si cabe en la duración, por si la clave es de otro archivo.
        */
       const retomar = posicionParaRetomar();
       if (retomar !== undefined && retomar < video.duration) {
@@ -445,11 +378,7 @@ export const NativePlayer = memo(function NativePlayer({
       cancelled = true;
       pistasNativas?.removeEventListener?.("addtrack", leerAudiosNativos);
       pistasNativas?.removeEventListener?.("change", leerAudiosNativos);
-      /**
-       * Al desmontar se apunta a la fuerza: salir de la pantalla es el momento
-       * más habitual de dejar algo a medias, y esperar al siguiente turno del
-       * reloj perdería justo esa posición.
-       */
+      /** Al desmontar se apunta a la fuerza: salir es cuando más se deja algo a medias. */
       apuntar(video.currentTime, video.duration, true);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
       video.removeEventListener("timeupdate", onTimeUpdate);
@@ -469,19 +398,8 @@ export const NativePlayer = memo(function NativePlayer({
 
   // --- Subtítulos -----------------------------------------------------------
   /**
-   * Los subtítulos se pintan en una capa propia, no los dibuja el navegador.
-   *
-   * El motivo es un fallo real de televisores Samsung (Tizen): su capa nativa
-   * de pistas de texto desaparece cuando la pantalla completa se pide sobre
-   * un contenedor del `<video>` — que es justo como entra aquí a lo grande —,
-   * así que los subtítulos se veían en la ficha y se esfumaban en fullscreen.
-   *
-   * Con `mode = "hidden"` la pista activa sigue avisando por `cuechange` sin
-   * que nadie la dibuje, y el texto activo va a un div nuestro dentro del
-   * contenedor: al ser DOM normal, escala con la pantalla completa en cualquier
-   * aparato. En iPhone no aplica: allí el botón abre el reproductor del
-   * sistema, que pinta él mismo las pistas, así que se dejan en `showing` y la
-   * capa propia se omite para no salir dos veces.
+   * Subtítulos en capa propia: en Tizen la capa nativa desaparece a pantalla completa.
+   * En iPhone no: el reproductor del sistema los pinta él.
    */
   useEffect(() => {
     const video = videoRef.current;
@@ -600,19 +518,14 @@ export const NativePlayer = memo(function NativePlayer({
         /* Algunos motores no exponen `buffered`: sin zona amortiguada y listo. */
       }
     };
-    const alPip = () => setIsPip(document.pictureInPictureElement === video);
     video.addEventListener("volumechange", alVolumen);
     video.addEventListener("ratechange", alRitmo);
     video.addEventListener("progress", alBuffer);
-    video.addEventListener("enterpictureinpicture", alPip);
-    video.addEventListener("leavepictureinpicture", alPip);
     alVolumen();
     return () => {
       video.removeEventListener("volumechange", alVolumen);
       video.removeEventListener("ratechange", alRitmo);
       video.removeEventListener("progress", alBuffer);
-      video.removeEventListener("enterpictureinpicture", alPip);
-      video.removeEventListener("leavepictureinpicture", alPip);
     };
   }, [stream?.url]);
 
@@ -653,19 +566,13 @@ export const NativePlayer = memo(function NativePlayer({
     [wake],
   );
 
+  /** Imagen en imagen, por la vía estándar o la de WebKit (iPhone). */
+  const pip = useImagenEnImagen(videoRef, stream?.url);
+  const { alternar: alternarPip } = pip;
   const togglePip = useCallback(async () => {
-    const video = videoRef.current as (HTMLVideoElement & {
-      requestPictureInPicture?: () => Promise<void>;
-    }) | null;
-    if (!video) return;
-    try {
-      if (document.pictureInPictureElement) await document.exitPictureInPicture();
-      else await video.requestPictureInPicture?.();
-    } catch {
-      /* Sin PiP en este aparato: el botón ya se oculta cuando no hay soporte. */
-    }
+    await alternarPip();
     wake();
-  }, [wake]);
+  }, [alternarPip, wake]);
 
   /** Tiempo que corresponde a un punto de la barra de progreso. */
   const timeFromClientX = useCallback(
@@ -712,22 +619,19 @@ export const NativePlayer = memo(function NativePlayer({
   }, [wake]);
 
   /**
-   * Atajos de teclado cuando el foco está dentro del reproductor: espacio/K
-   * pausa, J/L saltos de 10 s, flechas buscar/volumen, F pantalla completa,
-   * M silencio. Igual que YouTube/tvOS: quien viene de otro reproductor no
-   * tiene que aprender nada.
-   *
-   * Las cuatro flechas cortan la propagación además de `preventDefault`: en
-   * la ficha de un título, `useSpatialNav` (`navegacion-catalogo.tsx`) sigue
-   * escuchando `keydown` en `window` para mover el foco por la pantalla — ahí
-   * es correcto, es lo único que hace navegar con el mando en el resto de la
-   * ficha. Pero mientras el foco está DENTRO de este reproductor, sin cortar
-   * la propagación las dos rutas atendían la misma pulsación: retroceder 10s
-   * aquí Y saltar el foco a otro botón de la ficha a la vez, con lo que la
-   * siguiente flecha ya no llegaba a este `onKeyDown` — el mando se sentía
-   * roto a la segunda pulsación. `stopPropagation` es lo mismo que ya hace el
-   * riel de progreso más abajo para este mismo problema.
+   * Atajos como YouTube/tvOS. Las flechas cortan la propagación: si no, `useSpatialNav`
+   * movía también el foco fuera y la segunda pulsación ya no llegaba aquí.
    */
+  /** A pantalla completa de la sala el foco entra en Pausar: si no, las flechas no llegaban a `alTecla`. */
+  useEffect(() => {
+    if (!inmersivo) return;
+    const raiz = containerRef.current;
+    if (!raiz || raiz.contains(document.activeElement)) return;
+    wake();
+    const id = requestAnimationFrame(() => raiz.querySelector<HTMLElement>(".atv-btn.is-play")?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [inmersivo, wake]);
+
   const alTecla = useCallback(
     (evento: React.KeyboardEvent) => {
       const objetivo = evento.target as HTMLElement | null;
@@ -787,14 +691,8 @@ export const NativePlayer = memo(function NativePlayer({
   );
 
   /**
-   * Los botones de reproducir/pausar/parar del propio mando —no del teclado—,
-   * que en Tizen 4/5 y varios Android TV llegan SIN nombre (`event.key`
-   * "Unidentified", solo `keyCode`). `alTecla` de arriba es un `onKeyDown` de
-   * React: solo se dispara con el foco dentro de este contenedor. Estos
-   * botones del mando tienen que funcionar aunque el foco todavía no haya
-   * entrado aquí —por ejemplo, la primera pulsación tras abrir la ficha—, así
-   * que van en un listener de `window`, igual que en `fullscreen-player.tsx`.
-   * Ver `teclas-mando.ts` para la tabla de códigos.
+   * Botones de reproducción del mando (sin nombre en Tizen 4/5), en `window`: deben ir
+   * aunque el foco aún no esté dentro. Ver `teclas-mando.ts`.
    */
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -815,10 +713,6 @@ export const NativePlayer = memo(function NativePlayer({
 
   const progresoPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
   const bufferPct = duration > 0 ? Math.min(100, (bufferedEnd / duration) * 100) : 0;
-  const puedePip =
-    typeof document !== "undefined" && "pictureInPictureEnabled" in document
-      ? (document as Document & { pictureInPictureEnabled?: boolean }).pictureInPictureEnabled !== false
-      : true;
 
   if (!stream) {
     return (
@@ -1182,14 +1076,16 @@ export const NativePlayer = memo(function NativePlayer({
                 </button>
               )}
 
-              {puedePip && (
+              {/* Solo donde funciona de verdad (ver `lib/imagen-en-imagen.ts`), y
+                  también en el teléfono: es donde más se usa. */}
+              {pip.soportada && (
                 <button
                   data-nav="button"
                   type="button"
                   onClick={togglePip}
-                  aria-label={isPip ? "Salir de imagen en imagen" : "Imagen en imagen"}
-                  aria-pressed={isPip}
-                  className={`atv-btn is-opcional ${isPip ? "is-activo" : ""}`}
+                  aria-label={pip.activa ? "Salir de imagen en imagen" : "Imagen en imagen"}
+                  aria-pressed={pip.activa}
+                  className={`atv-btn is-pip ${pip.activa ? "is-activo" : ""}`}
                 >
                   <PictureInPicture2 aria-hidden="true" className="h-5 w-5" />
                 </button>

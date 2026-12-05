@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { extrasCast, PlayerControls } from "@/components/player/player-controls";
+import { extraImagenEnImagen, extrasCast, PlayerControls } from "@/components/player/player-controls";
 import { estadoDeEmision, InfoVivo } from "@/components/player/info-vivo";
 import { useCast } from "@/hooks/use-cast";
+import { useImagenEnImagen } from "@/hooks/use-imagen-en-imagen";
 import { esIPhone } from "@/lib/dispositivo";
 import { girarAHorizontal } from "@/lib/orientacion";
 import { esToqueEnElVideo } from "@/lib/toque-en-el-video";
@@ -15,13 +16,8 @@ import StreamPlayer, {
 } from "@/components/stream-player";
 
 /**
- * El canal en directo dentro de Inicio: la pieza que hace que la app se abra
- * viendo la tele y no una parrilla.
- *
- * Comparte `StreamPlayer` con el reproductor grande, así que HLS, MPEG-TS y
- * reintentos son idénticos; lo que cambia es el chrome. Nunca están montados
- * los dos a la vez, y eso importa: serían el doble de ancho de banda y dos
- * audios. Aquí tampoco va el reloj — la barra lo enseña a dos centímetros.
+ * El directo de Inicio. Comparte `StreamPlayer` con el grande; nunca están montados
+ * a la vez (doble ancho de banda y dos audios).
  */
 interface LiveCardProps {
   channel: Channel;
@@ -31,20 +27,12 @@ interface LiveCardProps {
   /** Cambiar de canal sin salir de Inicio. */
   onNext: () => void;
   onPrev: () => void;
-  /**
-   * La persona ha tocado el botón de sonido.
-   *
-   * Solo eso: el reproductor se silencia y se desilencia solo al arrancar, y
-   * guardar aquellos cambios escribiría ruido. Ver `recordarSilencio`.
-   */
+  /** Solo los toques al botón de sonido: los silencios del arranque escribirían ruido. */
   onSilencio?: (mudo: boolean) => void;
-  /**
-   * Si este canal ha llegado a dar imagen o ha fallado.
-   *
-   * Es lo único que se puede saber de verdad sobre la salud de un canal, y lo
-   * sabe el reproductor. Ver `canales-caidos.ts`.
-   */
+  /** Si el canal dio imagen o falló: lo único que se sabe de verdad. Ver `canales-caidos.ts`. */
   onSalud?: (canalId: number, funciona: boolean) => void;
+  /** Con imagen en imagen puesta, el shell no desmonta la tarjeta al cambiar de vista. */
+  onImagenEnImagen?: (activa: boolean) => void;
 }
 
 export function LiveCard({
@@ -55,6 +43,7 @@ export function LiveCard({
   onPrev,
   onSilencio,
   onSalud,
+  onImagenEnImagen,
 }: LiveCardProps) {
   const playerRef = useRef<StreamPlayerHandle | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -66,30 +55,16 @@ export function LiveCard({
   });
 
   /**
-   * Lo que el reproductor le cuenta a esta tarjeta. **Tiene que ser estable**:
-   * con una función en línea se abría un bucle de render sin fin con
-   * `StreamPlayer`, y el planificador quedaba ocupado sin parar, así que la
-   * navegación a «Cine y series» —una transición— **no se confirmaba nunca**
-   * mientras hubiera vídeo. `StreamPlayer` lo blinda por su lado; esto por el
-   * otro.
-   *
-   * La salud se decide por **flanco** y no por nivel: como condición sobre el
-   * estado actual, un canal caído disparaba en cada vuelta, y cada disparo
-   * escribía en `localStorage` y reordenaba 7.822 canales. Ver `cambioDeSalud`.
+   * Estable a la fuerza: en línea abría un bucle de render que bloqueaba las transiciones.
+   * Salud por flanco: por nivel, un canal caído escribía y reordenaba en cada vuelta.
    */
   const previo = useRef<{ canal: number; lectura: StreamPlayerState } | null>(null);
   const alCambiarEstado = useCallback(
     (siguiente: StreamPlayerState) => {
       setState(siguiente);
-      // Al zapear se olvida la lectura anterior: la salud de un canal no dice
-      // nada del siguiente, y compararlos daría un flanco inventado. Por eso la
-      // `ref` guarda de qué canal era la lectura, y no solo la lectura.
+      // La `ref` guarda de qué canal es la lectura: compararla con otro canal inventaría un flanco.
       const anterior = previo.current?.canal === channel.id ? previo.current.lectura : undefined;
-      // «Funciona» es haber dado imagen, no tener la intención de ver:
-      // `isPlaying` se pone en `true` en cuanto se zapea o se pulsa
-      // Reintentar, y sin esto un canal caído «revivía» antes de enseñar un
-      // solo fotograma. La lista de caídos oscilaba y escribía en
-      // `localStorage` en cada intento.
+      // «Funciona» es haber dado imagen: `isPlaying` sale `true` al zapear y un caído «revivía».
       const lectura = { ...siguiente, isPlaying: siguiente.isPlaying && siguiente.ttffMs !== undefined };
       previo.current = { canal: channel.id, lectura };
       const cambio = cambioDeSalud(anterior, lectura);
@@ -99,17 +74,8 @@ export function LiveCard({
   );
 
   /**
-   * Pantalla completa de verdad, en un solo gesto: `requestFullscreen` **solo
-   * funciona dentro de un gesto**, así que se pide aquí y no tras cambiar de
-   * vista.
-   *
-   * ⚠️ **En iPhone NO se cambia de vista.** Cambiar desmonta este reproductor,
-   * el `<video>` al que se acaba de pedir pantalla completa desaparece en el
-   * mismo fotograma y iOS la cancela — se veía el vídeo con la barra de Safari
-   * encima. Y tampoco aportaría nada: `webkitEnterFullscreen` abre el
-   * reproductor del sistema por encima de todo.
-   *
-   * En el resto se pide sobre el documento, que sobrevive al cambio de vista.
+   * `requestFullscreen` solo va dentro de un gesto, así que se pide aquí. En iPhone no se
+   * cambia de vista: desmontaría el `<video>` y iOS cancelaría la pantalla completa.
    */
   const expandir = useCallback(() => {
     if (esIPhone()) {
@@ -122,15 +88,7 @@ export function LiveCard({
     onExpand(channel);
   }, [onExpand, channel]);
 
-  /**
-   * Tocar la imagen pausa y reanuda.
-   *
-   * **Sin temporizador**, aunque el doble clic siga llevando a pantalla
-   * completa. Un doble clic son dos clics más el `dblclick`: el primero pausa,
-   * el segundo reanuda —queda como estaba— y después se expande. Esperar 250 ms
-   * a ver si llega el segundo daría un pausado con retardo, y el retardo en un
-   * control tan básico se nota mucho más que el parpadeo que evita.
-   */
+  /** Sin temporizador para el doble clic: el retardo en pausar se nota más que el parpadeo. */
   const alTocar = useCallback(
     (evento: React.MouseEvent) => {
       // Mientras conecta no hay nada que pausar: tocar para «ver si va» paraba
@@ -153,7 +111,18 @@ export function LiveCard({
     channel.name,
   );
 
-  const transmision = extrasCast({ metodo: castMethod, isCasting, startCasting, stopCasting });
+  const pip = useImagenEnImagen(videoRef, channel.streamUrl);
+  useEffect(() => {
+    onImagenEnImagen?.(pip.activa);
+  }, [pip.activa, onImagenEnImagen]);
+  // Desmontada a media ventanita (al ir a pantalla completa), el navegador la
+  // cierra sin avisar a este oyente, que ya no está: se avisa aquí.
+  useEffect(() => () => onImagenEnImagen?.(false), [onImagenEnImagen]);
+
+  const transmision = [
+    ...extraImagenEnImagen(pip),
+    ...extrasCast({ metodo: castMethod, isCasting, startCasting, stopCasting }),
+  ];
 
   return (
     <section
@@ -221,12 +190,8 @@ export function LiveCard({
 }
 
 /**
- * Pantalla completa en todo lo que no sea un iPhone. Se pide sobre
- * `document.documentElement` y no sobre el contenedor del reproductor, que
- * está a punto de desmontarse.
- *
- * Se **espera** cada intento en vez de lanzarlo y olvidarse: si el navegador
- * lo rechaza hay que enterarse para probar el siguiente.
+ * Sobre el documento, que sobrevive al cambio de vista. Se espera cada intento
+ * para probar el siguiente si el navegador lo rechaza.
  */
 async function pedirPantallaCompleta(): Promise<void> {
   const raiz = document.documentElement as HTMLElement & {
@@ -238,9 +203,7 @@ async function pedirPantallaCompleta(): Promise<void> {
     } else if (typeof raiz.webkitRequestFullscreen === "function") {
       await raiz.webkitRequestFullscreen();
     }
-    // Ya concedida, que es cuando Chrome deja bloquear la orientación: un
-    // Android en vertical pasa de una franja de 412×232 a 732×412. Las guardas
-    // (iPhone, tele, ratón, tableta) viven en `orientacion.ts`.
+    // Con la pantalla ya concedida Chrome deja girar; las guardas viven en `orientacion.ts`.
     await girarAHorizontal();
   } catch {
     // Algunos navegadores de televisor la rechazan sobre <html>. No hay más
@@ -249,13 +212,8 @@ async function pedirPantallaCompleta(): Promise<void> {
 }
 
 /**
- * Pantalla completa en iPhone: el reproductor del sistema, y nada más. Safari
- * **no entrega la pantalla a nada que no sea un `<video>`**; desde iOS 26
- * `requestFullscreen` existe sobre otros elementos pero no esconde las barras,
- * así que probarlo antes solo estorba.
- *
- * Requiere metadatos cargados, y si no han llegado se espera en vez de fallar
- * en silencio. Se ven los controles de Apple y no los nuestros; a cambio, AirPlay.
+ * En iPhone, el reproductor del sistema: Safari solo da la pantalla a un `<video>`.
+ * Espera a los metadatos en vez de fallar en silencio; a cambio, AirPlay.
  */
 function pedirPantallaCompletaIPhone(video: HTMLVideoElement | null): void {
   const nativo = video as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;

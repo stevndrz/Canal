@@ -18,29 +18,14 @@ import {
 } from "@/lib/parrilla";
 
 /**
- * La guía en rejilla: canales en filas, el tiempo en horizontal.
- *
- * Tres cosas la gobiernan, todas del televisor:
- *
- * 1. **Solo se piden los canales que se ven** — la programación de varias horas
- *    no puede viajar con la lista; el porqué está en `/api/guia`.
- * 2. **Filas con `flex`, sin posicionamiento absoluto.** `filaDeParrilla`
- *    devuelve bloques que suman el 100% justo para permitirlo: decenas de
- *    elementos absolutos por fila cuestan mucho más en un televisor viejo.
- * 3. **Ni un `gap` en flex.** En webOS y Tizen vale cero; margen y borde. Ver
- *    `soporte-gap.ts`.
- *
- * Con utilidades de Tailwind y no clases de `shell.css`, que lo lleva el agente
- * de diseño. Todo lo pulsable lleva `data-nav`: en un televisor no hay Tab.
+ * Guía en rejilla. Solo se piden los canales que se ven; filas con `flex` y sin `gap`
+ * (en webOS y Tizen vale cero). Todo lo pulsable lleva `data-nav`.
  */
 
 /** Cuántos canales se piden de una vez. Cuadra con `MAX_CANALES` de la ruta. */
 const POR_TANDA = 40;
 
-/**
- * Constante y no `[]` en línea: un literal nuevo por render le cambia la
- * identidad de las props a cada fila y anula el `memo` de abajo.
- */
+/** Constante y no `[]` en línea: un literal nuevo por render anularía el `memo` de las filas. */
 const SIN_PROGRAMAS: [number, number, string][] = [];
 
 interface Respuesta {
@@ -58,18 +43,10 @@ export function ParrillaEpg({
   canales: Channel[];
   sintonizado: Channel | null;
   onSelect: (canal: Channel) => void;
-  /**
-   * El reloj entra por argumento, como en `guia-epg.ts`: así este componente
-   * no llama a `Date.now()` durante el render y se puede razonar sobre él.
-   */
+  /** El reloj entra por argumento: el render no llama a `Date.now()`. */
   ahora: number;
 }) {
-  /**
-   * El número va atado a la lista para la que se pidió: si llega otra, no vale
-   * y se empieza por arriba. Así cambiar de categoría o escribir en el buscador
-   * no necesita un efecto que lo reponga, que sería un render en cascada por
-   * pulsación.
-   */
+  /** Atado a la lista pedida: si cambia, se empieza arriba sin un efecto que lo reponga. */
   const [tanda, setTanda] = useState<{ lista: Channel[]; cuantos: number }>({
     lista: canales,
     cuantos: POR_TANDA,
@@ -78,12 +55,7 @@ export function ParrillaEpg({
   const [porCanal, setPorCanal] = useState<Map<string, [number, number, string][]>>(new Map());
   const [estado, setEstado] = useState<"cargando" | "listo" | "sin-guia" | "error">("cargando");
 
-  /**
-   * `null` mientras se sigue el reloj: la franja anclada a la media hora en
-   * punto, igual que antes. En cuanto la persona pulsa anterior/siguiente deja
-   * de seguirlo —si no, cada tic de `ahora` la devolvería al presente bajo el
-   * foco del mando— y solo vuelve a `null` con el botón "Ahora".
-   */
+  /** `null` = sigue el reloj. Al moverse a mano deja de seguirlo, o cada tic la devolvería al presente. */
   const [desdeManual, setDesdeManual] = useState<number | null>(null);
   const desde = desdeManual ?? inicioDeFranja(ahora);
   const hasta = desde + HORAS_VISIBLES * 60 * 60 * 1000;
@@ -104,11 +76,7 @@ export function ParrillaEpg({
 
   const enPantalla = useMemo(() => canales.slice(0, cuantos), [canales, cuantos]);
 
-  /**
-   * Las filas reciben el minuto, no el instante. Lo único que sacan del reloj
-   * es qué bloque está en emisión, y eso cambia en los cambios de programa;
-   * con el instante crudo se repintaban cuarenta filas tres veces por minuto.
-   */
+  /** Las filas reciben el minuto: con el instante se repintaban cuarenta filas tres veces por minuto. */
   const minuto = Math.floor(ahora / 60_000);
 
   useEffect(() => {
@@ -232,12 +200,8 @@ export function ParrillaEpg({
 
       <div className="flex flex-col">
         {estado === "cargando"
-          ? // Antes esto se quedaba en blanco hasta que llegaba la primera
-            // respuesta: se veía igual que un canal sin programación, y no
-            // había forma de distinguir «cargando» de «no hay guía». El canal
-            // ya se conoce —viene en `canales`—, así que se pinta de verdad y
-            // solo la franja de horario, que es lo que falta por llegar, lleva
-            // el brillo.
+          ? // El canal ya se conoce y se pinta; solo la franja lleva brillo, para
+            // distinguir «cargando» de «no hay guía».
             enPantalla.map((canal) => <FilaParrillaEsqueleto key={canal.id} canal={canal} />)
           : enPantalla.map((canal) => (
               <FilaParrilla
@@ -307,10 +271,7 @@ const FilaParrilla = memo(function FilaParrilla({
         title={canal.name}
       >
         {canal.logoUrl ? (
-          // `<img>` y no `next/image`: los logos vienen de dominios arbitrarios
-          // de la lista M3U. Es regla de `ARQUITECTURA.md`, y ya rompió
-          // `/peliculas` una vez.
-          // eslint-disable-next-line @next/next/no-img-element
+          // `<img>`: los logos vienen de dominios arbitrarios (regla de `ARQUITECTURA.md`).
           <img src={canal.logoUrl} alt="" loading="lazy" className="mr-2 h-8 w-8 shrink-0 object-contain" />
         ) : (
           <b className="livetv-row-mark">{channelMark(canal)}</b>
@@ -332,20 +293,12 @@ const FilaParrilla = memo(function FilaParrilla({
   );
 });
 
-/**
- * La misma fila, mientras se espera la programación de este canal.
- *
- * Mismo patrón que `LiveCardSkeleton`: lo que ya se sabe se pinta de verdad
- * —logo, nombre— y solo el hueco de la franja de horario, que es el dato que
- * todavía no llegó, lleva el brillo. `animate-pulse` de Tailwind y no una
- * clase propia: este archivo no usa `shell.css`, es del agente de diseño.
- */
+/** Mientras llega la programación: logo y nombre de verdad, y solo la franja con brillo. */
 function FilaParrillaEsqueleto({ canal }: { canal: Channel }) {
   return (
     <div className="mt-1 flex h-16 items-stretch rounded-lg" aria-hidden="true">
       <div className="flex w-[8.5rem] shrink-0 items-center overflow-hidden rounded-lg px-2 sm:w-44">
         {canal.logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={canal.logoUrl}
             alt=""
@@ -395,9 +348,7 @@ function BloqueDePrograma({
       } ${bloque.cortadoAlInicio ? "border-l-0" : ""}`}
       style={{ width: `${bloque.ancho}%` }}
       onClick={onSelect}
-      /* El título completo y la hora real en el tooltip: el bloque puede ser
-         estrecho y quedarse con dos palabras, y la hora de inicio puede caer
-         fuera de la franja que se está mirando. */
+      /* Título y hora reales en el tooltip: el bloque puede ser estrecho o empezar fuera de la franja. */
       title={`${bloque.titulo} · ${hora(bloque.inicio)}–${hora(bloque.fin)}`}
     >
       <span className="truncate text-sm">{bloque.titulo}</span>

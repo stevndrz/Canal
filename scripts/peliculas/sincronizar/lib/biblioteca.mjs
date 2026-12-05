@@ -4,20 +4,8 @@ import { basename, extname, join } from "node:path";
 import { infoSubtitulo, slug, tituloDelNombre } from "./nombres.mjs";
 
 /**
- * La biblioteca: lo que hay en la carpeta del PC.
- *
- * Es la fuente de verdad. Dos formas valen, y se pueden mezclar:
- *
- *   Peliculas\Interstellar (2014).mkv            ← suelta, con sus .srt al lado
- *   Peliculas\Interstellar (2014).es.srt           (los que empiezan igual)
- *
- *   Peliculas\Coco\lo-que-sea.1080p.mkv          ← en su carpeta: el título sale
- *   Peliculas\Coco\Coco.Spanish.srt                 de la carpeta, y todos los
- *                                                    subtítulos de dentro son suyos
- *
- * `subidas\` (donde el script viejo dejaba lo ya subido) se lee como una
- * carpeta más: lo que haya ahí ya está en la nube y se reconoce, no se sube
- * otra vez.
+ * La carpeta del PC, fuente de verdad. Vale suelta (con los .srt que empiezan igual) o en su
+ * carpeta (el título sale de ella). `subidas\` se lee como una más: ya está en la nube.
  */
 
 export const VIDEOS = new Set([".mkv", ".mp4", ".m4v", ".mov", ".avi", ".webm", ".ts"]);
@@ -31,11 +19,7 @@ export const QUIETO_MS = 2 * 60_000;
 /** Muestras que traen algunas descargas: no son la película. */
 const MUESTRA = /(^|[\s._-])(sample|muestra|trailer)([\s._-]|$)/i;
 
-/**
- * Huella rápida de un archivo de varios GB: tamaño + los primeros y los
- * últimos 4 MB. Leerlo entero tardaría un minuto por película; esto, nada, y
- * cambia si el archivo es otro (otra versión, otra calidad).
- */
+/** Tamaño + primeros y últimos 4 MB: leer varios GB tardaría un minuto por película. */
 export async function huellaDeVideo(ruta, tamano) {
   const trozo = 4 * 1024 * 1024;
   const hash = createHash("sha256").update(String(tamano));
@@ -71,10 +55,7 @@ async function datosSub(ruta) {
   return { ruta, nombre, huella: await huellaDeArchivo(ruta), ...infoSubtitulo(nombre) };
 }
 
-/**
- * Las películas que hay en `raiz`. `ahora` se inyecta para las pruebas.
- * Devuelve también lo que se saltó y por qué, para decirlo en pantalla.
- */
+/** Las películas de `raiz` y lo saltado con su motivo; `ahora` inyectado para las pruebas. */
 export async function leerBiblioteca(raiz, { ahora = Date.now() } = {}) {
   const peliculas = [];
   const saltadas = [];

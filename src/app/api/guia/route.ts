@@ -1,35 +1,22 @@
-import { fetchEpg, programasEnFranja } from "@/lib/epg";
+import { fetchGuias, programasEnFranja } from "@/lib/epg";
+import { fuentesDeGuia } from "@/lib/fuentes-guia";
 import { serverConfig } from "@/lib/config.server";
 import { loadM3uPlaylist } from "@/lib/m3u";
 import { normalizeChannelName } from "@/lib/text";
 import { excedeLimite, identificarCliente, respuestaLimite } from "@/lib/limite-peticiones";
 
 /**
- * La programación de unos pocos canales, para la parrilla.
- *
- * Hace falta una ruta porque la programación **no puede viajar con la lista**:
- * cada campo que se añada a `Channel` viaja 7.822 veces, y ya se retiraron
- * cuatro que sumaban 1,4 MB (ver `types.ts`). Una parrilla necesita decenas de
- * programas por canal donde hoy viajan dos.
- *
- * Así que se paga por lo que se mira: los canales en pantalla y la franja que
- * se está mirando. En tuplas, por lo mismo que `canales-empaquetados.ts`.
+ * Programación de unos pocos canales para la parrilla: no puede viajar con la
+ * lista porque cada campo de `Channel` viaja 7.822 veces.
  */
 
-/**
- * Además de un tope de trabajo es un tope de amplificación: sin él, esta ruta
- * hace que el servidor recorra la guía tantas veces como alguien quiera.
- */
+/** Tope de amplificación: sin él, cualquiera hace recorrer la guía al servidor sin fin. */
 const MAX_CANALES = 40;
 
 /** Tope de franja pedida. Tres horas es lo que pinta la parrilla de una vez. */
 const MAX_HORAS = 6;
 
-/**
- * La respuesta se cachea en el borde con la URL entera por clave, así que un
- * `desde` sin tope son infinitas URLs que caducan sin que nadie las repita.
- * Mismo agujero que se cerró en `/api/stream` acotando el `tmdbId`.
- */
+/** La URL es la clave de caché del borde: un `desde` sin tope son URLs infinitas. */
 const MARGEN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Tope de nombre de canal. Los de verdad no pasan de 60 caracteres. */
@@ -45,11 +32,7 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
 
-  /**
-   * Los canales se piden **por nombre**, que es con lo que la guía sabe buscar
-   * (`programasEnFranja` cruza por `tvg-id` y cae al nombre). Se responde en el
-   * mismo orden en que se piden para que el cliente no tenga que reordenar.
-   */
+  /** Por nombre, que es como sabe buscar la guía; en el mismo orden en que se piden. */
   const nombres = (params.get("canales") ?? "")
     .split("\n")
     .map((nombre) => nombre.trim().slice(0, MAX_LARGO_NOMBRE))
@@ -77,28 +60,20 @@ export async function GET(request: Request) {
   const hasta = desde + horas * 60 * 60 * 1000;
 
   try {
-    // Misma distinción de confianza que en `lista-canales.ts`: la de `EPG_URL`
-    // la puso quien despliega, la de la lista la eligió otro. Ver `fetchEpg`.
+    // Las mismas fuentes que `lista-canales.ts`. Ver `fuentes-guia.ts`.
     const { channels, epgUrl: epgDeLaLista } = await loadM3uPlaylist();
-    const propia = serverConfig().epgUrl;
-    const url = propia || epgDeLaLista || "";
-    const guia = url ? await fetchEpg(url, !propia) : null;
+    const guia = await fetchGuias(fuentesDeGuia(serverConfig().epgUrl, epgDeLaLista));
 
     if (!guia) {
-      // Sin guía no es un error, es el caso por defecto: se responde con la
-      // forma correcta y vacía para que la parrilla salga de huecos, que dice
-      // la verdad, en vez de un fallo.
+      // Sin guía no es un error: forma correcta y vacía para que la parrilla salga de huecos.
       return Response.json(
         { programas: nombres.map(() => [] as ProgramaTupla[]), hayGuia: false },
         { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600" } },
       );
     }
 
-    // El cliente solo manda nombres —es lo único que conoce, ver el comentario
-    // de arriba—, así que aquí se resuelve el `tvg-id` cruzando por nombre
-    // contra la misma lista M3U que ya se cargó para `epgDeLaLista`. Activa el
-    // emparejamiento exacto de `findProgrammes` en vez de caer siempre al
-    // respaldo por nombre.
+    // El cliente solo manda nombres: se resuelve el `tvg-id` para que `findProgrammes`
+    // empareje exacto en vez de caer siempre al respaldo por nombre.
     const tvgIdPorNombre = new Map<string, string>();
     for (const canal of channels) {
       if (!canal.tvgId) continue;
@@ -114,11 +89,8 @@ export async function GET(request: Request) {
     });
 
     /**
-     * «Hay guía» quiere decir que hay algo que enseñar, no que exista un XMLTV.
-     * La lista por defecto trae `x-tvg-url` y esa guía casa con UN canal de
-     * 4.816 (Al Jazeera English): respondiendo `true` la parrilla salía como
-     * una rejilla vacía presentada como si funcionara. Sin un solo programa
-     * para estos canales, se dice la verdad y la parrilla lo explica.
+     * «Hay guía» es que hay algo que enseñar: la guía por defecto casa con un solo
+     * canal y la parrilla salía vacía como si funcionara.
      */
     const hayGuia = programas.some((lista) => lista.length > 0);
 

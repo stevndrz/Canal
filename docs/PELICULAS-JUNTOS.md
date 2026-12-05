@@ -97,6 +97,37 @@ Y redespliega. Sin esta variable, «Nuestras películas» no aparece.
 
 ---
 
+## Lo fácil: el panel con botones
+
+Doble clic en **CanalCasa Peliculas.cmd** (en `Descargas\Peliculas`; lo crea
+`preparar-pc.ps1`). Se abre en el navegador una página que solo existe en
+tu PC, con la lista de películas y su estado («En la app ✓», «Por subir»,
+«Cambios por subir», «Solo en la app»):
+
+| Botón | Qué hace |
+|---|---|
+| **+ Agregar película** | Abre el selector de Windows. Elige el vídeo (y sus .srt, si quieres) de **cualquier carpeta**: USB, `D:\`… Se **copia** a la carpeta (el original no se toca) con sus subtítulos, y pregunta si subirla ya |
+| **Descargar desde un enlace** | Pegas el enlace **directo** a un `.mkv` o `.mp4` y el PC lo baja a la carpeta, con barra de avance y «Cancelar descarga». Si se corta sigue por donde iba; si el enlace abre una página web y no el archivo, lo dice. No sobrescribe nada (« (2)») y comprueba antes que cabe en el disco |
+| **Subir cambios (n)** | La sincronización de siempre, con barra de progreso. Si hay que borrar algo de la nube, pregunta |
+| **+ Subtítulo** (en cada fila) | Copia un .srt al lado de esa película, con su nombre. Después, «Subir cambios» |
+| **Borrar** (en cada fila) | Pregunta, y la quita **de la app y del PC**: sus archivos van a la **Papelera** (se pueden recuperar) |
+| **Cambiar** (carpeta) | Usa otra carpeta como biblioteca; se recuerda (también para «Sincronizar peliculas.cmd») |
+
+**Node.js**: los `.cmd` lo buscan solos en su carpeta de instalación
+(`C:\Program Files\nodejs`…), comprueban que sea 20 o más nuevo y, si no lo
+hay, ofrecen instalarlo con winget y siguen sin reiniciar. ffmpeg y rclone se
+encuentran aunque el Explorador tenga el PATH de antes de instalarlos (se lee
+el del registro).
+
+La ventana negra que se abre con él es el panel: no la cierres mientras lo
+uses. Se apaga sola 10 minutos después de cerrar la pestaña, o con «Cerrar
+panel». Otro doble clic con el panel abierto vuelve a enseñar el mismo.
+
+Es el mismo motor que «Sincronizar peliculas.cmd»: mismas reglas, mismo
+candado (no corren los dos a la vez) y el mismo registro. Solo escucha en
+`127.0.0.1` y cada sesión lleva un token aleatorio: nadie de la red lo ve,
+y ninguna otra página abierta en el navegador puede pulsar sus botones.
+
 ## Subir, cambiar y borrar: sincronizar
 
 `Descargas\Peliculas` **es** tu biblioteca: lo que esté ahí, está en la app.
@@ -135,6 +166,39 @@ Opciones (escríbelas después del .cmd en una terminal):
 vídeo dentro; por defecto español e inglés), `--recodificar`,
 `--carpeta "D:\Pelis"`.
 
+### Que se sincronice sola
+
+Doble clic en **Sincronizar sola (activar o quitar).cmd** (en
+`Descargas\Peliculas`; si no está, vuelve a ejecutar `preparar-pc.ps1`).
+Crea una tarea de Windows que lanza la sincronización **cada 10 minutos, sin
+ventana**, mientras tengas la sesión abierta. Con eso basta dejar la película
+en la carpeta: cuando la descarga lleva dos minutos sin tocarse, se convierte
+y se sube.
+
+- **Nunca borra nada de la nube.** Si quitas una película de la carpeta,
+  cambias un archivo por otro, borras un `.srt` o la nube se llenaría, lo deja
+  como estaba y lo apunta como pendiente. Eso se decide con **Sincronizar
+  peliculas.cmd**, que pregunta una a una.
+- Lo que hizo la última vuelta —y lo pendiente— queda en **Estado de la
+  sincronizacion.txt**, en la misma carpeta.
+- **Desde el teléfono se ve cómo va**: cada vuelta (y el panel, y «Sincronizar
+  peliculas.cmd») deja en el bucket un `peliculas/estado.json` y Mi enlace lo
+  enseña: «Convirtiendo «Buddy» · 62 %», «Sincronizado hace 5 min · 7,2 de
+  10 GB», «1 cosa por decidir en el PC». Es público como el catálogo: lleva el
+  título, números y horas; nunca rutas del PC.
+- Si una vuelta sigue convirtiendo o subiendo, la siguiente no hace nada.
+- Mientras convierte usa la tarjeta gráfica (o la CPU): si justo estás
+  jugando, lo vas a notar. Para apagarla un rato, el mismo `.cmd`.
+- **Si cifraste la configuración de rclone** (`rclone config` → `s`), la tarea
+  no puede escribir la contraseña. O la dejas sin cifrar —la llave solo puede
+  leer y escribir en `canalcasa-peliculas`—, o defines la variable de usuario
+  `RCLONE_PASSWORD_COMMAND` con una orden que la devuelva (ver `rclone help
+  flags`, «password-command»). Sin una de las dos, el archivo de estado dirá
+  «NO SE PUDO SINCRONIZAR».
+
+A mano, desde una terminal: `node scripts\peliculas\sincronizar\tarea.mjs
+activar | quitar | estado`.
+
 ### Por qué es fiable
 
 - **Nada se borra sin preguntar**, y la respuesta por defecto es «no».
@@ -149,7 +213,7 @@ vídeo dentro; por defecto español e inglés), `--recodificar`,
   pases de los 10 GB gratis antes de convertir.
 - Registro de cada vuelta en `%LOCALAPPDATA%\CanalCasa\registro\`.
 
-Código: `scripts/peliculas/sincronizar/` (Node, con pruebas: `npm test`).
+Código: `scripts/peliculas/sincronizar/` (Node, con pruebas: `npm test`); el panel es `panel.mjs` + `panel/index.html`.
 Los scripts de antes (`subir-pelicula`, `agregar-subtitulos`,
 `borrar-pelicula`) siguen en el repo por si acaso, pero ya no hacen falta.
 
@@ -157,13 +221,41 @@ Los scripts de antes (`subir-pelicula`, `agregar-subtitulos`,
 
 ## Ver juntos
 
+Al abrir Mi enlace, lo primero es el estante **Nuestras películas**: se elige
+una (en la tele, el mando entra directamente por ahí) y debajo queda su
+reproductor.
+
 1. Cada persona elige su **alias** la primera vez («Steven», «Tele sala»…).
    Sale en su círculo y en «Juntos · Steven ✓».
 2. Uno pulsa **Crear sala**: sale un código de **4 cifras** en grande.
-3. El otro pulsa **Entrar con código** y lo escribe (con los números del mando
+   Y el botón principal pasa a ser **Invitar**: abre la hoja de compartir del
+   teléfono con un enlace (`…/?sala=8047`) que entra directo en la sala. En un
+   PC, copia el enlace. En la **tele** (y en el PC) sale además un **código QR**
+   en la esquina del reproductor: se escanea con la cámara del teléfono y entra.
+3. El otro abre ese enlace, o pulsa **Entrar con código** y lo escribe (con los números del mando
    o con el teclado de la pantalla). Le llega la película sola, con sus audios
    y subtítulos.
 4. **Empezar**: cuenta atrás 3·2·1 en los dos y arranca a la vez.
+
+**Todos mandan.** Pausar, reanudar, adelantar o saltar desde cualquier
+aparato pasa en todos. Cada círculo dice cómo está esa persona: **Viendo**
+(punto verde), **En la sala** o **Fuera un momento**.
+
+**Salir de la app no saca de la sala.** Si contestas un mensaje y vuelves, la
+app abre otra vez en la sala y se pone por donde van los demás (durante 6
+horas; para salir de verdad, «Salir de la sala»).
+
+### Seguir otro día
+
+- **Volver a la sala 4821**: cada aparato recuerda la última sala. Si los dos
+  pulsan ese botón, vuelven a encontrarse sin dictarse el código.
+- **Retomar en 47:10**: mientras se ve en una sala, cada aparato apunta por
+  dónde van. Al volver, el botón principal ofrece retomarlo —lo puede pulsar
+  cualquiera y mueve a todos— y al lado queda «Desde el principio».
+- **Vistas juntos**, al final de la pantalla: qué se vio, por dónde iban, con
+  quién y cuándo. Tocar una la pone. Se guarda en cada aparato (no hay
+  servidor): un aparato que no estuvo ese día no la tiene en su lista, pero
+  recibe igual el «Retomar» del otro.
 
 **La última película elegida manda**, la elija quien la elija. Dirige quien la
 eligió (su pulso corrige al otro); si se va, quien lleve más tiempo dentro.

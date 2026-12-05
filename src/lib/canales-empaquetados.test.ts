@@ -10,7 +10,8 @@ import {
   type CanalDeOrigen,
   type PaqueteCanales,
 } from "./canales-empaquetados";
-import { CATEGORY_ORDER, canalesDeCasa } from "./channels";
+import { canalesDeCasa } from "./channels";
+import { CATEGORY_ORDER } from "./categories";
 import { paisDe } from "./origenes";
 import { TEMAS } from "./temas";
 import {
@@ -24,10 +25,7 @@ import {
 import { publicConfig } from "./config";
 import type { Channel } from "./types";
 
-/**
- * Un canal como lo deja `m3u.ts`, sin `id` ni `number`: `category` es todavía
- * la categoría de numeración, y el tema y el país van aparte.
- */
+/** Como lo deja `m3u.ts`: `category` aún es la de numeración; tema y país van aparte. */
 function canal(
   name: string,
   category: string,
@@ -62,9 +60,7 @@ describe("ida y vuelta", () => {
   });
 
   it("`category` llega con el TEMA, y el país se apunta aparte", () => {
-    // Lo que las pantallas enseñan junto al canal: «Deportes», no la
-    // categoría de numeración (que en la mitad de la lista decía
-    // «Internacional»).
+    // Las pantallas enseñan el tema («Deportes»), no la categoría de numeración.
     const canales = desempaquetarCanales(empaquetarCanales(MUESTRA));
     expect(canales.map((c) => c.category)).toEqual(MUESTRA.map((c) => c.tema));
     expect(canales.map((c) => paisDe(c))).toEqual(MUESTRA.map((c) => c.pais));
@@ -248,12 +244,7 @@ describe("el borde puede servir un paquete v1 a un JS nuevo", () => {
   });
 });
 
-/**
- * Una lista con la forma de la de verdad: ordenada por categoría de numeración,
- * como la deja `sortChannels`, con las doce categorías y tamaños desiguales, y
- * con temas y países repartidos como en la lista por defecto (mucho de fuera,
- * poco de Guatemala).
- */
+/** Con la forma de la lista real: doce categorías desiguales y mucho de fuera. */
 const PAISES = ["us", "jp", "de", "", "ar", "co", "mx", "hn", "sv", "es", "do", "gt"];
 const REALISTA = CATEGORY_ORDER.flatMap((categoria, i) =>
   Array.from({ length: 40 + i * 130 }, (_, n) =>
@@ -287,9 +278,7 @@ describe("el recorte: mandar solo lo que se pinta", () => {
   });
 
   it("**el `id` de cada canal es el mismo**: de esto dependen los favoritos", () => {
-    // Es el contrato que no se puede romper y el único irreversible: los
-    // favoritos ya guardados en `localStorage` son ids. Si el recorte los
-    // corriera, cada favorito de la gente pasaría a ser otro canal.
+    // El contrato irreversible: los favoritos guardados son ids y el recorte no puede moverlos.
     const porNombre = new Map(todos.map((c) => [c.name, c]));
     for (const pocoCanal of pocos) {
       expect(pocoCanal.id).toBe(porNombre.get(pocoCanal.name)!.id);
@@ -359,9 +348,7 @@ describe("el recorte: mandar solo lo que se pinta", () => {
   });
 
   it("el canal de arranque viaja aunque esté en mitad de la lista", () => {
-    // `canalDeArranque` busca por nombre; si el preferido no viaja, la app
-    // abriría con otro canal y luego NO se corregiría, porque al llegar la
-    // lista completa ya hay uno sintonizado.
+    // Si el preferido no viajara, la app abriría con otro y ya no se corregiría.
     const lejos = 5_000;
     const conExtra = recortarPaquete(
       completo,

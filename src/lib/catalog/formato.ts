@@ -1,13 +1,7 @@
-/**
- * Cómo se escriben los números del catálogo, en español.
- *
- * `toFixed(1)` da «6.5», con punto: así se escribe en inglés. En Guatemala, en
- * México y en España se escribe «6,5», y una nota con punto es de esos
- * detalles que hacen que la app parezca traducida en vez de hecha aquí.
- */
-const NOTA = new Intl.NumberFormat("es", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Números como en Guatemala (`es-GT`): «6.5» y «4,816», no «6,5» como en España. */
+const NOTA = new Intl.NumberFormat("es-GT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-/** «6,5»: una nota de TMDB (0–10) con un decimal y coma. */
+/** «6.5»: una nota de TMDB (0–10) con un decimal. */
 export function formatearNota(nota: number): string {
   return NOTA.format(nota);
 }

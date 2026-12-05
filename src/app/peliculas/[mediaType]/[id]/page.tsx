@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { TitleDetail } from "@/components/catalog/title-detail";
 import { EsqueletoFicha } from "@/components/catalog/esqueleto-ficha";
 import { FichaNoEncontrada } from "@/components/catalog/ficha-no-encontrada";
@@ -14,11 +15,8 @@ import { episodiosEnLatino } from "@/lib/catalog/vimeus";
 import { catalogToCard } from "@/lib/media-item";
 
 /**
- * La lectura de `headers()` —saber si quien pide es un televisor para
- * reordenar los servidores— es dinámica por naturaleza: cachearla serviría el
- * orden equivocado a la mitad de los dispositivos, y en un Samsung eso es el
- * bucle de recargas. Vive dentro del `<Suspense>`, junto a params y
- * searchParams; la raíz queda limpia y también aquí el armazón se prerenderiza.
+ * `headers()` (¿es un televisor?) es dinámico: cachearlo serviría el orden de servidores
+ * equivocado. Vive dentro del `<Suspense>` para que el armazón se prerenderice.
  */
 
 interface PropsDeFicha {
@@ -55,24 +53,16 @@ async function Ficha({ params, searchParams }: PropsDeFicha) {
   const enTelevisor = esTelevisorUA((await headers()).get("user-agent") ?? "");
 
   /**
-   * Los servidores que de verdad tienen el título, **antes de pintar nada**.
-   *
-   * Es lo que hace que el primer fotograma ya sea un servidor que lo tiene, en
-   * vez de enseñar el «Not Found» de Vimeus un segundo y corregirlo cuando
-   * responda `/api/stream`. Ver `disponibilidad.ts` para qué se pregunta y por
-   * qué solo a dos proveedores.
-   *
-   * El coste de tiempo es cero: esta página ya espera a TMDB más arriba, y las
-   * comprobaciones salen todas en paralelo con un tope de 2,5 s. Si alguna
-   * falla, su servidor se conserva.
+   * Los servidores que tienen el título antes de pintar, para no enseñar el «Not Found»
+   * de Vimeus. No cuesta tiempo: va en paralelo con lo que ya se espera.
    */
   const tmdbId = resolved.tmdbId ?? null;
 
   /**
-   * «También te puede interesar», al final de la ficha. En paralelo con la
-   * comprobación de servidores de arriba: ninguna depende de la otra, y las
-   * dos ya esperan a `resolveItem`.
+   * `connection()` antes: lo de abajo mira la hora y la red en cada visita, y no puede
+   * ir en el armazón prerenderizado.
    */
+  await connection();
   const [servidoresIniciales, recomendados, enLatino] = await Promise.all([
     tmdbId
       ? servidoresConElTitulo(
