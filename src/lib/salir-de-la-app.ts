@@ -18,7 +18,11 @@ interface VentanaDeTelevisor {
 /** En la cáscara de Android, Atrás llega siempre (`MainActivity`); en una Samsung, no. */
 export function enLaAppDeAndroid(): boolean {
   if (typeof window === "undefined") return false;
-  return Boolean((window as unknown as VentanaDeTelevisor).CanalCasaAndroid);
+  // El User-Agent también: la cáscara le añade «CanalCasa/» (`MainActivity.configurar`).
+  return (
+    Boolean((window as unknown as VentanaDeTelevisor).CanalCasaAndroid) ||
+    /CanalCasa\//.test(navigator.userAgent)
+  );
 }
 
 /** `true` si cerró algo; `false` = navegador, y la pantalla sigue como estaba. */
