@@ -5480,6 +5480,17 @@ html:not([data-pantalla="tv"]):not([data-input="dpad"])
   background: var(--cristal-fuerte);
 }
 
+/* Y en todo lo demás también: la lista de arriba se quedaba corta (55 reglas
+   con `backdrop-filter` en la hoja; entre ellas la franja de servidores, que
+   desenfocaba el vídeo del proveedor fotograma a fotograma). En la tele
+   ningún cristal compensa lo que cuesta. */
+:root[data-pantalla="tv"] *,
+:root[data-pantalla="tv"] *::before,
+:root[data-pantalla="tv"] *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
 :root[data-pantalla="tv"] .hero-grupo {
   background: rgba(var(--fondo-rgb), 0.78);
 }

@@ -49,6 +49,16 @@ src/lib/teclas-mando.ts                Teclas del mando que llegan sin nombre
 
 ## Decisiones tomadas
 
+- **Modo cine limpio en la app de Android** (`pantallaLimpia` en
+  `ficha-reproductor.tsx`, `hooks/use-app-de-android.ts`): sin franja de
+  servidores ni «Volver a la ficha», el foco entra solo al iframe y un Atrás
+  vuelve a la ficha. Solo ahí, porque Atrás llega siempre (`MainActivity`); en
+  Tizen o el navegador de la tele la franja sigue siendo la única salida.
+  Cambiar de servidor: el menú «Servidores» del propio Vimeus (con el mando,
+  dentro del vídeo) o los nuestros en la ficha.
+- **En la tele no hay `backdrop-filter` en ningún sitio** (`globals.css`, «La
+  tele, sin desenfoques»).
+
 - **Play y pausa no se registran en Media Session**: el navegador ya los
   ofrece, y un manejador propio sería otra vía por la que un play del sistema
   (el fin de una llamada) arrancaría la película a toda la sala.
