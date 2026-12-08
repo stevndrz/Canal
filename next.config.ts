@@ -182,6 +182,10 @@ const nextConfig: NextConfig = {
    */
   images: {
     remotePatterns: [{ protocol: "https", hostname: "image.tmdb.org" }],
+    // TMDB ya sirve cada imagen al tamaño pedido (w342, w780…) desde su CDN:
+    // pasarla por el optimizador de Vercel no ahorraba nada y gastaba el
+    // cupo gratis (5.000 transformaciones), y al agotarse las fotos fallan.
+    unoptimized: true,
   },
 
   async headers() {
