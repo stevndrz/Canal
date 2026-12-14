@@ -288,7 +288,9 @@ export async function loadM3uPlaylist(): Promise<M3uPlaylist> {
 
   const m3uText = await fetchM3uText();
 
-  if (!m3uText) {
+  // Un HTTP 200 puede traer solo la cabecera o señales que el navegador no reproduce.
+  const channels = m3uText ? parseM3uChannels(m3uText) : [];
+  if (!m3uText || channels.length === 0) {
     // Antes que dejar la guía vacía, se sirve la última lista buena aunque
     // haya caducado: que GitHub tenga un mal momento no debe apagar la TV.
     if (cachedPlaylist?.source === source) {
@@ -299,7 +301,7 @@ export async function loadM3uPlaylist(): Promise<M3uPlaylist> {
   }
 
   const playlist: M3uPlaylist = {
-    channels: parseM3uChannels(m3uText),
+    channels,
     epgUrl: extractEpgUrl(m3uText),
   };
   cachedPlaylist = { source, playlist, expiresAt: performance.now() + PLAYLIST_CACHE_MS };

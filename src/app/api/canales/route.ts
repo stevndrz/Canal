@@ -11,7 +11,8 @@ export async function GET(request: Request) {
   if (excedeLimite(identificarCliente(request))) return respuestaLimite();
 
   try {
-    const { json, etag } = await paqueteDeCanales();
+    const { paquete, json, etag } = await paqueteDeCanales();
+    if (paquete.canales.length === 0) return listaNoDisponible();
 
     /** Con la huella, la tele recibe un 304 sin cuerpo en vez de ~200 KB que ya tenía. */
     const cabeceras = {
@@ -31,10 +32,14 @@ export async function GET(request: Request) {
      */
     return new Response(json, { headers: cabeceras });
   } catch {
-    /** No apaga la app (el HTML ya trajo los canales), pero un 200 vacío diría «no hay canales». */
-    return Response.json(
-      { error: "lista-no-disponible" },
-      { status: 502, headers: { "Cache-Control": "no-store" } },
-    );
+    return listaNoDisponible();
   }
+}
+
+/** Un 200 vacío dejaría la lista sin canales en la caché del borde. */
+function listaNoDisponible() {
+  return Response.json(
+    { error: "lista-no-disponible" },
+    { status: 502, headers: { "Cache-Control": "no-store" } },
+  );
 }
