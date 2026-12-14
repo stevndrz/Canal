@@ -187,6 +187,121 @@ html[data-input="dpad"] .hero-icono:focus {
   outline: none;
 }
 
+/* ── Cartelera ────────────────────────────────────────────────────────────
+   Pedido por el dueño con una captura de referencia: antetítulo («DESTACADO
+   2026 Película»), título de cartel en mayúsculas estrechas, «Más info» con
+   palabra y los puntos al otro extremo de la fila. */
+
+/* Velo lateral: la foto se apaga hacia la izquierda, donde va el texto.
+   Se suma al vertical de `shell.css` en la misma capa (dos fondos), así que
+   sigue siendo UN pseudoelemento y una sola máscara. Llega al 72 %: con
+   menos, un fotograma blanco se comía la sinopsis. */
+.hero::after {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(var(--fondo-rgb), 0.72) 0%,
+      rgba(var(--fondo-rgb), 0.5) 24%,
+      rgba(var(--fondo-rgb), 0.18) 46%,
+      rgba(var(--fondo-rgb), 0) 64%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(var(--fondo-rgb), 0.1) 0%,
+      rgba(var(--fondo-rgb), 0.1) 34%,
+      rgba(var(--fondo-rgb), 0.26) 57%,
+      rgba(var(--fondo-rgb), 0.56) 74%,
+      rgba(var(--fondo-rgb), 0.86) 88%,
+      var(--fondo) 100%
+    );
+}
+
+.hero-antetitulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0 0 clamp(6px, 1vh, 12px);
+  font-size: var(--texto-sm);
+  font-weight: 600;
+  color: var(--tinta-2);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+}
+
+/* Margen y no `gap`: las teles viejas no lo conocen en flex. */
+.hero-antetitulo > span + span {
+  margin-left: 0.9em;
+}
+
+.hero-antetitulo-marca {
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tinta-1);
+}
+
+/* El título de cartel: estrecho, alto y en mayúsculas. Bebas Neue solo
+   tiene un peso, así que nada de `font-weight` (el navegador lo inventaría).
+   Cabe más texto por línea que con Inter a la misma altura: por eso el ancho
+   máximo sube a 18ch. Con logo de TMDB no aplica: el logo ES el título. */
+.hero-titulo:not(.con-logo) {
+  font-family: var(--font-cartel), var(--font-sans);
+  font-weight: 400;
+  font-size: clamp(3.25rem, 1.6rem + 6vw, 8.5rem);
+  line-height: 0.9;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+  max-width: 18ch;
+}
+
+/* «Más info»: la misma píldora de cristal que el grupo de iconos, con texto. */
+.hero-mas-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: max(var(--control-md), 2.6em);
+  padding: 0 1.3em;
+  border-radius: var(--radio-pill);
+  border: 1px solid var(--borde);
+  background: rgba(var(--fondo-rgb), 0.5);
+  backdrop-filter: saturate(160%) blur(18px);
+  color: var(--tinta-1);
+  font-size: var(--texto-base);
+  font-weight: 600;
+  transition: background-color var(--dur-media) var(--ease);
+}
+
+.hero-mas-info svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.hero-mas-info:hover {
+  background: var(--relleno-hover);
+}
+
+.hero-mas-info:focus-visible,
+html[data-input="dpad"] .hero-mas-info:focus {
+  background: var(--foco);
+  color: var(--fondo);
+  outline: none;
+}
+
+/* Los puntos al extremo derecho de la fila de acciones: siguen en la misma
+   fila (→ desde el último botón llega a ellos con el mando), pero ya no
+   pegados a los botones. */
+.hero-acciones .hero-puntos {
+  margin-left: auto;
+}
+
+/* En el teléfono no caben en la fila: bajan solos, y centrados se leen como
+   «hay más destacados» y no como un botón suelto. */
+@media (max-width: 680px) {
+  .hero-acciones .hero-puntos {
+    margin: 4px auto 0;
+  }
+}
+
 /* ── La luz de la pantalla ────────────────────────────────────────────────
    El arte destacado, desenfocado, tiñe el fondo de toda la página —el halo
    que deja una pantalla en una sala a oscuras—. Va detrás de todo (`.screen`
@@ -605,6 +720,66 @@ html[data-input="dpad"] .rail-ver-todo:focus {
   font-size: var(--texto-2xl);
   font-weight: 700;
   letter-spacing: 0.12em;
+}
+
+/* ── La fila apaisada ─────────────────────────────────────────────────────
+   La primera fila del catálogo, en 16:9 (referencia del dueño). El título va
+   DEBAJO, como en los carteles: sobre la foto competía con ella y desde el
+   sofá se leía peor. Siguen cabiendo tarjetas enteras, nunca una cortada:
+   las mismas cuentas de `.rail.is-poster` con menos por pantalla. */
+.poster-frame.is-apaisada {
+  aspect-ratio: 16 / 9;
+}
+
+@supports not (aspect-ratio: 1 / 1) {
+  .poster-frame.is-apaisada {
+    padding-bottom: 56.25%;
+  }
+}
+
+.rail.is-apaisado {
+  contain-intrinsic-size: auto 380px;
+}
+
+.rail.is-poster.is-apaisado .rail-strip {
+  --carteles: 2;
+}
+
+@media (min-width: 768px) {
+  .rail.is-poster.is-apaisado .rail-strip {
+    --carteles: 3;
+  }
+}
+
+@media (min-width: 1024px) {
+  .rail.is-poster.is-apaisado .rail-strip {
+    --carteles: 4;
+  }
+}
+
+@media (min-width: 1760px) {
+  .rail.is-poster.is-apaisado .rail-strip {
+    --carteles: 5;
+  }
+}
+
+/* En la tele, cuatro: a cinco el título de debajo ya no se lee desde el sofá. */
+:root[data-pantalla="tv"] .rail.is-poster.is-apaisado .rail-strip {
+  --carteles: 4;
+}
+
+/* La fila apaisada, justo bajo el héroe: su pie ya es casi transparente
+   (máscara de `.hero-arte`), así que portada y fila se leen como una pieza.
+   Sin margen negativo: el héroe acaba en sus botones y la fila se les subía
+   encima. */
+.catalogo-destacada .rail {
+  margin-top: clamp(4px, 1vh, 14px);
+}
+
+/* El título y los filtros, ya debajo de la fila: aire para que no parezcan
+   el encabezado de la fila de arriba. */
+.catalogo-destacada + .catalogo-cabecera {
+  padding-top: clamp(14px, 3vh, 40px);
 }
 
 /* «Está en Mi lista»: una marca en la esquina, en cristal. */

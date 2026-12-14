@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CalendarDays, Clock, Film, Info, Play, Star } from "lucide-react";
+import { Clock, Film, Info, Play, Star } from "lucide-react";
 import type { ResolvedCatalogItem } from "@/lib/catalog/types";
 import { formatearDuracion, formatearNota } from "@/lib/catalog/formato";
 import { claveCatalogo } from "@/lib/media-item";
@@ -58,6 +58,14 @@ export function HeroDestacado({
           mismo borde que la cabecera y los rieles de debajo. Eran cuatro
           bordes izquierdos distintos en la misma pantalla. */}
         <div className="hero-copy">
+          {/* Antetítulo de cartelera: qué es y de cuándo, antes del título.
+            El año y el tipo viven aquí y ya no en la fila de datos. */}
+          <p className="hero-antetitulo">
+            <span className="hero-antetitulo-marca">Destacado</span>
+            {item.year && <span>{item.year}</span>}
+            <span>{item.mediaType === "tv" ? "Serie" : "Película"}</span>
+          </p>
+
           <h2 className={`hero-titulo ${logoUrl ? "con-logo" : ""}`} id="hero-titulo">
             {logoUrl ? (
               // El logo ES el título: `alt` con el nombre, para el lector de
@@ -85,19 +93,12 @@ export function HeroDestacado({
                 </span>
               </span>
             )}
-            {item.year && (
-              <span>
-                <CalendarDays aria-hidden="true" />
-                {item.year}
-              </span>
-            )}
             {duracion && (
               <span>
                 <Clock aria-hidden="true" />
                 {duracion}
               </span>
             )}
-            <span>{item.mediaType === "tv" ? "Serie" : "Película"}</span>
             {generos && <span>{generos}</span>}
           </div>
 
@@ -112,17 +113,19 @@ export function HeroDestacado({
               <Play aria-hidden="true" fill="currentColor" />
               Ver ahora
             </Link>
+            {/* «Más info» con palabra: es la segunda acción que más se usa,
+              y un icono solo obliga a adivinar. */}
+            <Link
+              href={ficha}
+              className="hero-mas-info"
+              data-nav="button"
+              aria-label={`Más información sobre «${item.title}»`}
+            >
+              <Info aria-hidden="true" />
+              Más info
+            </Link>
             <div className="hero-grupo" role="group" aria-label="Más acciones">
               <BotonMiLista clave={claveCatalogo(item)} titulo={item.title} />
-              <Link
-                href={ficha}
-                className="hero-icono"
-                data-nav="button"
-                aria-label={`Más información sobre «${item.title}»`}
-                title="Más info"
-              >
-                <Info aria-hidden="true" />
-              </Link>
               {/* El tráiler abre YouTube en otra pestaña: en la tele eso es
                 salir de la app sin forma de volver con el mando. Allí no se
                 ofrece (`.fuera-de-la-app` se oculta con `data-pantalla="tv"`). */}
