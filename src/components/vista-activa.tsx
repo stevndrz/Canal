@@ -36,7 +36,7 @@ export interface VistaActivaProps {
   tuned: Channel | null;
   favorites: { ids: Set<number>; toggle: (id: number) => void; clear: () => void };
   recentChannels: Channel[];
-  catalog: FilaDeTarjetas[];
+  catalog: Promise<FilaDeTarjetas[]>;
   /** De la lista completa: `channels` puede ser aún el recorte del HTML. */
   recuentos: Map<string, number>;
   totalCanales: number;

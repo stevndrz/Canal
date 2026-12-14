@@ -73,7 +73,7 @@ export function Dashboard({
 }: {
   /** Formato de transporte, no objetos: casi la mitad eran nombres de clave repetidos. */
   paquete: PaqueteCanales;
-  catalog: FilaDeTarjetas[];
+  catalog: Promise<FilaDeTarjetas[]>;
   /**
    * ¿Cascarón de tele? Lo decide el servidor: leerlo aquí haría que servidor y cliente
    * pintaran pantallas distintas y fallara la hidratación.
