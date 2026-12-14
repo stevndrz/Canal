@@ -64,9 +64,13 @@ export function CatalogRows({ filas }: { filas: FilaDeTarjetas[] }) {
   );
   return (
     <>
-      {filasMarcadas.map((fila) => (
+      {/* La primera fila, apaisada: la protagonista bajo el héroe, como en
+        la referencia del dueño. Las demás siguen en cartel, que cabe más y se
+        reconoce antes desde el sofá. */}
+      {filasMarcadas.map((fila, i) => (
         <MediaRail
           key={fila.title}
+          apaisado={i === 0}
           title={fila.title}
           href={fila.href}
           items={fila.tarjetas}

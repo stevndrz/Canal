@@ -3,12 +3,15 @@
 import { memo, useCallback, useState, type SyntheticEvent } from "react";
 import { Bookmark, Tv } from "lucide-react";
 import type { CardItem } from "@/lib/media-item";
+import { enTamano, esDeTmdb } from "@/lib/catalog/imagen-tmdb";
 
 interface MediaCardProps {
   item: CardItem;
   onOpen: (item: CardItem) => void;
   onFocus?: (item: CardItem) => void;
   posterMode?: boolean;
+  /** Con `posterMode`: el arte 16:9 en vez del cartel, como en la fila destacada del catálogo. */
+  apaisada?: boolean;
   active?: boolean;
 }
 
@@ -108,14 +111,21 @@ function PosterCard({
   item,
   onOpen,
   onFocus,
+  apaisada,
   active,
 }: {
   item: CardItem;
   onOpen: (item: CardItem) => void;
   onFocus?: (item: CardItem) => void;
+  apaisada?: boolean;
   active?: boolean;
 }) {
-  const artwork = item.poster;
+  // Apaisada: `w780` y no el `w1280` del héroe; la tarjeta no pasa de ~400 px.
+  const artwork = apaisada
+    ? item.backdrop && esDeTmdb(item.backdrop)
+      ? enTamano(item.backdrop, "w780")
+      : item.backdrop
+    : item.poster;
   const { loaded, failed, refImg, alCargar, alFallar } = useArte(artwork);
 
   const showArt = Boolean(artwork) && !failed;
@@ -139,7 +149,7 @@ function PosterCard({
           mando encima, el cartel crecía pero su sombra era la de `shadow-lg`
           y el aro blanco no llegaba a pintarse. Desde tres metros, un cartel
           un 6 % más grande sin aro no se distingue de sus vecinos. */}
-      <div className={`poster-frame ${showArt && !loaded ? "is-loading" : ""}`}>
+      <div className={`poster-frame ${apaisada ? "is-apaisada" : ""} ${showArt && !loaded ? "is-loading" : ""}`}>
         {item.enLista && (
           <span className="poster-marca-lista" aria-hidden="true">
             <Bookmark fill="currentColor" />
@@ -182,9 +192,9 @@ function PosterCard({
   );
 }
 
-function MediaCardBase({ item, onOpen, onFocus, posterMode, active }: MediaCardProps) {
+function MediaCardBase({ item, onOpen, onFocus, posterMode, apaisada, active }: MediaCardProps) {
   return posterMode ? (
-    <PosterCard item={item} onOpen={onOpen} onFocus={onFocus} active={active} />
+    <PosterCard item={item} onOpen={onOpen} onFocus={onFocus} apaisada={apaisada} active={active} />
   ) : (
     <ChannelGlassCard item={item} onOpen={onOpen} onFocus={onFocus} active={active} />
   );
@@ -195,6 +205,7 @@ export const MediaCard = memo(
   (prev, next) =>
     prev.item === next.item &&
     prev.posterMode === next.posterMode &&
+    prev.apaisada === next.apaisada &&
     prev.active === next.active &&
     prev.onOpen === next.onOpen &&
     prev.onFocus === next.onFocus,
