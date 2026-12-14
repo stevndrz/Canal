@@ -33,6 +33,7 @@ export function CatalogSearch({
   cabecera,
   titulo,
   filtros,
+  destacada,
   children,
 }: {
   /** Consulta previa si la URL traía `?q=`: el campo arranca ya escrita. */
@@ -45,6 +46,12 @@ export function CatalogSearch({
   titulo?: ReactNode;
   /** Las píldoras de tipo y género. Se recogen mientras se busca. */
   filtros?: ReactNode;
+  /**
+   * La primera fila, pegada al héroe y ANTES del título y los filtros, como en
+   * la referencia del dueño: bajo la portada se ve qué hay, no un formulario.
+   * Se recoge mientras se busca.
+   */
+  destacada?: ReactNode;
   /** El catálogo (filas o cuadrícula). Lo sustituyen los resultados. */
   children?: ReactNode;
 }) {
@@ -142,6 +149,8 @@ export function CatalogSearch({
       {!buscando && cabecera}
 
       <div className={`screen tv-safe catalogo ${cabecera && !buscando ? "has-hero" : ""}`}>
+        {!buscando && destacada && <div className="catalogo-destacada">{destacada}</div>}
+
         <div className="catalogo-cabecera">
           {!buscando && titulo}
 

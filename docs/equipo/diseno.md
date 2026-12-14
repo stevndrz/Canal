@@ -46,6 +46,9 @@ componente, pero no su lógica.
 - **Primera fila del catálogo apaisada** (`MediaRail apaisado`, `.poster-frame.is-apaisada`):
   arte 16:9 en `w780`, título DEBAJO (no encima como en la referencia),
   2/3/4/5 por pantalla (4 en la tele). Las demás filas siguen en cartel.
+  Va pegada al héroe, ANTES del título y los filtros (`CatalogSearch.destacada`);
+  sin margen negativo: el héroe acaba en sus botones y la fila los tapaba.
+  «Seguir viendo» y «Mi lista» quedan bajo los filtros.
 - **Ficha** (≥ 900 px): arte casi a pantalla completa con velo lateral, texto
   abajo a la izquierda, acciones en círculos de cristal. Título con talla por
   largo (`largo-titulo.ts`), sin medir en el cliente.
@@ -130,8 +133,6 @@ componente, pero no su lógica.
 
 ## Pendientes
 
-- De la referencia «cartelera» queda sin hacer: subir la primera fila pegada
-  al héroe (los filtros están en medio; es JSX de `catalogo`).
 
 - Confirmar en un iPhone real que las barras ya no se corren al tirar de la
   página ni al cerrar el teclado. Si vuelve a pasar con el teclado, quitar la

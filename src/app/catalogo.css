@@ -768,6 +768,20 @@ html[data-input="dpad"] .rail-ver-todo:focus {
   --carteles: 4;
 }
 
+/* La fila apaisada, justo bajo el héroe: su pie ya es casi transparente
+   (máscara de `.hero-arte`), así que portada y fila se leen como una pieza.
+   Sin margen negativo: el héroe acaba en sus botones y la fila se les subía
+   encima. */
+.catalogo-destacada .rail {
+  margin-top: clamp(4px, 1vh, 14px);
+}
+
+/* El título y los filtros, ya debajo de la fila: aire para que no parezcan
+   el encabezado de la fila de arriba. */
+.catalogo-destacada + .catalogo-cabecera {
+  padding-top: clamp(14px, 3vh, 40px);
+}
+
 /* «Está en Mi lista»: una marca en la esquina, en cristal. */
 .poster-marca-lista {
   position: absolute;
