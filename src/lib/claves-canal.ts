@@ -95,3 +95,19 @@ export function leerGuardado(crudo: string | null): { claves: string[] } | { ids
     return null;
   }
 }
+
+/** Al completar el recorte puede haber cambiado el orden. La URL distingue homónimos. */
+export function resolverSintonia(channels: readonly Channel[], elegido: Channel): Channel | null {
+  const directo = channels[elegido.id - 1];
+  if (directo === elegido) return directo;
+  const clave = claveDeCanalEstable(elegido);
+  const ids = indice(channels).porClave.get(clave);
+  if (!ids) return null;
+  const porId = (id: number) => channels[id - 1]?.id === id
+    ? channels[id - 1]
+    : channels.find((canal) => canal.id === id);
+  const candidatos = ids.map(porId);
+  return candidatos.find((canal) => canal?.streamUrl === elegido.streamUrl)
+    ?? candidatos.find((canal) => canal?.id === elegido.id)
+    ?? candidatos[0] ?? null;
+}

@@ -6,6 +6,7 @@ import {
   idsEnOrden,
   leerGuardado,
   migrarIdsAClaves,
+  resolverSintonia,
 } from "./claves-canal";
 import { buscarUltimo } from "./channels";
 import {
@@ -145,5 +146,21 @@ describe("último canal con clave", () => {
     expect(buscarUltimo(HOY, ultimo)).toBe(ar.id);
     // Sin clave (guardado antiguo) se queda con el primero por nombre, como antes.
     expect(buscarUltimo(HOY, { id: 999, nombre: "Canal 3" })).toBe(por(HOY, "Canal 3", "gt").id);
+  });
+});
+
+describe("sintonía al completar la lista", () => {
+  it("sigue en Canal 7 aunque la posición 2 pase a ser Canal 3", () => {
+    const recorte = desempaquetarCanales(recortarPaquete(PAQUETE, [1]));
+    const nueva = desempaquetarCanales(empaquetarCanales([canal("Canal 2", "gt"), ...ORIGEN]));
+    expect(resolverSintonia(nueva, recorte[0])).toBe(nueva[2]);
+  });
+
+  it("distingue homónimos por señal y no toma el mismo nombre de otro país", () => {
+    const nueva = desempaquetarCanales(empaquetarCanales([
+      canal("Canal 3", "gt", "otra"), ...ORIGEN,
+    ]));
+    expect(resolverSintonia(nueva, HOY[0])).toBe(nueva[1]);
+    expect(resolverSintonia([HOY[3]], HOY[0])).toBeNull();
   });
 });
