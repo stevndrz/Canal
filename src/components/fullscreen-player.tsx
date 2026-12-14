@@ -172,13 +172,13 @@ export function FullscreenPlayer({
 
   /** Al salir un aviso, el foco deja el dial: en Chromium < 100 un botón oculto conserva el foco. */
   useEffect(() => {
-    if (!conAviso) return;
+    if (!conAviso || showGuide) return;
     const activo = document.activeElement as HTMLElement | null;
     if (!activo?.closest(".vivo-dial")) return;
     containerRef.current
       ?.querySelector<HTMLElement>(".player-toca, .player-fallo [data-nav]")
       ?.focus();
-  }, [conAviso]);
+  }, [conAviso, showGuide]);
 
   /** Deshace todo (Fullscreen API y vista inmersiva), igual con el botón que con Atrás. */
   const salir = useCallback(() => {
