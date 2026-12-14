@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useCallback } from "react";
+import { Suspense, use, useMemo, useCallback } from "react";
 import type { Channel } from "@/lib/types";
 import type { FilaDeTarjetas } from "@/components/catalog/catalog-row";
 import { channelToCard, conProgreso, enCursoACard, type CardItem } from "@/lib/media-item";
@@ -26,7 +26,7 @@ interface HomeViewProps {
   recents: Channel[];
   /** Los canales de cajón, configurados una vez y iguales en todos los aparatos. */
   deLaCasa: Channel[];
-  catalog: FilaDeTarjetas[];
+  catalog: Promise<FilaDeTarjetas[]>;
   /** Sintonizar sin salir de Inicio: cambia el canal de la tarjeta de arriba. */
   onSelect: (channel: Channel) => void;
   onOpenTitle: (mediaType: string, id: string) => void;
@@ -73,33 +73,6 @@ export function HomeView({
       if (canal) onSelect(canal);
     },
     [channels, onSelect],
-  );
-
-  /** El progreso vive en el aparato; memoizado porque `MediaRail` compara por identidad. */
-  const { memoria: progreso } = useProgreso();
-
-  /** De su propia memoria: el progreso no se lee de un iframe ajeno y la fila salía vacía. */
-  const { enCurso } = useContinuar();
-  const continuarViendo = useMemo(
-    () => enCurso.map((entrada) => enCursoACard(entrada, progreso)),
-    [enCurso, progreso],
-  );
-
-  const catalogoConProgreso = useMemo(
-    () =>
-      catalog.map((fila) => ({
-        ...fila,
-        tarjetas: fila.tarjetas.map((tarjeta) => conProgreso(tarjeta, progreso)),
-      })),
-    [catalog, progreso],
-  );
-
-  const abrirFicha = useCallback(
-    (card: CardItem) => {
-      const [mediaType, ...resto] = card.key.split("-");
-      onOpenTitle(mediaType, resto.join("-"));
-    },
-    [onOpenTitle],
   );
 
   /** Una vez: `channelToCard` da objetos nuevos y la tarjeta memoizada se repintaba igual. */
@@ -192,6 +165,44 @@ export function HomeView({
         />
       ))}
 
+      <Suspense fallback={null}>
+        <CineDeInicio catalog={catalog} onOpenTitle={onOpenTitle} />
+      </Suspense>
+    </div>
+  );
+}
+
+function CineDeInicio({ catalog: pendiente, onOpenTitle }: Pick<HomeViewProps, "catalog" | "onOpenTitle">) {
+  const catalog = use(pendiente);
+  /** El progreso vive en el aparato; memoizado porque `MediaRail` compara por identidad. */
+  const { memoria: progreso } = useProgreso();
+
+  /** De su propia memoria: el progreso no se lee de un iframe ajeno y la fila salía vacía. */
+  const { enCurso } = useContinuar();
+  const continuarViendo = useMemo(
+    () => enCurso.map((entrada) => enCursoACard(entrada, progreso)),
+    [enCurso, progreso],
+  );
+
+  const catalogoConProgreso = useMemo(
+    () =>
+      catalog.map((fila) => ({
+        ...fila,
+        tarjetas: fila.tarjetas.map((tarjeta) => conProgreso(tarjeta, progreso)),
+      })),
+    [catalog, progreso],
+  );
+
+  const abrirFicha = useCallback(
+    (card: CardItem) => {
+      const [mediaType, ...resto] = card.key.split("-");
+      onOpenTitle(mediaType, resto.join("-"));
+    },
+    [onOpenTitle],
+  );
+
+  return (
+    <>
       {/* Antes de los rieles curados: quien dejó una serie a medias entra a
           seguirla, no a que le propongan otra cosa. Va bajo el encabezado de
           «Películas y series» y no arriba del todo porque esta app abre con
@@ -229,6 +240,6 @@ export function HomeView({
           ))}
         </>
       )}
-    </div>
+    </>
   );
 }

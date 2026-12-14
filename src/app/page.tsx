@@ -55,8 +55,13 @@ async function Portada() {
    * marca la ruta como dinámica antes de lanzar la descarga de la guía en el build.
    */
   const esTV = esTelevisorUA((await headers()).get("user-agent") ?? "");
+  // La tele puede sintonizar en cuanto llega la lista. Solo la sección de cine espera a TMDB.
+  const filas = cargarFilas();
   const { paquete } = await paqueteDeCanales();
+  return <Dashboard paquete={loJusto(paquete)} catalog={filas} esTV={esTV} />;
+}
 
+async function cargarFilas(): Promise<FilaDeTarjetas[]> {
   // Envuelto: si TMDB falla, Inicio se queda con los canales en vez de dar un 500.
   let catalog: CatalogSection[] = [];
   try {
@@ -66,13 +71,11 @@ async function Portada() {
   }
 
   /** A tarjetas en el servidor: todo lo que recibe `Dashboard` viaja en el HTML. */
-  const filas: FilaDeTarjetas[] = catalog.map((seccion) => ({
+  return catalog.map((seccion) => ({
     title: seccion.title,
     href: seccion.href,
     tarjetas: seccion.items.map(catalogToCard),
   }));
-
-  return <Dashboard paquete={loJusto(paquete)} catalog={filas} esTV={esTV} />;
 }
 
 export default function HomePage() {
