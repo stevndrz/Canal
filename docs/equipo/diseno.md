@@ -37,6 +37,12 @@ componente, pero no su lógica.
   clase en el mismo `div`: `LiveCard` no se desmonta.
 - **Reproductor en vivo** al estilo Apple TV (`player/controles-vivo.tsx`,
   rótulo en `player/info-vivo.tsx`, el mismo en Inicio y pantalla completa).
+- **Héroe de Cine y series «cartelera»** (referencia del dueño): antetítulo
+  `DESTACADO · año · tipo`, título sin logo en Bebas Neue mayúsculas
+  (`--font-cartel`, solo ahí, `preload: false`), «Más info» con palabra,
+  Mi lista/tráiler en círculo y los puntos al extremo derecho de la fila
+  (centrados debajo en el teléfono). Velo lateral sumado al vertical en el
+  mismo `.hero::after`.
 - **Ficha** (≥ 900 px): arte casi a pantalla completa con velo lateral, texto
   abajo a la izquierda, acciones en círculos de cristal. Título con talla por
   largo (`largo-titulo.ts`), sin medir en el cliente.
@@ -120,6 +126,11 @@ componente, pero no su lógica.
   `.next` y arrancar en frío antes de sospechar del CSS.
 
 ## Pendientes
+
+- De la referencia «cartelera» quedan sin hacer, a la espera del dueño:
+  tarjetas apaisadas con el título encima (choca con «el texto va debajo»)
+  y subir la primera fila pegada al héroe (los filtros están en medio; es
+  JSX de `catalogo`).
 
 - Confirmar en un iPhone real que las barras ya no se corren al tirar de la
   página ni al cerrar el teclado. Si vuelve a pasar con el teclado, quitar la
