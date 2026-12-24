@@ -39,6 +39,8 @@ import {
 import { useRemoteInput, useSpatialNav } from "@/hooks/use-spatial-nav";
 import { useMarcado } from "@/hooks/use-marcado";
 import { salirDeLaApp } from "@/lib/salir-de-la-app";
+import { hayRed } from "@/lib/hay-red";
+import { vistaDeLaUrl } from "@/lib/vista-de-la-url";
 import { usePersistedJson } from "@/hooks/use-persisted-set";
 import { useFavoritosDeCanal, useRecientesDeCanal } from "@/hooks/use-canales-guardados";
 import { claveDeCanalEstable } from "@/lib/claves-canal";
@@ -121,11 +123,11 @@ export function Dashboard({
    * En un navegador se abre Inicio; en el cascarón de la tele, el canal, que es lo que
    * se quiere. `?vista=` manda sobre las dos (lo usa `/peliculas` al volver).
    */
-  const vistaPedida = searchParams.get("vista") as ViewId | null;
+  const vistaPedida = vistaDeLaUrl(searchParams.get("vista"));
   /** Un enlace de invitación (`/?sala=8047`) abre en Mi enlace, que es quien entra en la sala. */
   const salaPedida = /^\d{4}$/.test(searchParams.get("sala") ?? "");
   const [view, setView] = useState<ViewId>(
-    vistaPedida && vistaPedida !== "player" ? vistaPedida : salaPedida ? "fuente" : esTV ? "player" : "home",
+    vistaPedida ?? (salaPedida ? "fuente" : esTV ? "player" : "home"),
   );
 
   /** Volver a la sala reciente: el iPhone cierra la app al cambiar de otra y arrancaba en Inicio. */
@@ -143,7 +145,7 @@ export function Dashboard({
   const [vistaPrevia, setVistaPrevia] = useState(vistaPedida);
   if (vistaPedida !== vistaPrevia) {
     setVistaPrevia(vistaPedida);
-    if (vistaPedida && vistaPedida !== "player") setView(vistaPedida);
+    if (vistaPedida) setView(vistaPedida);
   }
   const [lastView, setLastView] = useState<ViewId>("home");
   /** El directo está en imagen en imagen (lo avisa `LiveCard`). */
@@ -234,11 +236,15 @@ export function Dashboard({
     return marcados;
   }, [channels, caidos]);
 
-  /** Lo que el reproductor aprende de cada canal, vía `onStateChange`. */
+  /**
+   * Lo que el reproductor aprende de cada canal, vía `onStateChange`. Un fallo solo cuenta con
+   * internet: sin él fallan todos, y los que se intentaron ver quedaban apartados una semana.
+   */
   const anotarSalud = useCallback(
-    (canalId: number, funciona: boolean) => {
+    async (canalId: number, funciona: boolean) => {
       const canal = channels.find((item) => item.id === canalId);
       if (!canal?.streamUrl) return;
+      if (!funciona && !(await hayRed())) return;
       const clave = claveDeCanal(canal.streamUrl);
       guardarCaidos((actual) => ({
         mapa: funciona
@@ -266,13 +272,23 @@ export function Dashboard({
 
   const casaNormalizada = useMemo(() => normalizarCasa(publicConfig.canalesDeCasa), []);
   const misCanales = useMemo(
-    () => unirMisCanales(deLaCasa, visible.filter((canal) => favorites.ids.has(canal.id))),
-    [deLaCasa, visible, favorites.ids],
+    () => unirMisCanales(deLaCasa, channels.filter((canal) => favorites.ids.has(canal.id))),
+    [deLaCasa, channels, favorites.ids],
   );
+  /** Lo caro (clasificar y ordenar toda la lista): una vez por lista, no en cada estrella o fallo. */
+  const indice = useMemo(() => indexarCanales(channels, casaNormalizada), [channels, casaNormalizada]);
+  /** El que suena no se aparta aunque falle: se iba al final y «canal anterior» saltaba con él. */
+  const sonando = tuned?.id ?? null;
+  const apartados = useMemo(() => {
+    if (sonando === null || !idsCaidos.has(sonando)) return idsCaidos;
+    const resto = new Set(idsCaidos);
+    resto.delete(sonando);
+    return resto;
+  }, [idsCaidos, sonando]);
   /** La cadena fija de secciones; se rehace al llegar la lista o cambiar un caído. */
   const cadena = useMemo(
-    () => cadenaDeZapeo(indexarCanales(visible, casaNormalizada), misCanales, idsCaidos),
-    [visible, casaNormalizada, misCanales, idsCaidos],
+    () => cadenaDeZapeo(indice, misCanales, apartados),
+    [indice, misCanales, apartados],
   );
 
   /** `lista` por ids para sobrevivir a la lista completa; `tramo: null` = la del canal que suena. */
@@ -552,6 +568,7 @@ export function Dashboard({
           catalog={catalog}
           deLaCasa={deLaCasa}
           idsCaidos={idsCaidos}
+          indice={indice}
           recuentos={recuentos}
           totalCanales={datos.total}
           busqueda={busqueda}
@@ -577,6 +594,7 @@ export function Dashboard({
           settings={settings}
           onTune={alZapear}
           onSilencio={recordarSilencio}
+          onSalud={anotarSalud}
           onExit={() => navigate(lastView === "player" ? "home" : lastView)}
         />
       )}

@@ -5,10 +5,10 @@ import { extraImagenEnImagen, extrasCast, PlayerControls } from "@/components/pl
 import { estadoDeEmision, InfoVivo } from "@/components/player/info-vivo";
 import { useCast } from "@/hooks/use-cast";
 import { useImagenEnImagen } from "@/hooks/use-imagen-en-imagen";
+import { useSaludDelCanal } from "@/hooks/use-salud-del-canal";
 import { esIPhone } from "@/lib/dispositivo";
 import { girarAHorizontal } from "@/lib/orientacion";
 import { esToqueEnElVideo } from "@/lib/toque-en-el-video";
-import { cambioDeSalud } from "@/lib/salud-de-la-emision";
 import type { Channel, PlaybackSettings } from "@/lib/types";
 import StreamPlayer, {
   type StreamPlayerHandle,
@@ -54,23 +54,14 @@ export function LiveCard({
     needsUserGesture: false,
   });
 
-  /**
-   * Estable a la fuerza: en línea abría un bucle de render que bloqueaba las transiciones.
-   * Salud por flanco: por nivel, un canal caído escribía y reordenaba en cada vuelta.
-   */
-  const previo = useRef<{ canal: number; lectura: StreamPlayerState } | null>(null);
+  const anotarSalud = useSaludDelCanal(channel.id, onSalud);
+  /** Estable a la fuerza: en línea abría un bucle de render que bloqueaba las transiciones. */
   const alCambiarEstado = useCallback(
     (siguiente: StreamPlayerState) => {
       setState(siguiente);
-      // La `ref` guarda de qué canal es la lectura: compararla con otro canal inventaría un flanco.
-      const anterior = previo.current?.canal === channel.id ? previo.current.lectura : undefined;
-      // «Funciona» es haber dado imagen: `isPlaying` sale `true` al zapear y un caído «revivía».
-      const lectura = { ...siguiente, isPlaying: siguiente.isPlaying && siguiente.ttffMs !== undefined };
-      previo.current = { canal: channel.id, lectura };
-      const cambio = cambioDeSalud(anterior, lectura);
-      if (cambio) onSalud?.(channel.id, cambio === "revivio");
+      anotarSalud(siguiente);
     },
-    [channel.id, onSalud],
+    [anotarSalud],
   );
 
   /**

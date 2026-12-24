@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { HomeView } from "@/components/views/home-view";
 import type { FilaDeTarjetas } from "@/components/catalog/catalog-row";
+import type { IndiceSecciones } from "@/lib/secciones-canales";
 import type { Channel, PlaybackSettings, ViewId } from "@/lib/types";
 
 /** Vistas diferidas: cada una en su chunk. `HomeView` es estática: diferirla sería un parpadeo. */
@@ -44,6 +45,8 @@ export interface VistaActivaProps {
   deLaCasa: Channel[];
   /** Los que han dejado de responder en este aparato. Ver `canales-caidos.ts`. */
   idsCaidos: Set<number>;
+  /** Toda la lista por regiones y temas. Lo comparten el zapeo y Canales. */
+  indice: IndiceSecciones;
   /** Solo de Buscar: Canales lleva su búsqueda y ninguna se cuela en la otra. */
   busqueda: string;
   settings: PlaybackSettings;
@@ -118,6 +121,7 @@ export function VistaActiva(props: VistaActivaProps) {
           deLaCasa={props.deLaCasa}
           idsCaidos={props.idsCaidos}
           visible={props.visible}
+          indice={props.indice}
           tuned={props.tuned}
           favorites={props.favorites.ids}
           recents={props.recentChannels}

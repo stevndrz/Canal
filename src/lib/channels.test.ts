@@ -116,6 +116,18 @@ describe("contexto de zapeo", () => {
       "Canal 3",
     ]);
   });
+
+  it("da igual que el índice se haga con los caídos ya al final: se aparta aquí", () => {
+    // Por eso el índice, que es lo caro, no se rehace cada vez que falla un canal.
+    const casa = normalizarCasa(["Canal 3", "Canal 7", "Guatevision"]);
+    for (const caidos of [["Canal 7"], ["TN23", "HCH"], ["Canal 3", "餘姚姚江文化", "Guatevision"]]) {
+      const ids = new Set(caidos.map((nombre) => por(nombre).id));
+      const alFinal = [...CANALES.filter((c) => !ids.has(c.id)), ...CANALES.filter((c) => ids.has(c.id))];
+      expect(cadenaDeZapeo(indexarCanales(CANALES, casa), CASA, ids)).toEqual(
+        cadenaDeZapeo(indexarCanales(alFinal, casa), CASA, ids),
+      );
+    }
+  });
 });
 
 describe("último canal al arrancar", () => {

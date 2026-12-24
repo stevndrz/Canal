@@ -19,6 +19,7 @@ import { useFullscreen } from "@/hooks/use-fullscreen";
 import { esTeclaAtras } from "@/hooks/use-spatial-nav";
 import { useCast } from "@/hooks/use-cast";
 import { useImagenEnImagen } from "@/hooks/use-imagen-en-imagen";
+import { useSaludDelCanal } from "@/hooks/use-salud-del-canal";
 
 interface FullscreenPlayerProps {
   channel: Channel;
@@ -31,6 +32,8 @@ interface FullscreenPlayerProps {
   onExit: () => void;
   /** La persona ha tocado el botón de sonido. Ver `recordarSilencio`. */
   onSilencio?: (mudo: boolean) => void;
+  /** Si el canal dio imagen o falló. Ver `canales-caidos.ts`. */
+  onSalud?: (canalId: number, funciona: boolean) => void;
 }
 
 /* Cinco segundos: que la barra se vaya mientras dudas la hace sentir hostil.
@@ -48,6 +51,7 @@ export function FullscreenPlayer({
   onTune,
   onExit,
   onSilencio,
+  onSalud,
 }: FullscreenPlayerProps) {
   const playerRef = useRef<StreamPlayerHandle | null>(null);
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -82,7 +86,14 @@ export function FullscreenPlayer({
     streamError: false,
     needsUserGesture: false,
   });
-
+  const anotarSalud = useSaludDelCanal(channel.id, onSalud);
+  const alCambiarEstado = useCallback(
+    (siguiente: StreamPlayerState) => {
+      setState(siguiente);
+      anotarSalud(siguiente);
+    },
+    [anotarSalud],
+  );
 
   const estado = estadoDeEmision(state);
   /** Con un aviso que pide acción, el dial se aparta: caía encima del título del aviso. */
@@ -321,7 +332,7 @@ export function FullscreenPlayer({
         ref={playerRef}
         channel={channel}
         settings={settings}
-        onStateChange={setState}
+        onStateChange={alCambiarEstado}
         onSiguiente={() => zap(1)}
       />
 

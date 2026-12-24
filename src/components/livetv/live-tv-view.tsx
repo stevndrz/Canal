@@ -4,15 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Channel } from "@/lib/types";
 import { QUE_SE_PINTA } from "@/lib/canales-empaquetados";
-import { publicConfig } from "@/lib/config";
 import { esRegion, type Region } from "@/lib/origenes";
 import { TEMAS_CON_CHIP, temaDeClave } from "@/lib/temas";
-import {
-  filasDeCanales,
-  indexarCanales,
-  normalizarCasa,
-  type Filtro,
-} from "@/lib/secciones-canales";
+import { filasDeCanales, type Filtro, type IndiceSecciones } from "@/lib/secciones-canales";
 import { esTeclaAtras } from "@/hooks/use-spatial-nav";
 import { useInstante } from "@/hooks/use-reloj";
 import { BarraFiltros } from "./barra-filtros";
@@ -28,6 +22,8 @@ interface LiveTvViewProps {
   idsCaidos: Set<number>;
   /** Todos los canales, con los caídos al final. Ver `dashboard.tsx`. */
   visible: Channel[];
+  /** Los mismos, ya clasificados y ordenados: es lo caro, y el zapeo usa el mismo. */
+  indice: IndiceSecciones;
   tuned: Channel | null;
   favorites: Set<number>;
   /** Los vistos hace poco, ya resueltos a `Channel`. */
@@ -54,6 +50,7 @@ export function LiveTvView({
   deLaCasa,
   idsCaidos,
   visible,
+  indice,
   tuned,
   favorites,
   recents,
@@ -106,11 +103,6 @@ export function LiveTvView({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- `<html>` solo se lee en el navegador
     if (document.documentElement.dataset.pantalla === "tv") setPorSeccion(POR_SECCION_TV);
   }, []);
-
-  const casa = useMemo(() => normalizarCasa(publicConfig.canalesDeCasa), []);
-
-  /** Lo caro, una vez por lista y no por tecla: región, orden y texto ya normalizado. */
-  const indice = useMemo(() => indexarCanales(visible, casa), [visible, casa]);
 
   const favoritos = useMemo(
     () => visible.filter((canal) => favorites.has(canal.id)),
