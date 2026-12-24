@@ -7,7 +7,7 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { copyFile, readdir, rename, rm, stat, statfs, utimes } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { SUBTITULOS, VIDEOS } from "./biblioteca.mjs";
+import { SUBTITULOS, VIDEOS, enSuCarpeta, videoDelSubtitulo } from "./biblioteca.mjs";
 
 const esVideo = (r) => VIDEOS.has(extname(r).toLowerCase());
 const esSub = (r) => SUBTITULOS.has(extname(r).toLowerCase());
@@ -20,12 +20,12 @@ export async function agrupar(rutas) {
   if (videos.length === 0) throw new Error(subs.length ? "Elige también la película, no solo el subtítulo (o usa «+ Subtítulo» en su fila)." : "No elegiste ninguna película.");
   const grupos = [];
   for (const video of videos) {
-    const b = base(video).toLowerCase();
-    const empiezaIgual = (s) => basename(s).toLowerCase().startsWith(b + ".") || basename(s).toLowerCase().startsWith(b + " ");
-    const elegidos = videos.length === 1 ? subs : subs.filter(empiezaIgual);
+    const elegidos = videos.length === 1 ? subs : subs.filter((s) => videoDelSubtitulo(s, videos) === video);
     let vecinos = [];
     try {
-      vecinos = (await readdir(dirname(video))).map((n) => join(dirname(video), n)).filter((r) => esSub(r) && empiezaIgual(r));
+      const alLado = (await readdir(dirname(video))).map((n) => join(dirname(video), n));
+      const videosAlLado = alLado.filter(esVideo);
+      vecinos = alLado.filter((r) => esSub(r) && videoDelSubtitulo(r, videosAlLado) === video);
     } catch {
       // Sin permiso para listar la carpeta de origen: solo lo elegido.
     }
@@ -125,10 +125,10 @@ export async function agregarSubtitulos(subs, rutaVideo, raiz) {
   const elegidos = subs.filter(esSub);
   if (elegidos.length === 0) throw new Error("Elige un archivo de subtítulos (.srt, .vtt, .ass).");
   const carpeta = dirname(rutaVideo);
-  const enSuCarpeta = carpeta !== raiz && dirname(carpeta) === raiz;
+  const suya = enSuCarpeta(rutaVideo, raiz);
   const copiados = [];
   for (const s of elegidos) {
-    const nombre = enSuCarpeta ? basename(s) : nombreDeSub(s, null, base(rutaVideo));
+    const nombre = suya ? basename(s) : nombreDeSub(s, null, base(rutaVideo));
     let destino = join(carpeta, nombre);
     for (let n = 2; await stat(destino).catch(() => null); n++) {
       const ext = extname(nombre);

@@ -56,6 +56,16 @@ describe("modos y argumentos", () => {
     expect(salida).toContain('NAME="Latino"');
     expect(salida).toContain('NAME="Inglés"');
   });
+
+  it("un título raro de la pista no rompe la lista", () => {
+    const maestra = '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="audio_1",URI="a0/index.m3u8"\n';
+    const a = analizar(sonda({}));
+    a.audios = [{ ...a.audios[0], tags: { language: "spa", title: 'Pago $& "Latino"\r\n#EXT-X-FALSO' } }];
+    const lineas = maestraConNombres(maestra, a).trim().split("\n");
+    expect(lineas).toHaveLength(2);
+    expect(lineas[1]).toContain("$& 'Latino' #EXT-X-FALSO");
+    expect(lineas[1]).toContain('URI="a0/index.m3u8"');
+  });
 });
 
 describe("subtítulos", () => {

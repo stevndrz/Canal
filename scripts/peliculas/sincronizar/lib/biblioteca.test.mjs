@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { leerBiblioteca } from "./biblioteca.mjs";
+import { enSuCarpeta, leerBiblioteca, rutasDeLaPelicula, videoDelSubtitulo } from "./biblioteca.mjs";
 
 let raiz;
 const AHORA = Date.now();
@@ -73,5 +73,98 @@ describe("leerBiblioteca", () => {
     expect(peliculas).toHaveLength(1);
     expect(peliculas[0].video.nombre).toBe("Coco (2017).mkv");
     expect(saltadas[0].motivo).toMatch(/otra copia/);
+  });
+});
+
+describe("de qué película es cada subtítulo", () => {
+  const VIDEOS = ["Toy Story.mkv", "Toy Story 2.mkv", "Up.mkv"];
+
+  it("con una saga gana el nombre más largo, no el primero que casa", () => {
+    expect(videoDelSubtitulo("Toy Story.es.srt", VIDEOS)).toBe("Toy Story.mkv");
+    expect(videoDelSubtitulo("Toy Story 2.es.srt", VIDEOS)).toBe("Toy Story 2.mkv");
+    expect(videoDelSubtitulo("toy story 2 latino.srt", VIDEOS)).toBe("Toy Story 2.mkv");
+    expect(videoDelSubtitulo("Upgrade.es.srt", VIDEOS)).toBeNull();
+  });
+
+  it("el de una secuela que no está no se le da a la primera", () => {
+    for (const ajeno of ["Toy Story 3.es.srt", "Toy Story 3 (2010).es.srt", "Toy Story IV.srt", "Toy Story Parte Dos.srt", "Toy Story.4.2019.es.srt"]) {
+      expect(videoDelSubtitulo(ajeno, ["Toy Story.mkv"]), ajeno).toBeNull();
+    }
+    for (const suyo of ["Toy Story 1080p.es.srt", "Toy Story Español.srt", "Toy Story.es.2.srt", "Toy Story.1995.es.srt"]) {
+      expect(videoDelSubtitulo(suyo, ["Toy Story.mkv"]), suyo).toBe("Toy Story.mkv");
+    }
+  });
+
+  it("en la biblioteca cada una se queda con los suyos, también si la otra se está bajando", async () => {
+    await archivo("Toy Story.mkv", "uno");
+    await archivo("Toy Story.es.srt", "sub 1");
+    await archivo("Toy Story 2.mkv", "dos!");
+    await archivo("Toy Story 2.es.srt", "sub 2");
+    await archivo("Coco.mkv", "coco!");
+    await archivo("Coco Remix.mkv.part", "bajando");
+    await archivo("Coco Remix.es.srt", "sub remix");
+    const { peliculas } = await leerBiblioteca(raiz, { ahora: AHORA });
+    const subs = Object.fromEntries(peliculas.map((p) => [p.video.nombre, p.subtitulos.map((s) => s.nombre)]));
+    expect(subs).toEqual({ "Toy Story.mkv": ["Toy Story.es.srt"], "Toy Story 2.mkv": ["Toy Story 2.es.srt"], "Coco.mkv": [] });
+  });
+
+  it("una carpeta con dos vídeos usa el mayor, sin los subtítulos del otro, y avisa", async () => {
+    await archivo("Saga/Shrek.mkv", "la pequeña");
+    await archivo("Saga/Shrek 2.mkv", "la más grande de las dos");
+    await archivo("Saga/Shrek.es.srt", "sub 1");
+    await archivo("Saga/Shrek 2.es.srt", "sub 2");
+    await archivo("Saga/spanish.srt", "sin dueño claro");
+    const { peliculas, saltadas } = await leerBiblioteca(raiz, { ahora: AHORA });
+    expect(peliculas).toHaveLength(1);
+    expect(peliculas[0].video.nombre).toBe("Shrek 2.mkv");
+    expect(peliculas[0].subtitulos.map((s) => s.nombre).sort()).toEqual(["Shrek 2.es.srt", "spanish.srt"]);
+    expect(saltadas).toEqual([{ ruta: join(raiz, "Saga/Shrek.mkv"), motivo: expect.stringMatching(/el vídeo más grande/) }]);
+  });
+});
+
+describe("qué se borra con una película", () => {
+  /** Los nombres de lo que iría a la Papelera, relativos a la carpeta. */
+  async function alBorrar(id) {
+    const { peliculas } = await leerBiblioteca(raiz, { ahora: AHORA });
+    const rutas = await rutasDeLaPelicula(peliculas.find((p) => p.id === id), raiz);
+    return rutas.map((r) => r.slice(raiz.length + 1).replaceAll("\\", "/")).sort();
+  }
+
+  it("suelta: el vídeo y sus subtítulos, no los de la secuela", async () => {
+    await archivo("Toy Story.mkv", "uno");
+    await archivo("Toy Story.es.srt", "sub 1");
+    await archivo("Toy Story 2.es.srt", "sub 2");
+    expect(await alBorrar("toy-story")).toEqual(["Toy Story.es.srt", "Toy Story.mkv"]);
+  });
+
+  it("en `subidas` viven muchas: nunca se va la carpeta", async () => {
+    await archivo("subidas/Coco.mkv", "coco");
+    await archivo("subidas/Coco.es.srt", "sub coco");
+    await archivo("subidas/Up.mkv", "up!");
+    expect(await alBorrar("coco")).toEqual(["subidas/Coco.es.srt", "subidas/Coco.mkv"]);
+    // Aunque sea la última que queda.
+    await rm(join(raiz, "subidas/Up.mkv"));
+    expect(await alBorrar("coco")).toEqual(["subidas/Coco.es.srt", "subidas/Coco.mkv"]);
+  });
+
+  it("en su carpeta: la carpeta entera, con su muestra y su nfo", async () => {
+    await archivo("Dune/dune.2021.mkv", "la película");
+    await archivo("Dune/sample.mkv", "muestra");
+    await archivo("Dune/dune.nfo", "info");
+    expect(await alBorrar("dune")).toEqual(["Dune"]);
+  });
+
+  it("si la carpeta guarda otro vídeo, aunque sea dentro o a medio bajar, solo lo suyo", async () => {
+    await archivo("Saga/Shrek 2.mkv", "la más grande de las dos");
+    await archivo("Saga/Shrek 2.es.srt", "sub 2");
+    await archivo("Saga/Extras/Shrek 3.mkv.part", "bajando");
+    expect(await alBorrar("saga")).toEqual(["Saga/Shrek 2.es.srt", "Saga/Shrek 2.mkv"]);
+  });
+
+  it("enSuCarpeta: ni la raíz ni `subidas`, y aguanta la barra final", () => {
+    expect(enSuCarpeta(join(raiz, "Coco", "c.mkv"), raiz + "/")).toBe(true);
+    expect(enSuCarpeta(join(raiz, "c.mkv"), raiz)).toBe(false);
+    expect(enSuCarpeta(join(raiz, "Subidas", "c.mkv"), raiz)).toBe(false);
+    expect(enSuCarpeta(join(raiz, "a", "b", "c.mkv"), raiz)).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { agregarSubtitulos, agrupar, copiarALaBiblioteca } from "./lib/agregar.mjs";
-import { leerBiblioteca } from "./lib/biblioteca.mjs";
+import { leerBiblioteca, rutasDeLaPelicula } from "./lib/biblioteca.mjs";
 import { descargarALaBiblioteca, leerEnlace } from "./lib/descargar.mjs";
 import {
   capacidadesDeFfmpeg,
@@ -293,12 +293,10 @@ export function crearPanel(deps = {}) {
         //    ve «solo en la nube» y pregunta. Al revés, se volvería a subir.
         if (fila.archivo) {
           const { peliculas } = await leerBiblioteca(raiz(), { ahora: Infinity });
-          const local = peliculas.find((p) => p.video.ruta === fila.archivo);
-          const carpeta = dirname(fila.archivo);
-          const enSuCarpeta = carpeta !== raiz() && dirname(carpeta) === raiz();
-          const rutas = enSuCarpeta ? [carpeta] : [fila.archivo, ...(local?.subtitulos ?? []).map((s) => s.ruta)];
+          const local = peliculas.find((p) => p.video.ruta === fila.archivo) ?? { video: { ruta: fila.archivo }, subtitulos: [] };
+          const rutas = await rutasDeLaPelicula(local, raiz());
           await d.dialogos.aPapelera(rutas);
-          decir("bien", `«${fila.titulo}»: a la Papelera (${enSuCarpeta ? "su carpeta" : `${rutas.length} archivo(s)`}).`);
+          decir("bien", `«${fila.titulo}»: a la Papelera (${rutas[0] === fila.archivo ? `${rutas.length} archivo(s)` : "su carpeta"}).`);
         }
         // 2) La nube.
         if (fila.enNube) {

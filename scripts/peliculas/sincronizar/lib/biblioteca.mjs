@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { open, readdir, readFile, stat } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { infoSubtitulo, slug, tituloDelNombre } from "./nombres.mjs";
 
 /**
@@ -18,6 +18,53 @@ const IGNORADAS = new Set([".canalcasa", "_trabajo", "$recycle.bin"]);
 export const QUIETO_MS = 2 * 60_000;
 /** Muestras que traen algunas descargas: no son la película. */
 const MUESTRA = /(^|[\s._-])(sample|muestra|trailer)([\s._-]|$)/i;
+/** De todas, no de una: los vídeos van sueltos, como en la raíz. */
+const SUBIDAS = "subidas";
+/** Tras el nombre viene otro número o parte: «Toy Story» no es «Toy Story 2» ni «Dune Parte Dos». */
+const SECUELA = /^ (\d{1,2}|[ivx]{1,4}|partes?|part|vol|volumen)\b|^\.\d{1,2}[. ](19|20)\d\d\b/i;
+
+const esVideo = (nombre) => VIDEOS.has(extname(nombre).toLowerCase());
+const esSubtitulo = (nombre) => SUBTITULOS.has(extname(nombre).toLowerCase());
+
+/** ¿Vive en la carpeta de su película? En la raíz y en `subidas` hay varias juntas. */
+export function enSuCarpeta(rutaVideo, raiz) {
+  const carpeta = resolve(dirname(rutaVideo));
+  return dirname(carpeta) === resolve(raiz) && basename(carpeta).toLowerCase() !== SUBIDAS;
+}
+
+/**
+ * El vídeo de un subtítulo por el nombre, o `null`: «Toy Story 2.es.srt» también empieza como
+ * «Toy Story.mkv», así que entre los de la carpeta gana el nombre más largo.
+ */
+export function videoDelSubtitulo(subtitulo, videos) {
+  const nombre = basename(subtitulo).toLowerCase();
+  let mejor = null;
+  let largo = 0;
+  for (const video of videos) {
+    const base = basename(video, extname(video)).toLowerCase();
+    if (base.length <= largo || !nombre.startsWith(base)) continue;
+    const resto = nombre.slice(base.length);
+    if (!/^[. ]/.test(resto) || SECUELA.test(resto)) continue;
+    mejor = video;
+    largo = base.length;
+  }
+  return mejor;
+}
+
+/**
+ * Lo que se borra del PC con una película: su carpeta solo si no guarda otro vídeo; si no, el suyo
+ * y sus subtítulos. Mandaba `subidas` o una saga entera a la Papelera por una sola.
+ */
+export async function rutasDeLaPelicula({ video, subtitulos }, raiz) {
+  const carpeta = dirname(video.ruta);
+  if (enSuCarpeta(video.ruta, raiz)) {
+    // Sin poder mirar dentro, se borra lo mínimo.
+    const dentro = await readdir(carpeta, { recursive: true }).catch(() => null);
+    const otros = dentro?.filter((n) => esVideo(n.replace(A_MEDIAS, "")) && !MUESTRA.test(basename(n)) && join(carpeta, n) !== video.ruta);
+    if (otros?.length === 0) return [carpeta];
+  }
+  return [video.ruta, ...subtitulos.map((s) => s.ruta)];
+}
 
 /** Tamaño + primeros y últimos 4 MB: leer varios GB tardaría un minuto por película. */
 export async function huellaDeVideo(ruta, tamano) {
@@ -80,50 +127,54 @@ export async function leerBiblioteca(raiz, { ahora = Date.now() } = {}) {
   const sueltos = async (carpeta) => {
     const lista = await entradas(carpeta);
     const archivos = lista.filter((e) => e.isFile()).map((e) => e.name);
-    const subs = archivos.filter((n) => SUBTITULOS.has(extname(n).toLowerCase()));
+    const subs = archivos.filter(esSubtitulo);
+    // Los que se están bajando también cuentan: sus subtítulos no son de la anterior.
+    const videos = archivos.map((n) => n.replace(A_MEDIAS, "")).filter(esVideo);
     for (const nombre of archivos) {
-      const ext = extname(nombre).toLowerCase();
       if (A_MEDIAS.test(nombre)) {
-        if (VIDEOS.has(extname(nombre.replace(A_MEDIAS, "")).toLowerCase())) {
+        if (esVideo(nombre.replace(A_MEDIAS, ""))) {
           saltadas.push({ ruta: join(carpeta, nombre), motivo: "descarga a medias" });
         }
         continue;
       }
-      if (!VIDEOS.has(ext) || MUESTRA.test(nombre)) continue;
-      const base = nombre.slice(0, -ext.length).toLowerCase();
-      // Los subtítulos sueltos son de la película cuyo nombre repiten:
-      // «Interstellar (2014).mkv» ↔ «Interstellar (2014).es.srt».
-      const suyos = subs.filter((s) => s.toLowerCase().startsWith(base + ".") || s.toLowerCase().startsWith(base + " "));
+      if (!esVideo(nombre) || MUESTRA.test(nombre)) continue;
+      const suyos = subs.filter((s) => videoDelSubtitulo(s, videos) === nombre);
       await considerar(join(carpeta, nombre), nombre, suyos.map((s) => join(carpeta, s)));
     }
     return lista;
   };
 
-  /** Una carpeta por película: la mayor es la película; los subtítulos, todos. */
-  const enSuCarpeta = async (carpeta) => {
+  /** Una carpeta por película: la mayor es la película, con los subtítulos que no sean de otro vídeo. */
+  const deUnaPelicula = async (carpeta) => {
     const lista = (await entradas(carpeta)).filter((e) => e.isFile());
     const videos = [];
     for (const e of lista) {
-      const ext = extname(e.name).toLowerCase();
       if (A_MEDIAS.test(e.name)) {
         saltadas.push({ ruta: join(carpeta, e.name), motivo: "descarga a medias" });
         continue;
       }
-      if (VIDEOS.has(ext) && !MUESTRA.test(e.name)) {
+      if (esVideo(e.name) && !MUESTRA.test(e.name)) {
         videos.push({ ruta: join(carpeta, e.name), tamano: (await stat(join(carpeta, e.name))).size });
       }
     }
     if (videos.length === 0) return;
     videos.sort((a, b) => b.tamano - a.tamano);
-    const subs = lista.filter((e) => SUBTITULOS.has(extname(e.name).toLowerCase())).map((e) => join(carpeta, e.name));
-    await considerar(videos[0].ruta, basename(carpeta), subs);
+    const [pelicula, ...otros] = videos.map((v) => v.ruta);
+    for (const ruta of otros) {
+      saltadas.push({ ruta, motivo: `en «${basename(carpeta)}» se usa el vídeo más grande; si es otra película, ponla en su propia carpeta` });
+    }
+    const subs = lista
+      .filter((e) => esSubtitulo(e.name))
+      .map((e) => join(carpeta, e.name))
+      .filter((s) => [null, pelicula].includes(videoDelSubtitulo(s, [pelicula, ...otros])));
+    await considerar(pelicula, basename(carpeta), subs);
   };
 
   const raizLista = await sueltos(raiz);
   for (const e of raizLista) {
     if (!e.isDirectory() || IGNORADAS.has(e.name.toLowerCase())) continue;
-    if (e.name.toLowerCase() === "subidas") await sueltos(join(raiz, e.name));
-    else await enSuCarpeta(join(raiz, e.name));
+    if (e.name.toLowerCase() === SUBIDAS) await sueltos(join(raiz, e.name));
+    else await deUnaPelicula(join(raiz, e.name));
   }
 
   // Dos archivos que dan el mismo título (dos versiones de lo mismo): se

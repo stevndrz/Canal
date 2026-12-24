@@ -47,6 +47,16 @@ describe("agregar película desde otra carpeta", () => {
     expect(peliculas[0].subtitulos.map((s) => s.etiqueta)).toEqual(["Español"]);
   });
 
+  it("de una saga, cada una con los suyos: elegidos y vecinos", async () => {
+    const [una, dos] = [await archivo(join(usb, "Toy Story.mkv")), await archivo(join(usb, "Toy Story 2.mkv"))];
+    const subs = [await archivo(join(usb, "Toy Story.es.srt")), await archivo(join(usb, "Toy Story 2.es.srt"))];
+    expect(await agrupar([una])).toEqual([{ video: una, subtitulos: [subs[0]] }]);
+    expect(await agrupar([una, dos, ...subs])).toEqual([
+      { video: una, subtitulos: [subs[0]] },
+      { video: dos, subtitulos: [subs[1]] },
+    ]);
+  });
+
   it("un vídeo y un subtítulo con otro nombre: el subtítulo toma el nombre del vídeo", async () => {
     const video = await archivo(join(usb, "Up.mkv"));
     const sub = await archivo(join(usb, "spanish.srt"));
@@ -78,6 +88,11 @@ describe("agregar película desde otra carpeta", () => {
     await mkdir(join(raiz, "Dune"));
     const enCarpeta = await archivo(join(raiz, "Dune", "x.mkv"));
     expect(await agregarSubtitulos([sub], enCarpeta, raiz)).toEqual(["es.srt"]);
+    // `subidas` no es la carpeta de una película: sin su nombre, el subtítulo quedaba sin dueño.
+    await mkdir(join(raiz, "subidas"));
+    const subida = await archivo(join(raiz, "subidas", "Up.mkv"));
+    expect(await agregarSubtitulos([sub], subida, raiz)).toEqual(["Up.es.srt"]);
+    expect((await leerBiblioteca(raiz)).peliculas.find((p) => p.id === "up").subtitulos.map((s) => s.nombre)).toEqual(["Up.es.srt"]);
   });
 
   it("nombreDeSub cambia solo la base", () => {

@@ -128,8 +128,9 @@ export function argumentosHls(analisis, argsVideo) {
 export function maestraConNombres(texto, analisis) {
   let salida = texto;
   analisis.audios.forEach((a, i) => {
-    const nombre = nombreDePista(a, `Audio ${i + 1}`).replace(/"/g, "'");
-    salida = salida.replace(new RegExp(`NAME="[^"]*"(?=[^\\r\\n]*URI="a${i}/)`), `NAME="${nombre}"`);
+    // El título lo trae el archivo: un salto de línea rompería la lista, y `$&` es especial en `replace`.
+    const nombre = nombreDePista(a, `Audio ${i + 1}`).replace(/[\r\n]+/g, " ").replace(/"/g, "'");
+    salida = salida.replace(new RegExp(`NAME="[^"]*"(?=[^\\r\\n]*URI="a${i}/)`), () => `NAME="${nombre}"`);
   });
   return salida;
 }

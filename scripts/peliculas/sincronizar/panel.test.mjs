@@ -199,3 +199,60 @@ describe.skipIf(!hayFfmpeg)("panel (ffmpeg real, nube local, diálogos falsos)",
     expect(r.codigo).toBe(404);
   });
 });
+
+/** Sin ffmpeg: aquí solo importa qué archivos se tocan. */
+describe("borrar una película no se lleva a las demás", () => {
+  let carpeta, peliculas, otro, puertoDeOtro;
+  const poner = async (ruta, contenido) => {
+    const destino = join(peliculas, ruta);
+    await mkdir(join(destino, ".."), { recursive: true });
+    await writeFile(destino, contenido);
+    await utimes(destino, viejo, viejo);
+  };
+  const enviar = (ruta, cuerpo) =>
+    fetch(`http://127.0.0.1:${puertoDeOtro}${ruta}`, {
+      method: cuerpo ? "POST" : "GET",
+      headers: { "X-Token": otro.token, "Content-Type": "application/json" },
+      body: cuerpo && JSON.stringify(cuerpo),
+    }).then((r) => r.json());
+
+  beforeAll(async () => {
+    carpeta = await mkdtemp(join(tmpdir(), "panel-borrar-"));
+    peliculas = join(carpeta, "Peliculas");
+    await mkdir(peliculas);
+    const json = join(carpeta, "dialogos.json");
+    await writeFile(json, JSON.stringify({ papelera: join(carpeta, "papelera") }));
+    otro = crearPanel({
+      registro: { ruta: "", registrar: () => {} },
+      leerConfig: () => ({ remoto: "r2", cubo: "c", urlPublica: "https://pub.ejemplo.r2.dev", carpeta: peliculas }),
+      guardarConfig: () => {},
+      crearNube: () => crearNubeLocal(join(carpeta, "nube")),
+      dialogos: crearDialogosFalsos(json),
+      faltaPrograma: () => null,
+      rcloneCifrado: () => false,
+      tomarCandado: () => () => {},
+      html: () => "",
+    });
+    puertoDeOtro = Number(new URL(await otro.iniciar(0)).port);
+  });
+  afterAll(async () => {
+    otro?.cerrar();
+    await rm(carpeta, { recursive: true, force: true });
+  });
+
+  it("en `subidas`, y en una carpeta con una saga", async () => {
+    await poner("subidas/Coco.mkv", "coco");
+    await poner("subidas/Up.mkv", "up!");
+    await poner("Saga/Shrek 2.mkv", "la más grande de las dos");
+    await poner("Saga/Shrek.mkv", "la otra");
+    await poner("Matrix/matrix.mkv", "neo...");
+
+    await enviar("/api/borrar", { clave: "pc:coco" });
+    await enviar("/api/borrar", { clave: "pc:saga" });
+    await enviar("/api/borrar", { clave: "pc:matrix" });
+
+    expect((await readdir(peliculas, { recursive: true })).map((r) => r.replaceAll("\\", "/")).sort()).toEqual(["Saga", "Saga/Shrek.mkv", "subidas", "subidas/Up.mkv"]);
+    expect((await readdir(join(carpeta, "papelera"))).map((n) => n.replace(/^\d+-/, "")).sort()).toEqual(["Coco.mkv", "Matrix", "Shrek 2.mkv"]);
+    expect((await enviar("/api/estado")).peliculas.map((p) => p.clave).sort()).toEqual(["pc:saga", "pc:up"]);
+  });
+});
