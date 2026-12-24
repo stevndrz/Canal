@@ -1,4 +1,5 @@
 import { programasEnFranja } from "@/lib/epg";
+import { CANALES_POR_BLOQUE, type ProgramaTupla } from "@/lib/guia-por-bloques";
 import { listaConGuia } from "@/lib/lista-canales";
 import type { ParsedChannel } from "@/lib/m3u";
 import { normalizeChannelName } from "@/lib/text";
@@ -9,9 +10,6 @@ import { excedeLimite, identificarCliente, respuestaLimite } from "@/lib/limite-
  * lista porque cada campo de `Channel` viaja 7.822 veces.
  */
 
-/** Tope de amplificación: sin él, cualquiera hace recorrer la guía al servidor sin fin. */
-const MAX_CANALES = 40;
-
 /** Tope de franja pedida. Tres horas es lo que pinta la parrilla de una vez. */
 const MAX_HORAS = 6;
 
@@ -20,9 +18,6 @@ const MARGEN_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Tope de nombre de canal. Los de verdad no pasan de 60 caracteres. */
 const MAX_LARGO_NOMBRE = 120;
-
-/** Un programa, en tuplas: inicio, fin, título. */
-type ProgramaTupla = [number, number, string];
 
 /**
  * El cliente solo manda nombres: se resuelve el `tvg-id` para emparejar exacto en vez de caer
@@ -56,7 +51,7 @@ export async function GET(request: Request) {
     .split("\n")
     .map((nombre) => nombre.trim().slice(0, MAX_LARGO_NOMBRE))
     .filter(Boolean)
-    .slice(0, MAX_CANALES);
+    .slice(0, CANALES_POR_BLOQUE);
 
   if (nombres.length === 0) {
     return Response.json({ error: "Falta la lista de canales" }, { status: 400 });
@@ -85,7 +80,7 @@ export async function GET(request: Request) {
       // Sin guía no es un error: forma correcta y vacía para que la parrilla salga de huecos.
       // Un minuto y sin alargarlo: puede ser que justo ahora no contestara.
       return Response.json(
-        { programas: nombres.map(() => [] as ProgramaTupla[]), hayGuia: false },
+        { programas: nombres.map(() => [] as ProgramaTupla[]) },
         { headers: { "Cache-Control": "public, s-maxage=60" } },
       );
     }
@@ -98,14 +93,8 @@ export async function GET(request: Request) {
       );
     });
 
-    /**
-     * «Hay guía» es que hay algo que enseñar: la guía por defecto casa con un solo
-     * canal y la parrilla salía vacía como si funcionara.
-     */
-    const hayGuia = programas.some((lista) => lista.length > 0);
-
     return Response.json(
-      { programas, hayGuia },
+      { programas },
       {
         // Cinco minutos, igual que la lista: la guía en memoria dura diez y los
         // programas duran media hora larga. Nadie nota el desfase.

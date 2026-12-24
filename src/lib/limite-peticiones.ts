@@ -43,32 +43,22 @@ export function identificarCliente(request: Request): string {
 /** `true` si se pasa del cupo; `ahora` inyectado para probar sin esperar. */
 export function excedeLimite(clave: string, ahora: number = Date.now(), cupo: Cupo = "general"): boolean {
   if (visto.size > MAX_IPS) visto.clear();
-  let compartida = compartidas.get(cupo);
-  if (!compartida) {
-    compartida = { contador: 0, hasta: 0 };
-    compartidas.set(cupo, compartida);
-  }
   // El cupo general conserva sus claves de siempre (la IP a secas).
-  const claveDeCupo = cupo === "general" ? clave : `${cupo}|${clave}`;
+  const deEstaIp = contar(visto, cupo === "general" ? clave : `${cupo}|${clave}`, ahora);
+  // Lo que su propio cupo ya rechaza no gasta el de todos: si no, un solo aparato
+  // en bucle (diez por segundo) dejaba en 429 a la casa entera.
+  return deEstaIp > PETICIONES || contar(compartidas, cupo, ahora) > TOPE_GLOBAL;
+}
 
-  // Cuenta siempre, incluso lo que el cupo por IP ya iba a rechazar: si solo
-  // contara lo que pasa, machacar desde una sola IP saldría gratis.
-  if (ahora > compartida.hasta) {
-    compartida.contador = 1;
-    compartida.hasta = ahora + VENTANA_MS;
-  } else {
-    compartida.contador += 1;
-    if (compartida.contador > TOPE_GLOBAL) return true;
-  }
-
-  const ventana = visto.get(claveDeCupo);
+/** Cuántas van en la ventana, contando esta. */
+function contar(ventanas: Map<string, Ventana>, clave: string, ahora: number): number {
+  const ventana = ventanas.get(clave);
   if (!ventana || ahora > ventana.hasta) {
-    visto.set(claveDeCupo, { contador: 1, hasta: ahora + VENTANA_MS });
-    return false;
+    ventanas.set(clave, { contador: 1, hasta: ahora + VENTANA_MS });
+    return 1;
   }
-
   ventana.contador += 1;
-  return ventana.contador > PETICIONES;
+  return ventana.contador;
 }
 
 /** La respuesta estándar al pasarse, con el `Retry-After` que toca. */

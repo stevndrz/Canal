@@ -61,7 +61,7 @@ export function posicionEnFranja(instante: number, desde: number, hasta: number)
 
 /** Los bloques suman el 100 %: permite pintar con `flex` en vez de elementos absolutos. */
 export function filaDeParrilla(
-  programas: ProgramaCrudo[],
+  programas: readonly ProgramaCrudo[],
   desde: number,
   hasta: number,
 ): BloqueParrilla[] {

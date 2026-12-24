@@ -1,10 +1,12 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
+import { useGuiaPorBloques } from "@/hooks/use-guia-por-bloques";
 import type { Channel } from "@/lib/types";
 import { channelMark } from "@/lib/channels";
 import { hora } from "@/lib/guia-epg";
+import { CANALES_POR_BLOQUE } from "@/lib/guia-por-bloques";
 import {
   HORAS_VISIBLES,
   MARGEN_FRANJA_MS,
@@ -15,6 +17,7 @@ import {
   moverFranja,
   posicionEnFranja,
   type BloqueParrilla,
+  type ProgramaCrudo,
 } from "@/lib/parrilla";
 
 /**
@@ -22,16 +25,8 @@ import {
  * (en webOS y Tizen vale cero). Todo lo pulsable lleva `data-nav`.
  */
 
-/** Cuántos canales se piden de una vez. Cuadra con `MAX_CANALES` de la ruta. */
-const POR_TANDA = 40;
-
-/** Constante y no `[]` en línea: un literal nuevo por render anularía el `memo` de las filas. */
-const SIN_PROGRAMAS: [number, number, string][] = [];
-
-interface Respuesta {
-  programas: [number, number, string][][];
-  hayGuia: boolean;
-}
+/** Lo que añade «Ver más canales»: una petición. */
+const POR_TANDA = CANALES_POR_BLOQUE;
 
 export function ParrillaEpg({
   canales,
@@ -52,8 +47,6 @@ export function ParrillaEpg({
     cuantos: POR_TANDA,
   });
   const cuantos = tanda.lista === canales ? tanda.cuantos : POR_TANDA;
-  const [porCanal, setPorCanal] = useState<Map<string, [number, number, string][]>>(new Map());
-  const [estado, setEstado] = useState<"cargando" | "listo" | "sin-guia" | "error">("cargando");
 
   /** `null` = sigue el reloj. Al moverse a mano deja de seguirlo, o cada tic la devolvería al presente. */
   const [desdeManual, setDesdeManual] = useState<number | null>(null);
@@ -79,55 +72,42 @@ export function ParrillaEpg({
   /** Las filas reciben el minuto: con el instante se repintaban cuarenta filas tres veces por minuto. */
   const minuto = Math.floor(ahora / 60_000);
 
-  useEffect(() => {
-    const nombres = enPantalla.map((canal) => canal.name);
-    if (nombres.length === 0) return;
-
-    const corte = new AbortController();
-    (async () => {
-      try {
-        const parametros = new URLSearchParams({
-          // Separados por salto de línea y no por coma: hay canales con coma
-          // en el nombre y partirlos por ahí los rompería.
-          canales: nombres.join("\n"),
-          desde: String(desde),
-          horas: String(HORAS_VISIBLES),
-        });
-        const respuesta = await fetch(`/api/guia?${parametros}`, { signal: corte.signal });
-        if (!respuesta.ok) throw new Error(String(respuesta.status));
-        const datos = (await respuesta.json()) as Respuesta;
-
-        setPorCanal(new Map(nombres.map((nombre, i) => [nombre, datos.programas[i] ?? []])));
-        setEstado(datos.hayGuia ? "listo" : "sin-guia");
-      } catch (error) {
-        if ((error as Error)?.name === "AbortError") return;
-        setEstado("error");
-      }
-    })();
-
-    return () => corte.abort();
-  }, [enPantalla, desde]);
+  const { programasDe, esperando, fallo, reintentar } = useGuiaPorBloques(canales, {
+    primero: 0,
+    ultimo: cuantos - 1,
+    desde,
+    horas: HORAS_VISIBLES,
+  });
+  const sinGuia =
+    !fallo && enPantalla.every((canal) => !esperando(canal.name) && programasDe(canal.name).length === 0);
 
   const verMas = useCallback(
     () => setTanda({ lista: canales, cuantos: cuantos + POR_TANDA }),
     [canales, cuantos],
   );
 
-  if (estado === "error") {
-    return (
-      <div className="livetv-list-empty">
-        <p>No se pudo cargar la guía. La lista de canales sigue funcionando.</p>
-      </div>
-    );
-  }
-
   return (
     <div className="parrilla flex flex-col">
-      {estado === "sin-guia" && (
+      {sinGuia && (
         <p className="mb-3 rounded-lg bg-relleno px-3 py-2 text-sm text-muted" role="status">
           Esta lista no trae guía de programación, así que la parrilla sale vacía. Se puede
           configurar una con <code>EPG_URL</code>.
         </p>
+      )}
+      {fallo && (
+        <div className="mb-3 flex items-center rounded-lg bg-relleno px-3 py-2 text-sm text-muted">
+          <span className="flex-1" role="status">
+            No se pudo cargar la guía. Los canales se pueden poner igual.
+          </span>
+          <button
+            type="button"
+            data-nav="button"
+            onClick={reintentar}
+            className="ml-3 rounded-full border border-borde px-3 py-1 text-xs text-muted transition-colors hover:text-tinta-1"
+          >
+            Reintentar
+          </button>
+        </div>
       )}
 
       {/* Navegar la franja: el backend ya acepta cualquier `desde` dentro de
@@ -199,22 +179,19 @@ export function ParrillaEpg({
       </div>
 
       <div className="flex flex-col">
-        {estado === "cargando"
-          ? // El canal ya se conoce y se pinta; solo la franja lleva brillo, para
-            // distinguir «cargando» de «no hay guía».
-            enPantalla.map((canal) => <FilaParrillaEsqueleto key={canal.id} canal={canal} />)
-          : enPantalla.map((canal) => (
-              <FilaParrilla
-                key={canal.id}
-                canal={canal}
-                programas={porCanal.get(canal.name) ?? SIN_PROGRAMAS}
-                desde={desde}
-                hasta={hasta}
-                minuto={minuto}
-                activo={sintonizado?.id === canal.id}
-                onSelect={onSelect}
-              />
-            ))}
+        {enPantalla.map((canal) => (
+          <FilaParrilla
+            key={canal.id}
+            canal={canal}
+            programas={programasDe(canal.name)}
+            esperando={esperando(canal.name)}
+            desde={desde}
+            hasta={hasta}
+            minuto={minuto}
+            activo={sintonizado?.id === canal.id}
+            onSelect={onSelect}
+          />
+        ))}
       </div>
 
       {cuantos < canales.length && (
@@ -229,6 +206,7 @@ export function ParrillaEpg({
 const FilaParrilla = memo(function FilaParrilla({
   canal,
   programas,
+  esperando,
   desde,
   hasta,
   minuto,
@@ -236,7 +214,8 @@ const FilaParrilla = memo(function FilaParrilla({
   onSelect,
 }: {
   canal: Channel;
-  programas: [number, number, string][];
+  programas: readonly ProgramaCrudo[];
+  esperando: boolean;
   desde: number;
   hasta: number;
   /** El reloj en minutos, no en milisegundos. Ver `minuto` en el padre. */
@@ -245,15 +224,7 @@ const FilaParrilla = memo(function FilaParrilla({
   onSelect: (canal: Channel) => void;
 }) {
   const ahora = minuto * 60_000;
-  const bloques = useMemo(
-    () =>
-      filaDeParrilla(
-        programas.map(([inicio, fin, titulo]) => ({ inicio, fin, titulo })),
-        desde,
-        hasta,
-      ),
-    [programas, desde, hasta],
-  );
+  const bloques = useMemo(() => filaDeParrilla(programas, desde, hasta), [programas, desde, hasta]);
 
   return (
     <div
@@ -279,44 +250,26 @@ const FilaParrilla = memo(function FilaParrilla({
         <span className="truncate text-sm font-semibold">{canal.name}</span>
       </button>
 
-      <div className="flex flex-1 overflow-hidden">
-        {bloques.map((bloque, i) => (
-          <BloqueDePrograma
-            key={`${bloque.inicio}-${i}`}
-            bloque={bloque}
-            enEmision={estaEnEmision(bloque, ahora)}
-            onSelect={() => onSelect(canal)}
-          />
-        ))}
-      </div>
+      {/* Mientras llega, brillo solo en la franja: distingue «cargando» de «no hay guía». */}
+      {esperando && bloques.every((bloque) => bloque.hueco) ? (
+        <div className="flex flex-1 items-center px-2" aria-hidden="true">
+          <div className="h-8 w-full animate-pulse rounded bg-relleno" />
+        </div>
+      ) : (
+        <div className="flex flex-1 overflow-hidden">
+          {bloques.map((bloque, i) => (
+            <BloqueDePrograma
+              key={`${bloque.inicio}-${i}`}
+              bloque={bloque}
+              enEmision={estaEnEmision(bloque, ahora)}
+              onSelect={() => onSelect(canal)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 });
-
-/** Mientras llega la programación: logo y nombre de verdad, y solo la franja con brillo. */
-function FilaParrillaEsqueleto({ canal }: { canal: Channel }) {
-  return (
-    <div className="mt-1 flex h-16 items-stretch rounded-lg" aria-hidden="true">
-      <div className="flex w-[8.5rem] shrink-0 items-center overflow-hidden rounded-lg px-2 sm:w-44">
-        {canal.logoUrl ? (
-          <img
-            src={canal.logoUrl}
-            alt=""
-            loading="lazy"
-            className="mr-2 h-8 w-8 shrink-0 object-contain opacity-70"
-          />
-        ) : (
-          <b className="livetv-row-mark">{channelMark(canal)}</b>
-        )}
-        <span className="truncate text-sm font-semibold text-muted">{canal.name}</span>
-      </div>
-
-      <div className="flex flex-1 items-center px-2">
-        <div className="h-8 w-full animate-pulse rounded bg-relleno" />
-      </div>
-    </div>
-  );
-}
 
 function BloqueDePrograma({
   bloque,

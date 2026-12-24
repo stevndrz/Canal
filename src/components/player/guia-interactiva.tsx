@@ -1,6 +1,7 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useGuiaPorBloques } from "@/hooks/use-guia-por-bloques";
 import { channelMark } from "@/lib/channels";
 import { hora, porcentajeDelPrograma } from "@/lib/guia-epg";
 import {
@@ -28,16 +29,8 @@ export interface GuiaInteractivaHandle {
   tecla: (evento: KeyboardEvent) => boolean;
 }
 
-type Tupla = [number, number, string];
-
 /** Filas de más que se piden por encima y por debajo de la ventana. */
 const MARGEN_FILAS = 6;
-/** Espera tras la última pulsación antes de pedir: mantener ↓ no lanza una petición por fila. */
-const ESPERA_PEDIDO_MS = 180;
-
-function clave(nombre: string, desde: number) {
-  return `${desde}|${nombre}`;
-}
 
 /** Lo que dice la lista del canal, por si `/api/guia` no trae nada de él. */
 function programasDeLaLista(canal: Channel): ProgramaCrudo[] {
@@ -92,7 +85,6 @@ export const GuiaInteractiva = forwardRef<
   const [foco, setFoco] = useState(() => Math.max(0, playlist.findIndex((c) => c.id === channelId)));
   const [cursor, setCursor] = useState(ahora);
   const [desde, setDesde] = useState(() => inicioDeFranja(ahora));
-  const [programas, setProgramas] = useState<Map<string, Tupla[]>>(() => new Map());
 
   const total = playlist.length;
   const fila = Math.min(foco, Math.max(0, total - 1));
@@ -106,69 +98,21 @@ export const GuiaInteractiva = forwardRef<
   const hasta = franja + horas * 60 * 60_000;
   const columnas = useMemo(() => columnasDeFranja(franja, horas), [franja, horas]);
 
-  const programasDe = useCallback(
-    (canal: Channel): ProgramaCrudo[] | null => {
-      const tuplas = programas.get(clave(canal.name, franja));
-      if (!tuplas) return null;
-      if (tuplas.length === 0) return programasDeLaLista(canal);
-      return tuplas.map(([i, f, titulo]) => ({ inicio: i, fin: f, titulo }));
-    },
-    [programas, franja],
-  );
+  const { programasDe, esperando } = useGuiaPorBloques(playlist, {
+    primero: inicio - MARGEN_FILAS,
+    ultimo: inicio + filas + MARGEN_FILAS - 1,
+    desde: franja,
+    horas,
+  });
 
-  const bloquesDe = useCallback(
-    (canal: Channel): BloqueParrilla[] => bloquesDeFila(programasDe(canal) ?? programasDeLaLista(canal), franja, horas),
-    [programasDe, franja, horas],
-  );
-
-  /* ── Pedir la guía de lo que se ve ─────────────────────────────────── */
-  const pendientes = useMemo(() => {
-    const desdeFila = Math.max(0, inicio - MARGEN_FILAS);
-    return playlist
-      .slice(desdeFila, inicio + filas + MARGEN_FILAS)
-      .map((c) => c.name)
-      .filter((nombre) => !programas.has(clave(nombre, franja)))
-      .slice(0, 40);
-  }, [playlist, inicio, filas, programas, franja]);
-
-  useEffect(() => {
-    if (pendientes.length === 0) return;
-    const corte = new AbortController();
-    const espera = setTimeout(async () => {
-      try {
-        const parametros = new URLSearchParams({
-          canales: pendientes.join("\n"),
-          desde: String(franja),
-          horas: String(horas),
-        });
-        const respuesta = await fetch(`/api/guia?${parametros}`, { signal: corte.signal });
-        if (!respuesta.ok) throw new Error(String(respuesta.status));
-        const datos = (await respuesta.json()) as { programas: Tupla[][] };
-        setProgramas((antes) => {
-          const nuevo = new Map(antes);
-          pendientes.forEach((nombre, i) => nuevo.set(clave(nombre, franja), datos.programas[i] ?? []));
-          return nuevo;
-        });
-      } catch (error) {
-        if ((error as Error)?.name === "AbortError") return;
-        // Sin guía la rejilla sigue sirviendo para elegir canal: se marcan
-        // como «sin datos» para no volver a pedirlas en bucle.
-        setProgramas((antes) => {
-          const nuevo = new Map(antes);
-          for (const nombre of pendientes) nuevo.set(clave(nombre, franja), []);
-          return nuevo;
-        });
-      }
-    }, ESPERA_PEDIDO_MS);
-    return () => {
-      clearTimeout(espera);
-      corte.abort();
-    };
-  }, [pendientes, franja, horas]);
+  const bloquesDe = (canal: Channel): BloqueParrilla[] => {
+    const bloques = bloquesDeFila(programasDe(canal.name), franja, horas);
+    return bloques.every((b) => b.hueco) ? bloquesDeFila(programasDeLaLista(canal), franja, horas) : bloques;
+  };
 
   /* ── Moverse ──────────────────────────────────────────────────────── */
   const enfocado = visibles[fila - inicio];
-  const bloquesEnfocados = useMemo(() => (enfocado ? bloquesDe(enfocado) : []), [enfocado, bloquesDe]);
+  const bloquesEnfocados = enfocado ? bloquesDe(enfocado) : [];
   const elegido = bloquesEnfocados[indiceEn(bloquesEnfocados, t, franja)];
 
   // Sin `useCallback`: el React Compiler ya memoriza este componente.
@@ -180,9 +124,8 @@ export const GuiaInteractiva = forwardRef<
     setDesde(franjaPara(franja, nuevo, horas));
   };
   const volverAhora = () => {
-    const ya = Date.now();
-    setCursor(ya);
-    setDesde(inicioDeFranja(ya));
+    setCursor(ahora);
+    setDesde(inicioDeFranja(ahora));
   };
   const sintonizar = (canal: Channel | undefined) => {
     if (!canal) return;
@@ -319,8 +262,8 @@ export const GuiaInteractiva = forwardRef<
         {visibles.map((canal, i) => {
           const indice = inicio + i;
           const esFoco = indice === fila;
-          const cargando = programasDe(canal) === null && programasDeLaLista(canal).length === 0;
           const bloques = esFoco ? bloquesEnfocados : bloquesDe(canal);
+          const cargando = esperando(canal.name) && bloques.every((b) => b.hueco);
           return (
             <div
               key={canal.id}

@@ -22,7 +22,7 @@ export function filasDeGuia(ancho: number, alto: number): number {
 
 /** Un canal sin datos es un hueco pulsable. */
 export function bloquesDeFila(programas: readonly ProgramaCrudo[], desde: number, horas: number): BloqueParrilla[] {
-  return filaDeParrilla([...programas], desde, desde + horas * HORA_MS);
+  return filaDeParrilla(programas, desde, desde + horas * HORA_MS);
 }
 
 /** Dónde empieza a verse un bloque: el real puede ser anterior a la franja. */

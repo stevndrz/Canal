@@ -101,14 +101,14 @@ describe("tope global", () => {
     expect(cortadas).toBeGreaterThan(0);
   });
 
-  it("cuenta también lo que el cupo por IP ya iba a rechazar", () => {
-    // Si solo contara lo que pasa, machacar desde una sola IP saldría gratis.
-    for (let i = 0; i < LIMITES.TOPE_GLOBAL + 5; i++) excedeLimite("una sola", 1_000);
-    expect(excedeLimite("recién llegada", 1_000)).toBe(true);
+  it("una sola IP no puede agotarlo: dejaría fuera a los demás", () => {
+    for (let i = 0; i < LIMITES.TOPE_GLOBAL * 2; i++) excedeLimite("una sola", 1_000);
+    expect(excedeLimite("una sola", 1_000)).toBe(true);
+    expect(excedeLimite("recién llegada", 1_000)).toBe(false);
   });
 
   it("se renueva con la ventana, igual que el cupo por IP", () => {
-    for (let i = 0; i < LIMITES.TOPE_GLOBAL + 5; i++) excedeLimite("una sola", 1_000);
+    for (let i = 0; i < LIMITES.TOPE_GLOBAL; i++) excedeLimite(`ip-${i}`, 1_000);
     expect(excedeLimite("recién llegada", 1_000)).toBe(true);
     expect(excedeLimite("recién llegada", 1_000 + LIMITES.VENTANA_MS + 1)).toBe(false);
   });
