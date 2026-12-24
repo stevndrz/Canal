@@ -55,3 +55,7 @@ recorro la app y reporto. **No arreglo nada.**
 
 - Repaso en aparatos reales de lo que las memorias de cada rol dejan «sin
   probar en el iPhone / la tele», sobre todo Mi enlace y la sala.
+- De la revisión general (2026-12-24), probado solo en simulación: Atrás en la
+  TCL (cierra solo lo de encima), la barra de una película que se esconde sola
+  (tele e iPhone), cortar internet y volver, la sala cuando se cae quien dirige,
+  y en Windows borrar una película que comparte carpeta con otra.

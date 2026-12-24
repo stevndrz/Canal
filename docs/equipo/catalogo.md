@@ -29,8 +29,10 @@ scripts/peliculas/sincronizar/
   suma a Animación (`with_genres=16,35`).
 - **Ficha**: tráiler e IMDb (`append_to_response=videos`), «También te puede
   interesar» (`fetchRecommendations` + `fetchSimilar`), `error.tsx` propio.
-  Seguir viendo y Mi lista cruzan lo que ya llegó en las filas con
-  `localStorage` (`seguirViendo` / `enMiLista`).
+- **Seguir viendo y Mi lista** viven en el aparato y guardan la tarjeta de cada
+  título (`continuar.ts`, `mi-lista.ts`), sin pedir nada a TMDB. Con la clave
+  sola, un título se veía nada más los días que venía en alguna fila. El «＋» de
+  la portada solo guarda la clave: la tarjeta la apunta `useRecordarTarjetas`.
 - **Modo cine en la tele**: `TitleDetail` guarda `modoCine` (arranca con
   `enTelevisor`); `FichaReproductor` no se desmonta al entrar o salir, solo
   cambia la clase del contenedor. Atrás cierra el modo cine y la segunda vez
@@ -39,7 +41,11 @@ scripts/peliculas/sincronizar/
   series y anime, `vimeus.net` con la view key de la casa), Vidzee, Multiembed
   (en la tele, al final), Vidrock. Retirados: vidsrc.pm, Videasy, VidLink.
   Solo Vimeus filtra por estado (404 exacto por episodio); los demás dan 200
-  aunque no tengan el título.
+  aunque no tengan el título. Uno que se saltó solo se puede volver a elegir a
+  mano, y con todos saltados sale «Volver a intentarlo»: en una tele no hay
+  forma de recargar. Los «Directo» (Stremio) se piden a la vez, no después.
+- **Lo que viene en la URL** (filtros, página) pasa por `filtro-de-url.ts`: un
+  parámetro repetido o `?pagina=2.5` dejaban la pantalla vacía.
 - **Vimeus API** (`VIMEUS_API_KEY`, `lib/catalog/vimeus.ts`): riel «Recién
   llegadas en latino» y marca «Latino» en episodios. Su respuesta real no es
   la de su documentación: se leen `data.result` y `data.pages`.
@@ -80,6 +86,10 @@ scripts/peliculas/sincronizar/
 - **Sincronía suave con Vimeus** (`sala-suave.tsx`, `lib/ver-juntos/reloj.ts`):
   un reloj compartido por el evento `client-reloj`; no toca el reproductor del
   proveedor. Detalle en `docs/VIMEUS-JUNTOS.md`.
+- **Quién dice por dónde va la sala** (`contestaAlHola` en `sala.ts`): a quien
+  llega le contesta quien dirige; si es él quien vuelve, los que la tienen
+  empezada, y calla 3 s (`OIR_PRIMERO_MS`) antes de mandar su pulso. Dentro de
+  una sala nadie salta a su posición guardada (`retoma={!enSala}`).
 - La conexión de sala es una sola: `lib/ver-juntos/conexion.ts`, usada por
   `use-ver-juntos.ts` y por la sincronía suave.
 
@@ -87,9 +97,9 @@ scripts/peliculas/sincronizar/
 
 - **La credencial de TMDB no sale al navegador**: la búsqueda pasa por
   `/api/buscar`.
-- **Nada se almacena**: cada página se pide al navegar. Por eso Seguir viendo
-  no enseña un título que no venga en las filas de esa visita (aceptado:
-  pedir uno por cada progreso sería pedir de más).
+- **El catálogo no se almacena**: cada página se pide al navegar (la caché es la
+  de `cacheLife`, en el servidor). Lo del aparato son solo las tarjetas de lo
+  que alguien empezó o guardó.
 - **TMDB no sirve páginas por encima de 500** aunque diga que hay miles
   (`TOPE_PAGINAS_TMDB`).
 - **El cambio de servidor lo hace la persona**: el iframe es de otro dominio;
@@ -107,8 +117,8 @@ scripts/peliculas/sincronizar/
   de 5 s corrige); si no está, quien llegó antes. Play, pausa y saltos de
   cualquiera pasan en todos. **La última película elegida manda** (versión
   entera, no hora: las teles van con el reloj desviado; desempate por id).
-- **El código de sala no es secreto** (10.000 salas): quien entrara solo
-  podría pausar, y se le vería en la presencia.
+- **El código de sala no es secreto** (10.000 salas): quien entrara podría
+  pausar o cambiar la película, y se le vería en la presencia.
 - **Mensajes nuevos de la sala**: que las versiones viejas los ignoren
   (`leerMensaje` devuelve `null` con lo que no conoce).
 - **El PC nunca borra solo**: en automático, huérfanas, reemplazos,
@@ -116,7 +126,10 @@ scripts/peliculas/sincronizar/
   llama a `purge`/`deletefile` (hay una prueba). El dueño no quiso aviso al
   teléfono.
 - **Borrar desde el panel**: primero el PC (a la Papelera), luego la nube. Al
-  revés, si la nube fallara, la siguiente vuelta la volvería a subir.
+  revés, si la nube fallara, la siguiente vuelta la volvería a subir. Su
+  carpeta entera, solo si no guarda otro vídeo (`rutasDeLaPelicula`).
+- **Un subtítulo es del vídeo con el nombre más largo que coincida**
+  (`videoDelSubtitulo`): «Toy Story 2.es.srt» también empieza como «Toy Story».
 - **Cada película sube a una carpeta nueva** `<id>-<huella6>` y se comprueba
   con `rclone check` antes de apuntarla en el catálogo; se guarda
   `catalogo.anterior.json` y nunca se escribe si no se pudo leer.
@@ -182,6 +195,8 @@ scripts/peliculas/sincronizar/
   rutas con `\`), la hoja de compartir del iPhone, abrir el enlace desde
   WhatsApp, escanear el QR desde el sofá, Pusher real y la TCL con el rescate
   nuevo.
+- **«Quitar de Seguir viendo»**: `olvidarTitulo` (`use-progreso.ts`) y `olvidar`
+  (`use-continuar.ts`) están hechas y probadas, pero no hay botón que las use.
 - Backlog: insignias «disponible en» (TMDB `watch/providers`), página de
   reparto, auto-avance al siguiente episodio (solo con `<video>` propio).
 - El tráiler del héroe de `/peliculas` cuesta una petición extra a TMDB

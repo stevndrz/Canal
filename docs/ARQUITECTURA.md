@@ -29,6 +29,7 @@ src/
 ├── app/                      Rutas de Next (App Router)
 │   ├── layout.tsx            Fuente, metadatos, <html>
 │   ├── page.tsx              Inicio. Server Component: descarga M3U y EPG
+│   ├── error.tsx             Si algo se rompe. Sin internet lo dice y espera, en vez de recargar
 │   ├── peliculas/ · series/ · anime/   Catálogo y ficha de un título
 │   ├── api/                  canales, guia, buscar, stream, salud, pusher
 │   ├── globals.css           Tokens, restablecimientos, foco, pantallas propias
@@ -55,6 +56,11 @@ src/
 │   ├── categories.ts         A qué categoría pertenece un canal
 │   ├── m3u.ts                Descargar e interpretar la lista
 │   ├── epg.ts                Guía XMLTV
+│   ├── lista-canales.ts      Junta las dos para el HTML y /api/canales
+│   ├── copia-en-memoria.ts   Lo descargado: se sirve ya y se renueva después de responder
+│   ├── leer-con-tope.ts      Cortar una descarga enorme mientras baja
+│   ├── almacen-local.ts      localStorage, al día entre pestañas
+│   ├── hay-red.ts            ¿Contesta nuestro servidor? Antes de recargar o culpar a un canal
 │   ├── text.ts               Normalizaciones compartidas
 │   ├── media-item.ts         Traduce Channel y ResolvedCatalogItem a CardItem
 │   ├── reproduccion/         Qué librería reproduce cada enlace
@@ -173,8 +179,8 @@ desbordamiento horizontal y encabezados tapados por la barra fija.
 **`npm run e2e` son esas pruebas de Playwright, guardadas en `e2e/`.** Cada
 aparato es un contexto de navegador con su propio `localStorage`. Pusher es de
 mentira (`e2e/pusher-falso.ts`) pero comprueba la firma de `/api/pusher/auth`
-con el secreto, igual que el de verdad; la lista M3U y el «bucket» de películas
-los sirve `e2e/servidor.mjs`, que además compila la app con las variables de
+con el secreto, igual que el de verdad; la lista M3U, el «bucket» de películas y
+un TMDB de mentira los sirve `e2e/servidor.mjs`, que además compila la app con las variables de
 prueba. Lo que **no** cubren: HLS y H.264 (el Chromium de pruebas no los trae;
 la película de prueba es WebM) y el bloqueo de sonido del iPhone. En el CI,
 las pruebas de cómo se ve Mi enlace corren además con **WebKit**, el motor de
@@ -213,6 +219,7 @@ aparato. Las claves empiezan por `canalcasa:`. Las principales:
 | `canalcasa:caidos` | Canales que dejaron de responder (`canales-caidos.ts`) |
 | `canalcasa:favoritos` · `canalcasa:recientes` · `canalcasa:fuentes` | Favoritos, historial y «Mi enlace». `canalcasa:favorites` y `canalcasa:recents` se conservan como copia (`use-canales-guardados.ts`) |
 | `canalcasa:progreso` · `canalcasa:continuar` · `canalcasa:episodios-vistos` | Por dónde iba cada título |
+| `canalcasa:watchlist` · `canalcasa:watchlist-tarjetas` | «Mi lista» y la tarjeta de cada título (`mi-lista.ts`) |
 | `canalcasa:juntos-*` · `canalcasa:ver-juntos` | Perfil, historial y última sala de «Ver juntos» |
 
 Los favoritos se identifican por nombre normalizado + país (`canal7.gt`), no
@@ -257,7 +264,8 @@ Si un canal concreto no carga, lo normal es que la fuente no permita CORS.
 | Cualquier otra | Despertar los controles |
 
 Las teclas del mando que llegan sin nombre (Tizen 4 y 5) se traducen en
-`teclas-mando.ts`. Fuera del reproductor manda `use-spatial-nav.ts`: las
+`teclas-mando.ts`. Las que fabrica la app de Android (Atrás, Volumen +) llegan
+lanzadas en `window` y se relanzan desde el foco en `teclas-de-android.ts`. Fuera del reproductor manda `use-spatial-nav.ts`: las
 flechas mueven el foco y `Escape`, `GoBack`, `BrowserBack` o los códigos 10009
 (Tizen) y 461 (webOS) vuelven atrás.
 
@@ -291,8 +299,8 @@ se reproduce en nuestro `<video>` y aparece en la ficha como «Directo · …».
 STREMIO_MANIFESTS="https://addon-uno.example,https://addon-dos.example"
 ```
 
-La URL es la base del addon (la que lleva `/manifest.json` detrás, con su
-configuración). La app pide `{base}/stream/movie/tt….json` desde el servidor
+La URL es la del addon con su configuración, con o sin `/manifest.json` detrás
+(la que se copia de Stremio lo lleva). La app pide `{base}/stream/movie/tt….json` desde el servidor
 (`/api/stream`), así que los addons que bloquean IPs de centro de datos fallan
 también en Vercel. `src/lib/resolvers/stremio.ts` descarta todo lo que no sea
 http(s) directo, y la mayoría de addons devuelven torrents: sin un *debrid*

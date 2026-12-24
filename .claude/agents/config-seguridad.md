@@ -32,7 +32,7 @@ en vez de meterte tú.
 
 ## Antes de proponer un cambio, lee por qué no está ya hecho
 
-`docs/SEGURIDAD.md` documenta cinco riesgos aceptados a propósito, cada uno
+`docs/SEGURIDAD.md` documenta siete riesgos aceptados a propósito, cada uno
 con su motivo y su evidencia:
 
 1. Los iframes de proveedores van sin `sandbox` — se probó y rompía la
@@ -43,7 +43,11 @@ con su motivo y su evidencia:
    `cacheComponents` (PPR), que es lo que hace instantáneo el armazón en TV.
 4. El freno de peticiones vive en memoria del proceso, no en base de datos —
    pilar declarado del proyecto: sin base de datos.
-5. `CLAVE_VIMEUS` viaja al navegador — es pública a propósito, no un secreto.
+5. La view key de Vimeus viaja al navegador — es pública a propósito, no un secreto.
+6. `frame-src` va sin lista blanca — los proveedores redirigen a dominios que no
+   están en el código, y con la lista se quedaban en blanco sin avisar.
+7. El código de una sala no es secreto — son cuatro cifras para dictarlas de un
+   sofá a otro; dentro no hay nada que robar y a quien entra se le ve.
 
 **No reabras ninguno sin releer su sección.** Si algo cambió (por ejemplo, se
 añade HTML de terceros y el riesgo 3 deja de sostenerse), dilo explícitamente

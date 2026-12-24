@@ -58,11 +58,11 @@ lógica anidada seguidos—, y el modelo **no premia que un archivo sea corto**.
 
 ## Los riesgos que siguen
 
-1. **Archivos que lo saben todo.** `dashboard.tsx` (748 líneas) es el que más
-   se toca; `native-player.tsx` (1.341) y `stream-player.tsx` (915) crecieron
+1. **Archivos que lo saben todo.** `dashboard.tsx` (608 líneas) es el que más
+   se toca; `native-player.tsx` (1.251) y `stream-player.tsx` (735) crecieron
    con cada función nueva.
 2. **Tres verdades para la misma pregunta**: `claseDeEmision`, `claseDeUrl` y
    `detectKind` clasifican URLs de vídeo cada una a su manera. Duplicar no
    rompe nada el día que se escribe; rompe el día que una cambia.
 3. **La nota es una foto vieja**: sin la integración de PRs de CodeScene, no
-   se sabe si los cambios de noviembre la subieron o la bajaron.
+   se sabe si los cambios de noviembre y diciembre la subieron o la bajaron.

@@ -6,8 +6,9 @@ lista, la pantalla de Canales y la numeración. Lo de los reproductores está en
 
 ```
 src/components/livetv/ · live-card.tsx · stream-player.tsx · fullscreen-player.tsx · player/
-src/lib/m3u.ts · epg.ts · channels.ts · categories.ts · numeracion.ts
+src/lib/m3u.ts · lista-canales.ts · epg.ts · channels.ts · categories.ts · numeracion.ts
 src/lib/reproduccion/ · describir-canal.ts · fuentes-oficiales.ts · canales-caidos.ts
+src/hooks/use-canales-guardados.ts · use-salud-del-canal.ts
 ```
 
 **No toco:** `peliculas/`, `lib/catalog/`, `components/catalog/`, ni el CSS.
@@ -42,9 +43,20 @@ src/lib/reproduccion/ · describir-canal.ts · fuentes-oficiales.ts · canales-c
   el recorte o si se entra en Canales o Buscar.
 - **Vista de arranque**: en el cascarón de una tele (`esTelevisorUA`, decidido
   en el servidor y pasado como prop `esTV`) arranca en el canal a pantalla
-  completa; en un navegador, Inicio.
+  completa; en un navegador, Inicio. `?vista=` manda sobre las dos; una que no
+  existe se ignora (`vista-de-la-url.ts`).
 - **Favoritos, recientes y último canal** van por clave estable
   `nombre-normalizado.país` (`claves-canal.ts`, `use-canales-guardados.ts`).
+  Se leen siempre de `localStorage` (`almacen-local.ts`): con una copia por
+  pestaña, marcar un canal en una borraba el favorito recién puesto en la otra.
+- **Canales caídos** (`canales-caidos.ts`, `use-salud-del-canal.ts`): aprenden la
+  tarjeta de Inicio y la pantalla completa, que es donde se ve casi todo en la
+  tele. Un fallo solo cuenta si hay internet (`hay-red.ts`), y el canal que suena
+  no se mueve de sitio aunque falle.
+- **Clasificar y ordenar la lista** (`indexarCanales`) es lo caro: se hace una
+  vez por lista en `dashboard.tsx` y lo comparten el zapeo y Canales.
+- **Nada para adultos** (`paraAdultos` en `m3u.ts`): por nombre y grupo, sin
+  tildes.
 - **Revisiones semanales** (lunes, GitHub Actions): `scripts/revisar-lista.mjs`
   deja un issue «Lista M3U: canales caídos» y un borrador `lista-limpia.m3u`
   sin los caídos dos semanas seguidas; `scripts/revisar-fuentes.mjs` vigila
@@ -72,6 +84,9 @@ src/lib/reproduccion/ · describir-canal.ts · fuentes-oficiales.ts · canales-c
 - **La revisión de la lista no publica nada**: el gist lo edita el dueño. El
   historial entre semanas va como artefacto, no en `actions/cache` (se borra a
   los 7 días, justo el intervalo).
+- **La lista sale de memoria** (`copia-en-memoria.ts`): fresca 5 min y hasta una
+  hora mientras se renueva detrás. Si una descarga falla o llega sin canales, se
+  sigue con la última buena.
 - **No hay datos de audiencia**: «más vistos» es la lista curada más lo de
   este aparato.
 
@@ -120,8 +135,8 @@ src/lib/reproduccion/ · describir-canal.ts · fuentes-oficiales.ts · canales-c
 - **Opinión del dueño**: un filtro «solo con programación» en la guía de
   pantalla completa; añadir más fijos a `FIJOS_DE_GUATEMALA` (hueco del 1 al
   29).
-- `partialPrefetching` de Next: avisa al compilar; activarlo cambia lo que
-  precargan los enlaces y pide una revisión propia.
+- **Necesita el sí del dueño**: el filtro de adultos esconde «Stingray Pop Adult
+  | Music», que es música («adult pop»). Haría falta una excepción por nombre.
 - Si `/api/canales` (~200 KB gzip la primera vez) pesa demasiado: mandar las
   URL de stream aparte y pedir la del canal al sintonizar.
 - Backlog sin construir: persistencia del nivel de volumen (hoy

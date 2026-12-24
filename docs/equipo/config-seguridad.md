@@ -9,7 +9,7 @@ Zona: credenciales, cabeceras de seguridad y CSP (`next.config.ts`),
 
 ## Estado actual
 
-- **Árbol versionado limpio de secretos** (auditado 2026-08-31: claves AWS,
+- **Árbol versionado limpio de secretos** (auditado 2026-12-24: claves AWS,
   privadas, `ghp_`/`sk-`/`xox*`, JWT). `TMDB_API_KEY` solo se lee de
   `process.env` (`config.server.ts`), sin valor de reserva.
 - **El token viejo de TMDB sigue en el historial de Git** y ya se rotó
@@ -19,7 +19,12 @@ Zona: credenciales, cabeceras de seguridad y CSP (`next.config.ts`),
 - **Freno de peticiones** (`limite-peticiones.ts`): 30 por minuto por IP y un
   tope global, **por cupo** (`"general"`, `"sala"`). `/api/pusher/auth` tiene
   su propio cupo: en casa todos salen por la misma IP y el buscador dejaba sin
-  sala (pasó en el #94). Los cupos son nombres fijos del código.
+  sala (pasó en el #94). Los cupos son nombres fijos del código. Lo que el cupo
+  por IP ya rechaza no gasta el global: un aparato en bucle dejaba en 429 a toda
+  la casa.
+- **Versión de Node**: la decide `engines` en `package.json`, no el ajuste del
+  proyecto en Vercel. Con `>=20.9` producción ya iba con la 26 y habría saltado
+  sola a la 28. El CI usa la misma; si se cambia una, se cambia la otra.
 - **Dependabot**: `dependabot.yml` abre PRs de versión, pero las **alertas de
   seguridad están apagadas** en el repositorio (comprobado el 2026-11-28:
   `gh api repos/stevndrz/Canal/dependabot/alerts` → 403 «disabled»).
@@ -33,9 +38,10 @@ Zona: credenciales, cabeceras de seguridad y CSP (`next.config.ts`),
   nonce rompe `cacheComponents` (PPR), `media-src` fijo rompería canales
   cuando un proveedor rota de dominio, y los proveedores de cine redirigen a
   dominios que no salen en el código. Riesgos 3 y 6 de `SEGURIDAD.md`.
-- **`CLAVE_VIMEUS` (y la view key de Vimeus) es pública a propósito**: la
-  publica todo sitio que usa su generador de embeds. Pero `providers.ts`
-  cruza al navegador: no se añade ahí nada que no sea público.
+- **La view key de Vimeus (`vimeusViewKey`, en `config.ts`) es pública a
+  propósito**: la publica todo sitio que usa su generador de embeds. La secreta
+  es `VIMEUS_API_KEY`, solo de servidor. `config.ts` y `providers.ts` cruzan al
+  navegador: no se añade ahí nada que no sea público.
 - **El freno de la sala no afloja nada**: sigue en 30/min por IP; solo deja de
   pagarlo el catálogo. El tope serio es el Firewall de Vercel.
 

@@ -18,8 +18,9 @@ src/lib/teclas-mando.ts                Teclas del mando que llegan sin nombre
   caliente). Ajustes → calidad Auto/480p/720p/1080p. Antes de «Sin señal»
   prueba `streamUrlBackup`. `GET /api/salud?url=` puntúa una emisión de 0 a 100
   (`sonda-salud.ts`), solo para URLs de la lista.
-- **hls.js perezoso** en `native-player.tsx` (`cargarHls()`): un `.mp4` no lo
-  descarga. Las vistas salvo Inicio van con `next/dynamic`
+- **hls.js perezoso** (`cargarHls()`): un `.mp4` no lo descarga. Solo se
+  recuerda la descarga que salió bien (`unaVez`); si no baja, se avisa ya y el
+  siguiente intento la pide otra vez. El SDK de Google Cast, igual. Las vistas salvo Inicio van con `next/dynamic`
   (`vista-activa.tsx`), y `optimizePackageImports: ["lucide-react"]`.
 - **Imagen en imagen** (`lib/imagen-en-imagen.ts`, `hooks/use-imagen-en-imagen.ts`):
   estándar y, si no, WebKit. En el directo, en Inicio, Canales y pantalla
@@ -43,6 +44,10 @@ src/lib/teclas-mando.ts                Teclas del mando que llegan sin nombre
   `stopPropagation` para que `useSpatialNav` no mueva el foco a la vez.
   Reproducir/pausar/parar del mando (`accionDeTecla`) con un listener en
   `window`, porque debe ir aunque el foco no haya entrado.
+- **La barra de `native-player.tsx`** se esconde a los 3,2 s del último gesto
+  (`OCULTAR_CONTROLES_MS`), no del segundo por el que va: así no se escondía
+  nunca. En pausa, con un menú abierto, arrastrando o con un error se queda
+  (`barraFija`). Los subtítulos bajan cuando no está.
 - **Volumen + quita el silencio** en la app de Android (`MainActivity.kt`
   fabrica `AudioVolumeUp`), porque la tele arranca en el canal sin gesto y el
   navegador no deja sonar.

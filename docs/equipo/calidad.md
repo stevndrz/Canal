@@ -9,18 +9,26 @@ dueño.
 
 - **Pruebas**: `vitest` para `src/lib` y `scripts/` (`npm test`); Playwright
   en `e2e/` (`npm run e2e`), con un Pusher de mentira que comprueba la firma
-  (`e2e/pusher-falso.ts`) y un servidor de M3U y «R2» de prueba
-  (`e2e/servidor.mjs`, puerto 3210).
+  (`e2e/pusher-falso.ts`), un servidor de M3U y «R2» de prueba
+  (`e2e/servidor.mjs`, puerto 3210) y un TMDB de mentira (`e2e/tmdb-falso.mjs`).
+  Además de Ver juntos y Mi enlace cubren lo que se rompe **cuando algo falla**:
+  `red-que-falla`, `canal-que-falla`, `guia-que-falla`, `lo-guardado` (dos
+  pestañas, «Mi lista»), `catalogo`, `controles-pelicula` y `atras-android`.
 - **WebKit**: proyecto `safari` de `playwright.config.ts`, solo
   `nuestras-peliculas.spec.ts`. Corre en el CI o con `CANALCASA_SAFARI=1`.
   Las sesiones en la nube no traen WebKit: ahí solo cuenta el trabajo
   `navegador` del CI.
 - **Lint**: `no-unused-vars` en error; `no-img-element` apagada una vez en
   `eslint.config.mjs` (regla 4 de ARQUITECTURA). Sale sin avisos.
-- **`npm audit`** en cero. El CI compila sin secretos, a propósito.
-- Tamaño de los archivos grandes hoy (2026-11-28): `native-player.tsx` 1.341
-  líneas, `stream-player.tsx` 915, `dashboard.tsx` 748,
-  `fullscreen-player.tsx` 519, `epg.ts` 447, `m3u.ts` 404.
+- **`npm audit`** en cero, también las herramientas. El CI compila sin secretos,
+  a propósito.
+- **Node 26 en el CI y en producción**: la decide `engines` en `package.json`
+  (Vercel coge la más nueva que admita). `guia.yml` y `revisar-fuentes.yml`
+  siguen en la 22, que caduca en **abril de 2027**: el primero corre código de
+  iptv-org que solo se puede probar lanzándolo, y eso reescribe `guia`.
+- Tamaño de los archivos grandes hoy (2026-12-24): `native-player.tsx` 1.251
+  líneas, `stream-player.tsx` 735, `dashboard.tsx` 608,
+  `fullscreen-player.tsx` 412, `epg.ts` 385, `m3u.ts` 279.
 - **README** (2026-11-28) para desarrolladores: tiene la única tabla de
   variables (las que leen `config.ts` y `config.server.ts`); el detalle está en
   `ARQUITECTURA.md`. Si añades una variable, va ahí.
@@ -59,6 +67,14 @@ dueño.
   una lectura de arriba abajo.
 - **Antes de tocar un hallazgo, `git diff origin/main`**: otra sesión puede
   haberlo arreglado ya.
+- **Un clic justo al cargar se pierde**: el HTML del servidor se ve antes de que
+  React lo atienda, y la prueba falla una de cada varias.
+  `pulsarCuandoResponda` (`e2e/aparatos.ts`) espera a que responda.
+- **`<Activity>` deja la pantalla anterior en el DOM**, oculta: en las pruebas,
+  `.filter({ visible: true })`.
+- **Una prueba nueva se corre también contra el código de antes**, y tiene que
+  fallar por el motivo que se arregla. La primera de `guia-que-falla` fallaba
+  igual con el arreglo y sin él: buscaba un botón que sin guía no sale.
 - **Pruebas que comparten contexto**: la app recuerda la sala y vuelve a ella
   al abrir (`haySalaReciente`). Si una prueba abre `/?sala=…` en el mismo
   contexto donde otro aparato ya entró, falla una de cada cuatro. Cada caso,

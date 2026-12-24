@@ -110,7 +110,7 @@ tu PC, con la lista de películas y su estado («En la app ✓», «Por subir»,
 | **Descargar desde un enlace** | Pegas el enlace **directo** a un `.mkv` o `.mp4` y el PC lo baja a la carpeta, con barra de avance y «Cancelar descarga». Si se corta sigue por donde iba; si el enlace abre una página web y no el archivo, lo dice. No sobrescribe nada (« (2)») y comprueba antes que cabe en el disco |
 | **Subir cambios (n)** | La sincronización de siempre, con barra de progreso. Si hay que borrar algo de la nube, pregunta |
 | **+ Subtítulo** (en cada fila) | Copia un .srt al lado de esa película, con su nombre. Después, «Subir cambios» |
-| **Borrar** (en cada fila) | Pregunta, y la quita **de la app y del PC**: sus archivos van a la **Papelera** (se pueden recuperar) |
+| **Borrar** (en cada fila) | Pregunta, y la quita **de la app y del PC**: sus archivos van a la **Papelera** (se pueden recuperar). Si en su carpeta hay otra película, esa se queda |
 | **Cambiar** (carpeta) | Usa otra carpeta como biblioteca; se recuerda (también para «Sincronizar peliculas.cmd») |
 
 **Node.js**: los `.cmd` lo buscan solos en su carpeta de instalación
@@ -137,6 +137,8 @@ y ninguna otra página abierta en el navegador puede pulsar sus botones.
    nombre que empiece igual («Interstellar.2014.1080p.BluRay.x264.es.srt»).
    O, si lo prefieres, **una carpeta por película** («Coco\» con el vídeo y los
    .srt dentro, con cualquier nombre): el título sale del nombre de la carpeta.
+   Con dos vídeos en la misma carpeta se usa el más grande, y te lo dice: si el
+   otro es otra película, ponlo en la suya.
 2. Doble clic en **Sincronizar peliculas.cmd**. Te enseña el plan, pregunta
    «¿Lo hago?» y lo hace.
 
@@ -154,6 +156,8 @@ y ninguna otra página abierta en el navegador puede pulsar sus botones.
 - **El idioma del subtítulo** sale del nombre: `es`, `spa`, `Spanish`,
   `Latino`, `en`, `English`, `forced`, `SDH`… Sin idioma, se toma por español.
   Si viene en codificación de Windows, se arreglan los acentos solo.
+- **De qué película es un subtítulo suelto**: de la que más se le parezca. Con
+  «Toy Story» y «Toy Story 2» juntas, «Toy Story 2.es.srt» va con la segunda.
 - **Lo que se está descargando** (`.part`, `.crdownload`, o tocado hace menos
   de 2 minutos) se salta hasta la siguiente vez.
 - **Mirar que cambiaria.cmd** enseña el plan sin hacer nada.
@@ -259,12 +263,14 @@ horas; para salir de verdad, «Salir de la sala»).
 
 **La última película elegida manda**, la elija quien la elija. Dirige quien la
 eligió (su pulso corrige al otro); si se va, quien lleve más tiempo dentro.
-Play, pausa y saltos de cualquiera pasan en los dos. Si uno sale de Mi enlace
+Play, pausa y saltos de cualquiera pasan en los dos. Si a quien dirige se le
+corta internet o recarga, al volver se pone por donde van los demás, no al revés.
+Si uno sale de Mi enlace
 (Atrás en el mando), se pausa para los dos, y al volver se entra sola en la
 misma sala.
 
-El código no es secreto (10.000 salas): quien entrara por casualidad solo
-podría pausar, y se le vería en la presencia con su alias.
+El código no es secreto (10.000 salas): quien entrara por casualidad podría
+pausar o cambiar la película, y se le vería en la presencia con su alias.
 
 ---
 

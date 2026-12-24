@@ -320,7 +320,8 @@ global.
   falta `LEANBACK_LAUNCHER` en el manifiesto — pero ya está puesto.
 - Se ve el **banner** ancho, no un cuadro gris.
 - El mando mueve el foco y OK entra.
-- **Atrás en Inicio cierra la app** (es el puente `CanalCasaAndroid`).
+- **Atrás cierra solo lo que está encima** (la guía, un panel, una ficha), y en
+  Inicio cierra la app (es el puente `CanalCasaAndroid`).
 - Cierra la app, vuelve a abrirla: **los favoritos siguen ahí**. Si se
   perdieron, falta `domStorageEnabled`.
 - Deja una película 20 minutos sin tocar el mando: **no debe entrar el

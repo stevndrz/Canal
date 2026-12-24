@@ -27,14 +27,15 @@ Quien busque cómo está montada la app, eso está en `ARQUITECTURA.md`.
 |---|---|
 | Cabeceras de seguridad (HSTS, `nosniff`, `frame-ancestors`, Referrer, Permissions, COOP) | `next.config.ts` |
 | CSP cerrada del todo en las rutas de API | `next.config.ts` → `CABECERAS_API` |
-| Freno de peticiones por IP **y** tope global no falsificable | `src/lib/limite-peticiones.ts` |
+| Freno de peticiones por IP **y** tope global no falsificable; un aparato en bucle no gasta el de los demás | `src/lib/limite-peticiones.ts` |
 | Credenciales fuera de los registros | `src/lib/url-segura.ts` |
 | Frontera cliente/servidor que falla al compilar | `src/lib/config.server.ts`, `import "server-only"` |
 | Comprobación de esquema en toda URL que viene de fuera | `m3u.ts`, `stremio.ts`, `providers.ts`, `fuente-propia/url.ts` |
-| Guía EPG de la lista: solo `https` y nunca a la red interna | `src/lib/epg.ts` |
-| Topes de tamaño y de tiempo en toda descarga remota | `m3u.ts`, `epg.ts`, `tmdb.ts`, `disponibilidad.ts` |
+| Guía EPG de la lista: solo `https` y nunca a la red interna, tampoco tras una redirección | `src/lib/epg.ts` |
+| Topes de tamaño y de tiempo en toda descarga remota; los de tamaño cortan mientras baja, sin fiarse de `content-length` | `leer-con-tope.ts`, `m3u.ts`, `epg.ts`, `tmdb.ts`, `disponibilidad.ts` |
+| La clave de la API de Vimeus no sigue redirecciones (`fetch` se la mandaría al otro sitio) | `src/lib/catalog/vimeus.ts` |
 | La sonda solo sale a URLs que están en la lista de canales | `src/app/api/salud/route.ts` |
-| `next` con piso en la versión sin los avisos críticos (16.4.3) | `package.json` |
+| `next` con piso en una versión sin avisos críticos; Node acotado (`engines`), porque Vercel saltaba solo a la siguiente | `package.json` |
 | Token de GitHub Actions en solo lectura; entradas a mano por `env`, validadas | `.github/workflows/` |
 | Ver juntos: solo se firman canales con forma de código de sala; los mensajes de la sala se validan antes de tocar el `<video>` | `src/app/api/pusher/auth/route.ts`, `src/lib/ver-juntos/sala.ts` |
 
@@ -116,15 +117,16 @@ topes en el tamaño del espacio de claves de `/api/stream` para que nadie pueda
 provocar peticiones salientes a voluntad. **Para algo serio, el WAF de Vercel, que
 no necesita código.**
 
-### 5. `CLAVE_VIMEUS` viaja en el paquete del navegador
+### 5. La *view key* de Vimeus viaja en el paquete del navegador
 
-Está en `catalog/providers.ts`, que importa un componente de cliente, así que
-acaba en el JavaScript que se descarga. **No es un descuido y no es un secreto**:
-es la clave pública del generador de embeds de Vimeus, la misma que publican
-todos los sitios que lo usan.
+Es `vimeusViewKey`, en `config.ts` (`NEXT_PUBLIC_VIMEUS_VIEW_KEY`, con un valor
+de serie), y va en la dirección de cada iframe. **No es un descuido y no es un
+secreto**: es la clave pública del generador de embeds de Vimeus, la misma que
+publican todos los sitios que lo usan. La secreta es otra, `VIMEUS_API_KEY`, y
+solo la lee el servidor.
 
-Lo que sí importa: ese archivo cruza al navegador. **No se puede añadir ahí nada
-que no sea público.** Si algún día hace falta un proveedor con credencial de
+Lo que sí importa: `config.ts` y `catalog/providers.ts` cruzan al navegador. **No
+se puede añadir ahí nada que no sea público.** Si algún día hace falta un proveedor con credencial de
 verdad, su URL tiene que construirse en el servidor y salir por `/api/stream`,
 que es justo para lo que existe esa ruta.
 
@@ -145,6 +147,19 @@ es pequeña; lo que rompe se ve desde el sofá.
 **Qué se hace en su lugar.** Lo mismo que en el riesgo 3: no hay ningún punto
 donde datos de fuera acaben siendo HTML. **Si se reabre, la lista tiene que
 salir de seguir las redirecciones de cada proveedor, no de sus plantillas.**
+
+### 7. El código de una sala no es secreto
+
+**El riesgo.** Son 10.000 combinaciones: quien acierte una sala con gente dentro
+puede pausar, saltar o cambiar la película.
+
+**Por qué se acepta.** Cuatro cifras se dictan de un sofá a otro y se escriben
+con el mando en un segundo, que es para lo que existe la sala. No hay nada que
+robar dentro y a quien entra se le ve, con su alias.
+
+**Qué se hace en su lugar.** Solo se firman canales con forma de sala, y del
+mensaje de otro aparato solo se acepta una dirección `http(s)` para el `<video>`
+(`leerMensaje`), nunca HTML ni código.
 
 ---
 
