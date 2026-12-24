@@ -31,6 +31,8 @@ it("conserva la lista y su ETag si la actualización viene sin canales", async (
   expect(inicial.status).toBe(200);
   const etag = inicial.headers.get("etag");
   expect(etag).toBeTruthy();
+  // El borde la manda como débil.
+  expect((await pedir(`W/${etag}`)).status).toBe(304);
   vi.setSystemTime(6 * 60_000);
   expect((await pedir(etag!)).status).toBe(304);
   expect(descargar).toHaveBeenCalledTimes(2);

@@ -46,27 +46,29 @@ export async function GET(request: Request) {
   const enTelevisor = esTelevisorUA(request.headers.get("user-agent") ?? "");
   const candidatos = servidoresEmbed(type, { tmdbId, season, episode }, enTelevisor);
 
-  /** Fuera los que ya dijeron que no tienen el título, para no enseñar su «Not Found». */
-  const servidores: ServidorStream[] = numerarServidores(
-    await servidoresConElTitulo(candidatos),
-  );
-
-  // --- Servidores «Directo»: enlaces sin anuncios vía addons Stremio -------
-  if (stremioActivo()) {
-    const ficha = await fetchTitle(tmdbId, type);
-    const directos = await fuentesDirectas(
-      tmdbId,
-      type,
-      ficha?.imdbId ?? null,
-      season ?? 1,
-      episode ?? 1
-    );
-    servidores.push(...directos);
-  }
+  /** Las dos cosas a la vez: cada una puede tardar varios segundos y no dependen entre sí. */
+  const [conElTitulo, directos] = await Promise.all([
+    // Fuera los que ya dijeron que no tienen el título, para no enseñar su «Not Found».
+    servidoresConElTitulo(candidatos),
+    enlacesDirectos(tmdbId, type, season ?? 1, episode ?? 1),
+  ]);
+  const servidores = [...numerarServidores(conElTitulo), ...directos];
 
   return Response.json(
     { servidores },
     // Sin caché compartida: qué proveedores están activos puede cambiar.
     { headers: { "Cache-Control": "no-store" } }
   );
+}
+
+/** Servidores «Directo»: enlaces sin anuncios vía addons de Stremio, si hay alguno configurado. */
+async function enlacesDirectos(
+  tmdbId: number,
+  type: MediaType,
+  temporada: number,
+  episodio: number,
+): Promise<ServidorStream[]> {
+  if (!stremioActivo()) return [];
+  const ficha = await fetchTitle(tmdbId, type);
+  return fuentesDirectas(type, ficha?.imdbId ?? null, temporada, episodio);
 }

@@ -22,7 +22,8 @@ export async function GET(request: Request) {
       // minutos, y hasta una hora sirviendo la copia vieja mientras refresca.
       "Cache-Control": "public, max-age=0, s-maxage=300, stale-while-revalidate=3600",
     };
-    if (request.headers.get("if-none-match") === etag) {
+    // El borde la devuelve como débil (`W/"…"`) al comprimir: es la misma.
+    if (request.headers.get("if-none-match")?.replace(/^W\//, "") === etag) {
       return new Response(null, { status: 304, headers: cabeceras });
     }
 

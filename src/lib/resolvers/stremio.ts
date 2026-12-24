@@ -11,22 +11,20 @@ const PLAZO_MS = 8000;
 /** Tope de servidores añadidos: los addons pueden traer docenas por título. */
 const MAX_SERVIDORES = 6;
 
+/** Lo escribe un servicio de fuera: nada se da por hecho, ni que `streams` sea una lista. */
 interface StreamStremio {
-  title?: string;
-  description?: string | null;
+  title?: unknown;
+  description?: unknown;
   /** Enlace directo http(s); si viene `infoHash` es un torrent y se descarta. */
-  url?: string;
-  infoHash?: string | null;
-}
-
-interface RespuestaStremio {
-  streams?: StreamStremio[];
+  url?: unknown;
+  infoHash?: unknown;
 }
 
 function etiquetaDe(stream: StreamStremio, indice: number): string {
   // Los addons ponen «Addon\nTítulo\nCalidad» en el title: nos quedamos con
   // la línea más útil (la primera no vacía tras el nombre del addon).
-  const lineas = `${stream.title ?? stream.description ?? ""}`
+  const texto = [stream.title, stream.description].find((valor) => typeof valor === "string") ?? "";
+  const lineas = `${texto}`
     .split("\n")
     .map((linea) => linea.trim())
     .filter(Boolean);
@@ -35,14 +33,13 @@ function etiquetaDe(stream: StreamStremio, indice: number): string {
   return lineas.length > 0 ? corta : `Directo ${indice + 1}`;
 }
 
-/** En paralelo; un fallo da lista vacía: es un complemento, nunca un requisito. */
 /** ¿Hay manifiestos configurados? Evita trabajo y llamadas si no. */
 export function stremioActivo(): boolean {
   return serverConfig().stremioManifestos.trim().length > 0;
 }
 
+/** En paralelo; un fallo da lista vacía: es un complemento, nunca un requisito. */
 export async function fuentesDirectas(
-  tmdbId: number,
   type: MediaType,
   imdbId: string | null,
   temporada: number,
@@ -50,7 +47,8 @@ export async function fuentesDirectas(
 ): Promise<ServidorStream[]> {
   const manifiestos = serverConfig()
     .stremioManifestos.split(",")
-    .map((url) => url.trim())
+    // La dirección que se copia de Stremio acaba en `/manifest.json`.
+    .map((url) => url.trim().replace(/\/(manifest\.json)?$/, ""))
     .filter(Boolean);
   if (manifiestos.length === 0 || !imdbId) return [];
 
@@ -67,7 +65,8 @@ export async function fuentesDirectas(
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return (await response.json()) as RespuestaStremio;
+      const datos = (await response.json()) as { streams?: unknown } | null;
+      return Array.isArray(datos?.streams) ? (datos.streams as (StreamStremio | null)[]) : [];
     })
   );
 
@@ -76,10 +75,10 @@ export async function fuentesDirectas(
 
   for (const resultado of respuestas) {
     if (resultado.status !== "fulfilled") continue;
-    for (const stream of resultado.value.streams ?? []) {
+    for (const stream of resultado.value) {
       if (servidores.length >= MAX_SERVIDORES) return servidores;
       // Solo HTTP directo: los torrents (infoHash) no son reproducibles aquí.
-      if (!stream.url || stream.infoHash || !/^https?:\/\//i.test(stream.url)) continue;
+      if (typeof stream?.url !== "string" || stream.infoHash || !/^https?:\/\//i.test(stream.url)) continue;
       if (/\.torrent($|\?)/i.test(stream.url)) continue;
       if (vistas.has(stream.url)) continue;
       vistas.add(stream.url);
