@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   claseDeEmision,
   configArranqueParaCalidad,
@@ -6,6 +6,7 @@ import {
   fijarCalidad,
   nivelMaxParaCalidad,
   resolverCalidad,
+  unaVez,
 } from "./motor";
 
 describe("claseDeEmision", () => {
@@ -123,5 +124,24 @@ describe("esFalloDeManifiesto", () => {
     expect(esFalloDeManifiesto("levelLoadTimeOut")).toBe(false);
     expect(esFalloDeManifiesto("bufferStalledError")).toBe(false);
     expect(esFalloDeManifiesto(undefined)).toBe(false);
+  });
+});
+
+describe("unaVez", () => {
+  it("descarga una sola vez, también si se pide a la vez", async () => {
+    const cargar = vi.fn(async () => "librería");
+    const pedir = unaVez(cargar);
+    await expect(Promise.all([pedir(), pedir()])).resolves.toEqual(["librería", "librería"]);
+    await expect(pedir()).resolves.toBe("librería");
+    expect(cargar).toHaveBeenCalledTimes(1);
+  });
+
+  it("un fallo no se recuerda: «Reintentar» vuelve a descargar", async () => {
+    // Recordado, un microcorte dejaba la tele sin ningún canal hasta recargar la página.
+    const cargar = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error("sin red")).mockResolvedValue("librería");
+    const pedir = unaVez(cargar);
+    await expect(pedir()).rejects.toThrow("sin red");
+    await expect(pedir()).resolves.toBe("librería");
+    expect(cargar).toHaveBeenCalledTimes(2);
   });
 });

@@ -365,7 +365,8 @@ const StreamPlayer = memo(
         // `hlsLevelSwitched` es el nombre del evento en el bus de hls.js.
         hls.on("hlsLevelSwitched", leerBitrate);
         leerBitrate();
-      });
+        // Sin librería no hay canal: se dice ya, en vez de 25 s de «Conectando» hasta el vigía.
+      }, handleFatalError);
 
       const handleNativeError = () => handleFatalError();
       video.addEventListener("error", handleNativeError);

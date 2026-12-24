@@ -2,7 +2,6 @@ import type HlsType from "hls.js";
 import { extensionDe } from "@/lib/extension";
 import type MpegtsType from "mpegts.js";
 
-
 /** Qué librería reproduce cada enlace y cómo se conecta al `<video>`, sin estado de React. */
 
 export type ClaseDeEmision = "hls" | "mpegts" | "flv" | "native";
@@ -68,20 +67,25 @@ export function claseDeEmision(url: string): ClaseDeEmision {
   }
 }
 
-/** Carga diferida: un `import` de módulo tocaría `self` en el servidor. Una vez cada uno. */
-let moduloHls: Promise<typeof HlsType> | null = null;
-let moduloMpegts: Promise<typeof MpegtsType> | null = null;
-
-/** Compartido con `native-player.tsx`, para no pagar ~580 KB por un `.mp4`. */
-export function cargarHls(): Promise<typeof HlsType> {
-  moduloHls ??= import("hls.js").then((m) => m.default);
-  return moduloHls;
+/** Una sola descarga, pero solo se recuerda la que salió bien: un corte no puede durar hasta recargar. */
+export function unaVez<T>(cargar: () => Promise<T>): () => Promise<T> {
+  let pedida: Promise<T> | null = null;
+  return () => {
+    pedida ??= cargar().catch((error: unknown) => {
+      pedida = null;
+      throw error;
+    });
+    return pedida;
+  };
 }
 
-function cargarMpegts(): Promise<typeof MpegtsType> {
-  moduloMpegts ??= import("mpegts.js").then((m) => m.default);
-  return moduloMpegts;
-}
+/**
+ * Carga diferida: un `import` de módulo tocaría `self` en el servidor. Compartido con
+ * `native-player.tsx`, para no pagar ~580 KB por un `.mp4`.
+ */
+export const cargarHls = unaVez<typeof HlsType>(() => import("hls.js").then((m) => m.default));
+
+const cargarMpegts = unaVez<typeof MpegtsType>(() => import("mpegts.js").then((m) => m.default));
 
 /** Lo que hay que destruir al cambiar de canal o desmontar. */
 export interface MotorMontado {
