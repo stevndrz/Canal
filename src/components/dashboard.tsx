@@ -41,7 +41,8 @@ import { useMarcado } from "@/hooks/use-marcado";
 import { salirDeLaApp } from "@/lib/salir-de-la-app";
 import { usePersistedJson } from "@/hooks/use-persisted-set";
 import { useFavoritosDeCanal, useRecientesDeCanal } from "@/hooks/use-canales-guardados";
-import { claveDeCanalEstable } from "@/lib/claves-canal";
+import { descargarLista } from "@/lib/descargar-lista";
+import { claveDeCanalEstable, resolverSintonia } from "@/lib/claves-canal";
 import { TopNav } from "@/components/shell/top-nav";
 import { VistaActiva } from "@/components/vista-activa";
 import { LiveCardSkeleton } from "@/components/live-card-skeleton";
@@ -93,26 +94,18 @@ export function Dashboard({
   /** No nada más montar: cuando no estorbe al arranque. Ver `arranque-lista.ts`. */
   const [pedirLista, setPedirLista] = useState(false);
 
+  const [falloLista, setFalloLista] = useState(false);
+  const [reintento, setReintento] = useState(0);
   useEffect(() => {
-    // Sin recorte, el HTML ya traía todo (`CANALES_EN_HTML=todos`).
-    if (!paquete.recorte || !pedirLista) return undefined;
-    // Una tele más vieja que `fetch` se queda con sus 200 canales en vez de tumbar el shell.
-    if (typeof fetch === "undefined") return undefined;
-
-    let vivo = true;
-    fetch("/api/canales")
-      .then((respuesta) => (respuesta.ok ? respuesta.json() : null))
-      .then((lista: PaqueteCanales | null) => {
-        // En transición: reconstruir 7.822 objetos y repintar la lista no puede
-        // colarse por delante de lo que esté haciendo quien está mirando.
-        if (vivo && lista?.canales?.length) startTransition(() => setCompleto(lista));
-      })
-      .catch(() => {});
-
-    return () => {
-      vivo = false;
-    };
-  }, [paquete, pedirLista]);
+    if (!paquete.recorte || !pedirLista || typeof fetch === "undefined") return;
+    return descargarLista(
+      (lista) => startTransition(() => {
+        setCompleto(lista);
+        setFalloLista(false);
+      }),
+      () => setFalloLista(true),
+    );
+  }, [paquete, pedirLista, reintento]);
 
   /** Una sola pasada: reconstruye y numera a la vez (antes eran dos recorridos de 7.822). */
   const channels = useMemo(() => desempaquetarCanales(datos), [datos]);
@@ -150,7 +143,10 @@ export function Dashboard({
   const [pipVivo, setPipVivo] = useState(false);
   /** Último canal visto; `localStorage` no existe en el servidor, así que lo corrige un efecto. */
   const [ultimo, guardarUltimo] = usePersistedJson<UltimoCanal>("canalcasa:ultimo", { id: 0, nombre: "" });
-  const [tunedId, setTunedId] = useState<number | null>(canalDeArranque(channels));
+  const [elegido, elegir] = useState<Channel | null>(() => {
+    const id = canalDeArranque(channels);
+    return channels.find((canal) => canal.id === id) ?? null;
+  });
   /** Para no pisar al canal que la persona haya elegido mientras esto llegaba. */
   const arranqueAplicado = useRef(false);
   /** Solo lo escrito en Buscar: una búsqueda global filtraba Canales y el zapeo sin querer. */
@@ -181,7 +177,7 @@ export function Dashboard({
     if (guardado !== null) {
       arranqueAplicado.current = true;
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTunedId(guardado);
+      elegir(channels.find((canal) => canal.id === guardado) ?? null);
     } else if (listaCompleta) {
       arranqueAplicado.current = true;
     }
@@ -202,10 +198,12 @@ export function Dashboard({
 
   useRemoteInput();
 
-  const tuned = useMemo(
-    () => channels.find((channel) => channel.id === tunedId) ?? channels[0] ?? null,
-    [channels, tunedId],
-  );
+  const tuned = useMemo(() => {
+    const actual = elegido && resolverSintonia(channels, elegido);
+    if (actual) return actual;
+    const inicial = canalDeArranque(channels);
+    return channels.find((canal) => canal.id === inicial) ?? null;
+  }, [channels, elegido]);
 
   /** Los caídos al final, sin desaparecer: con el mando dejas de pasar por ellos. */
   const visible = useMemo(
@@ -275,17 +273,16 @@ export function Dashboard({
     [visible, casaNormalizada, misCanales, idsCaidos],
   );
 
-  /** `lista` por ids para sobrevivir a la lista completa; `tramo: null` = la del canal que suena. */
+  /** `lista` por identidad para sobrevivir a la lista completa; `tramo: null` = la del canal que suena. */
   const [zapeo, setZapeo] = useState<{
-    lista: { titulo: string; ids: number[] } | null;
+    lista: { titulo: string; resultados: Channel[] } | null;
     tramo: TramoZapeo | null;
   }>({ lista: null, tramo: null });
 
   const secciones = useMemo<SeccionZapeo[]>(() => {
     if (!zapeo.lista) return cadena;
-    const porId = new Map(channels.map((canal) => [canal.id, canal]));
-    const canales = zapeo.lista.ids
-      .map((id) => porId.get(id))
+    const canales = zapeo.lista.resultados
+      .map((canal) => resolverSintonia(channels, canal))
       .filter((canal): canal is Channel => Boolean(canal));
     return [{ clave: "lista", titulo: zapeo.lista.titulo, canales }];
   }, [zapeo.lista, cadena, channels]);
@@ -320,7 +317,7 @@ export function Dashboard({
   /** Poner un canal: lo que hacen todas las rutas, se elija o se zapee. */
   const sintonizar = useCallback(
     (channel: Channel) => {
-      setTunedId(channel.id);
+      elegir(channel);
       anotarReciente(channel.id);
       // Marcado como aplicado para que lo guardado no pise esta elección.
       arranqueAplicado.current = true;
@@ -360,7 +357,7 @@ export function Dashboard({
   const tuneDesdeBusqueda = useCallback(
     (channel: Channel, resultados: Channel[], titulo: string) => {
       sintonizar(channel);
-      setZapeo({ lista: { titulo, ids: resultados.map((canal) => canal.id) }, tramo: { desde: 0, hasta: 0 } });
+      setZapeo({ lista: { titulo, resultados }, tramo: { desde: 0, hasta: 0 } });
       setView("player");
     },
     [sintonizar],
@@ -481,6 +478,20 @@ export function Dashboard({
       {/* Fuera durante la reproducción: es `fixed` con z-60 y el reproductor
           va en z-50, así que si no flotaría por encima del vídeo. */}
       {view !== "player" && <TopNav view={view} onNavigate={navigate} />}
+
+      {falloLista && (view === "canales" || view === "buscar" || view === "ajustes") && (
+        <button
+          type="button"
+          data-nav="button"
+          className="fixed bottom-6 right-6 z-[var(--capa-dialogo)] rounded-xl bg-accent px-5 py-3 text-accent-on"
+          onClick={() => {
+            setFalloLista(false);
+            setReintento((n) => n + 1);
+          }}
+        >
+          Lista parcial · Reintentar
+        </button>
+      )}
 
       {/* Lo que se está marcando, grande y arriba a la derecha, como en un
           televisor. Sin esto el marcado es invisible y no se sabe si el mando
