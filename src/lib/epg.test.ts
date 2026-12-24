@@ -165,7 +165,10 @@ describe("guías por país", () => {
 });
 
 describe("fetchGuias", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   const xml = (canal: string) => `<tv><channel id="${canal}"><display-name>${canal}</display-name></channel>
     <programme channel="${canal}" start="20260821180000" stop="20260821190000"><title>De ${canal}</title></programme></tv>`;
@@ -192,6 +195,41 @@ describe("fetchGuias", () => {
       respaldo("https://a.example/r1"),
     ]);
     expect([...sinNuestra!.programmesByChannel.keys()]).toEqual(["uno", "dos"]);
+  });
+
+  it("la guía de la lista no puede mandarnos a la red interna", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const pedidas = red({});
+    const internas = [
+      "https://localhost/x", "https://localhost./x", "https://router/x", "https://nas.local/x", "https://metadata.google.internal/x",
+      "https://127.0.0.1/x", "https://2130706433/x", "https://0x7f.1/x", "https://10.0.0.1/x", "https://169.254.169.254/x",
+      "https://[::1]/x", "https://[::]/x", "https://[::ffff:10.0.0.1]/x", "https://[fd00::1]/x",
+      "http://guia.example/x", "ftp://guia.example/x", "nada",
+    ];
+    for (const url of internas) expect(await fetchGuias([{ url, deLaLista: true }]), url).toBeNull();
+    expect(pedidas()).toEqual([]);
+  });
+
+  it("sigue una redirección normal, y para en la que apunta dentro o da vueltas", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const saltos: Record<string, string> = {
+      "https://c.example/buena": "/final",
+      "https://c.example/dentro": "https://169.254.169.254/latest/meta-data/",
+      "https://c.example/vueltas": "https://c.example/vueltas",
+    };
+    const salida = vi.fn(async (url: string, opciones: RequestInit) => {
+      expect(opciones.redirect).toBe("manual");
+      return saltos[url]
+        ? new Response(null, { status: 302, headers: { Location: saltos[url] } })
+        : new Response(xml("uno"));
+    });
+    vi.stubGlobal("fetch", salida);
+    const deLaLista = (url: string) => fetchGuias([{ url, deLaLista: true }]);
+    expect((await deLaLista("https://c.example/buena"))?.programmesByChannel.has("uno")).toBe(true);
+    expect(await deLaLista("https://c.example/dentro")).toBeNull();
+    expect(salida.mock.calls.some(([url]) => url.includes("169.254"))).toBe(false);
+    expect(await deLaLista("https://c.example/vueltas")).toBeNull();
+    expect(salida.mock.calls.filter(([url]) => url.endsWith("vueltas"))).toHaveLength(4);
   });
 
   it("da el mismo objeto mientras nada cambie, también si entremedias se pide solo la nuestra", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseM3uChannels } from "./m3u";
+import { paraAdultos, parseM3uChannels } from "./m3u";
 
 const M3U_DUPLICADA = `#EXTM3U
 #EXTINF:-1 tvg-id="ESPN.us" tvg-logo="https://logo.test/espn.png" group-title="Deportes",ESPN HD
@@ -23,5 +23,20 @@ describe("respaldo multi-fuente", () => {
     const canales = parseM3uChannels(M3U_DUPLICADA);
     const fox = canales.find((c) => c.name === "FOX");
     expect(fox && "streamUrlBackup" in fox).toBe(false);
+  });
+});
+
+describe("paraAdultos", () => {
+  it("reconoce cómo se escribe en español, con y sin tilde", () => {
+    for (const nombre of ["Canal Adultos", "Adult TV", "Cine Erótico", "Porno 24h", "XXX", "Playboy TV", "Noche +18", "18+ Movies", "Zona + 18"]) {
+      expect(paraAdultos(nombre, "General"), nombre).toBe(true);
+    }
+    expect(paraAdultos("Venus", "Adultos")).toBe(true);
+  });
+
+  it("no se lleva canales normales", () => {
+    for (const nombre of ["Canal 18", "Telemundo 18+1", "Sexto Sentido", "Adulam TV", "Essex TV", "Cadena 3 +1", "TV 2018"]) {
+      expect(paraAdultos(nombre, "General"), nombre).toBe(false);
+    }
   });
 });

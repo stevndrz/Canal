@@ -8,6 +8,7 @@ vi.mock("@/lib/m3u", () => ({
         streamUrl: "https://emisor.example/canal7.m3u8",
         streamUrlBackup: "https://respaldo.example/canal7.m3u8",
       },
+      { streamUrl: "https://emisor.example/en-directo.ts" },
     ],
     epgUrl: null,
   }),
@@ -55,6 +56,16 @@ describe("/api/salud", () => {
       expect((await respuesta.json()).esM3u8).toBe(true);
     }
     expect(salida).toHaveBeenCalledTimes(2);
+  });
+
+  it("una emisión que no acaba nunca cuenta como buena, y se deja de descargar", async () => {
+    const alCortar = vi.fn();
+    salida.mockResolvedValueOnce(
+      new Response(new ReadableStream({ pull: (c) => c.enqueue(new Uint8Array(1000).fill(0x47)), cancel: alCortar })),
+    );
+    const respuesta = await GET(pedir("https://emisor.example/en-directo.ts"));
+    expect(await respuesta.json()).toMatchObject({ ok: true, esM3u8: false });
+    expect(alCortar).toHaveBeenCalled();
   });
 
   it("sigue rechazando lo que no es http(s)", async () => {

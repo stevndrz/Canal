@@ -1,8 +1,10 @@
+import { isIP } from "node:net";
 import { gunzipSync } from "node:zlib";
 import { channelNameVariants, normalizeChannelName } from "./text";
 import { paraRegistro } from "./url-segura";
 import { paisDeCanal } from "./origenes";
 import { crearCopias } from "./copia-en-memoria";
+import { leerConTope } from "./leer-con-tope";
 
 export interface EpgProgramme {
   title: string;
@@ -91,82 +93,73 @@ export function combinarGuias(guias: readonly EpgGuide[]): EpgGuide | null {
 }
 
 /**
- * Solo mira el texto, no resuelve DNS: un nombre público que apunte a una IP interna pasa.
+ * Una guía pública con https va por nombre: una IP suelta, o un nombre sin puntos, solo puede ser
+ * de dentro. Mira el texto y no resuelve DNS: un nombre público que apunte a una IP interna pasa.
  * Lo que lo zanja es poner `EPG_URL`, y entonces el `url-tvg` de la lista no se usa.
  */
 function hostInterno(hostname: string): boolean {
-  // IPv6 llega entre corchetes en `hostname`; se quitan para poder mirarlo.
-  const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
-
-  if (host === "localhost" || /\.(localhost|local|internal|home\.arpa)$/.test(host)) return true;
-
-  // IPv6: bucle local (::1), únicas locales (fc00::/7) y de enlace (fe80::/10).
-  if (host === "::1" || /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host)) {
-    return true;
-  }
-
-  // IPv4, también en su forma mapeada a IPv6 (`::ffff:10.0.0.1`).
-  const ipv4 = /(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (!ipv4) return false;
-  const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-  return (
-    a === 0 || // 0.0.0.0/8
-    a === 10 || // privada
-    a === 127 || // bucle local
-    (a === 100 && b >= 64 && b <= 127) || // CGNAT
-    (a === 169 && b === 254) || // enlace local: metadatos de la nube
-    (a === 172 && b >= 16 && b <= 31) || // privada
-    (a === 192 && b === 168) // privada
-  );
+  const host = hostname.replace(/\.$/, "").toLowerCase();
+  // `URL` ya deja en `127.0.0.1` las formas raras (`2130706433`, `0x7f.1`) y el IPv6 entre corchetes.
+  if (host.startsWith("[") || isIP(host) !== 0 || !host.includes(".")) return true;
+  return /\.(localhost|local|internal|home\.arpa)$/.test(host);
 }
 
-async function downloadAndParseEpg({ url, deLaLista, respaldo }: FuenteDeGuia): Promise<EpgGuide | null> {
-  /** Solo `https:`: aquí el `url-tvg` de una lista ajena decide a dónde sale el servidor. */
-  let destino: URL;
-  try {
-    destino = new URL(url);
-  } catch {
+/** Solo `https:`, y de la lista nada de la red interna: sus títulos se pintarían en la guía. */
+function direccionAceptable(url: string, deLaLista: boolean): boolean {
+  if (!URL.canParse(url)) {
     console.error(`❌ La URL de la guía EPG no es válida — ${paraRegistro(url)}`);
-    return null;
+    return false;
   }
-  if (destino.protocol !== "https:") {
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== "https:") {
     console.error(`❌ Guía EPG rechazada: solo se aceptan URLs https — ${paraRegistro(url)}`);
-    return null;
+    return false;
   }
-
-  /** Dentro de https queda la red interna, y sus títulos se pintarían en la guía. */
-  if (deLaLista && hostInterno(destino.hostname)) {
+  if (deLaLista && hostInterno(hostname)) {
     console.error(
       `❌ Guía EPG rechazada: la lista M3U apunta a una dirección interna — ${paraRegistro(url)}. ` +
         "Configura EPG_URL si esa guía es tuya.",
     );
-    return null;
+    return false;
   }
+  return true;
+}
 
+const MAX_REDIRECCIONES = 3;
+
+/** Las redirecciones, a mano: una dirección buena podía mandar a una de dentro. */
+async function pedirGuia(url: string, deLaLista: boolean, signal: AbortSignal): Promise<Response | null> {
+  let destino = url;
+  for (let salto = 0; salto <= MAX_REDIRECCIONES; salto++) {
+    if (!direccionAceptable(destino, deLaLista)) return null;
+    const res = await fetch(destino, { cache: "no-store", signal, redirect: "manual" });
+    const siguiente = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+    if (!siguiente) return res;
+    await res.body?.cancel();
+    destino = URL.canParse(siguiente, destino) ? new URL(siguiente, destino).href : siguiente;
+  }
+  console.error(`❌ Guía EPG rechazada: demasiadas redirecciones — ${paraRegistro(url)}`);
+  return null;
+}
+
+async function downloadAndParseEpg({ url, deLaLista, respaldo }: FuenteDeGuia): Promise<EpgGuide | null> {
   const espera = deLaLista || respaldo ? EPG_TIMEOUT_AJENA_MS : EPG_TIMEOUT_MS;
   try {
-    const res = await fetch(url, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(espera),
-    });
+    const res = await pedirGuia(url, deLaLista, AbortSignal.timeout(espera));
+    if (!res) return null;
     if (!res.ok) {
       console.error(`❌ La guía EPG respondió HTTP ${res.status} — ${paraRegistro(url)}`);
       return null;
     }
 
-    const tooLarge = (bytes: number) => {
+    const { bytes: buffer, entero } = await leerConTope(res, MAX_EPG_BYTES);
+    if (!entero) {
       console.error(
-        `❌ Guía EPG descartada por tamaño (${Math.round(bytes / 1024 / 1024)} MB). ` +
+        `❌ Guía EPG descartada: pasa de ${MAX_EPG_BYTES / 1024 / 1024} MB — ${paraRegistro(url)}. ` +
           "Configura EPG_URL con una guía más pequeña si quieres horarios."
       );
       return null;
-    };
-
-    const contentLength = Number(res.headers.get("content-length") || 0);
-    if (contentLength && contentLength > MAX_EPG_BYTES) return tooLarge(contentLength);
-
-    const buffer = Buffer.from(await res.arrayBuffer());
-    if (buffer.byteLength > MAX_EPG_BYTES) return tooLarge(buffer.byteLength);
+    }
 
     const isGzip = buffer.length > 2 && buffer[0] === 0x1f && buffer[1] === 0x8b;
     const xml = isGzip

@@ -75,6 +75,8 @@ async function listado(camino: string, clave: string): Promise<unknown | null> {
     const respuesta = await fetch(`${BASE}/${camino}`, {
       signal: AbortSignal.timeout(ESPERA_MS),
       headers: { "X-API-Key": clave, Accept: "application/json" },
+      // `fetch` repite la cabecera al seguir una redirección: la clave acabaría en otro sitio.
+      redirect: "error",
     });
     // 404 es la respuesta de verdad a «¿qué tienes de esta serie?»: nada.
     if (respuesta.status === 404) {

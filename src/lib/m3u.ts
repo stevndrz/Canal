@@ -9,6 +9,7 @@ import { serverConfig } from "@/lib/config.server";
 import { paraRegistro } from "./url-segura";
 import { fuenteOficial } from "./fuentes-oficiales";
 import { crearCopias } from "./copia-en-memoria";
+import { leerConTope } from "./leer-con-tope";
 
 /** Lo que produce el parseo, sin `id` ni EPG (la guía es otra fuente y puede fallar sola). */
 /**
@@ -44,7 +45,13 @@ type RawM3uChannel = {
   };
 };
 
-const ADULT_CONTENT = /\b(xxx|adult|porn|erotic|erotico|hentai|playboy)\b/i;
+/** Es una app familiar. Sobre el nombre y el grupo ya sin tildes. */
+const PARA_ADULTOS =
+  /\b(xxx|adult[oa]?s?|porn[a-z]*|erotic[oa]?s?|hentai|playboy|brazzers|hustler|penthouse|dorcel|redlight)\b|(^|\D)\+ ?18\b|\b18 ?\+(?!\d)/i;
+
+export function paraAdultos(nombre: string, grupo: string): boolean {
+  return PARA_ADULTOS.test(`${nombre} ${grupo}`.normalize("NFD").replace(/\p{Mn}/gu, ""));
+}
 
 /**
  * Solo `http(s)`: la URL la escribe quien controla la lista y acaba en `video.src`.
@@ -61,7 +68,7 @@ const M3U_TIMEOUT_MS = 8000;
  */
 const copias = crearCopias<M3uPlaylist>({ frescaMs: 5 * 60_000, utilMs: 60 * 60_000, reintentoMs: 0 });
 
-/** El tiempo solo no protege: un cuerpo enorme agota la memoria antes. La de por defecto son 1,6 MB. */
+/** El tiempo solo no protege: un cuerpo enorme agota la memoria antes. La de por defecto son 0,9 MB. */
 const MAX_M3U_BYTES = 20 * 1024 * 1024;
 
 export function getM3uSourceUrl(): string {
@@ -77,23 +84,12 @@ async function fetchM3uText(): Promise<string | null> {
       signal: AbortSignal.timeout(M3U_TIMEOUT_MS),
     });
     if (response.ok) {
-      const declarado = Number(response.headers.get("content-length") || 0);
-      if (declarado && declarado > MAX_M3U_BYTES) {
-        console.error(
-          `❌ Lista M3U descartada por tamaño (${Math.round(declarado / 1024 / 1024)} MB) — ${paraRegistro(source)}`
-        );
+      const { bytes, entero } = await leerConTope(response, MAX_M3U_BYTES);
+      if (!entero) {
+        console.error(`❌ Lista M3U descartada: pasa de ${MAX_M3U_BYTES / 1024 / 1024} MB — ${paraRegistro(source)}`);
         return null;
       }
-      // Y otra vez con el cuerpo ya leído: `content-length` puede faltar o
-      // mentir, así que la comprobación de verdad es esta.
-      const texto = await response.text();
-      if (texto.length > MAX_M3U_BYTES) {
-        console.error(
-          `❌ Lista M3U descartada por tamaño (${Math.round(texto.length / 1024 / 1024)} MB) — ${paraRegistro(source)}`
-        );
-        return null;
-      }
-      return texto;
+      return bytes.toString("utf8");
     }
     console.error(`❌ La lista M3U respondió HTTP ${response.status} — ${paraRegistro(source)}`);
   } catch (error) {
@@ -207,7 +203,7 @@ export function parseM3uChannels(m3uText: string): ParsedChannel[] {
   const unique = new Map<string, RawM3uChannel>();
   for (const item of rawChannels) {
     if (!item?.url || !ESQUEMA_REPRODUCIBLE.test(item.url.trim())) continue;
-    if (ADULT_CONTENT.test(`${item.name || item.title || ""} ${getGroupTitle(item)}`)) continue;
+    if (paraAdultos(item.name || item.title || "", getGroupTitle(item))) continue;
     const key = getDeduplicationKey(item);
     if (!unique.has(key)) unique.set(key, item);
   }

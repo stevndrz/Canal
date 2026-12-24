@@ -1,6 +1,7 @@
 import { excedeLimite, identificarCliente, respuestaLimite } from "@/lib/limite-peticiones";
 import { loadM3uPlaylist, type ParsedChannel } from "@/lib/m3u";
 import { clasificarSonda, puntuarSonda } from "@/lib/sonda-salud";
+import { leerConTope } from "@/lib/leer-con-tope";
 import { paraRegistro } from "@/lib/url-segura";
 
 /**
@@ -11,6 +12,7 @@ import { paraRegistro } from "@/lib/url-segura";
 const SONDA_TIMEOUT_MS = 8000;
 const SONDA_CACHE_MS = 10 * 60 * 1000;
 const SONDA_MAX_URLS = 200;
+const PRIMEROS_BYTES = 4096;
 
 interface EntradaSonda {
   respuesta: {
@@ -86,15 +88,18 @@ export async function GET(request: Request) {
     const respuesta = await fetch(url, {
       // Solo los primeros bytes: basta para saber si el origen responde y si
       // esto es una lista HLS de verdad.
-      headers: { Range: "bytes=0-4095" },
+      headers: { Range: `bytes=0-${PRIMEROS_BYTES - 1}` },
       signal: AbortSignal.timeout(SONDA_TIMEOUT_MS),
     });
     const ttffMs = Date.now() - inicio;
-    const texto = respuesta.ok ? await respuesta.text().catch(() => "") : "";
-    const esM3u8 = texto.includes("#EXTM3U");
+    // Se corta a mano: quien no hace caso de `Range` manda la emisión entera, que no acaba nunca,
+    // y una señal buena salía como caída a los ocho segundos.
+    const { bytes } = respuesta.ok ? await leerConTope(respuesta, PRIMEROS_BYTES) : { bytes: Buffer.alloc(0) };
+    if (!respuesta.ok) await respuesta.body?.cancel();
+    const esM3u8 = bytes.includes("#EXTM3U");
     // Un 206 parcial con cuerpo vale tanto como un 200: lo que importa es que
     // el origen respondió con algo legible.
-    const ok = respuesta.ok && texto.length > 0;
+    const ok = respuesta.ok && bytes.length > 0;
     const puntos = puntuarSonda({ ok, ttffMs, esM3u8 });
     const cuerpo = { ok, ttffMs, esM3u8, puntos, estado: clasificarSonda(puntos) };
     guardarCache(url, cuerpo);
