@@ -94,6 +94,8 @@ function enfocarConMando(boton: HTMLElement | null): void {
   if (raiz.dataset.pantalla !== "tv" && raiz.dataset.input !== "dpad") return;
   const activo = document.activeElement as HTMLElement | null;
   const reproductor = boton.closest(".live-card, .reproductor-completo");
+  // La guía marca la fila por estado, así que activeElement puede seguir en el body.
+  if (reproductor?.querySelector(".guia-tv")) return;
   const libre =
     !activo ||
     activo === document.body ||
