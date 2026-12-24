@@ -13,13 +13,13 @@ import { esTelevisorUA } from "@/lib/dispositivo";
 import { MediaCard } from "@/components/media/media-card";
 import { useBuscarTitulos } from "@/hooks/use-buscar-titulos";
 import { useDictado } from "@/hooks/use-dictado";
+import { guardarLocal } from "@/lib/almacen-local";
+import { useAlmacenLocal } from "@/hooks/use-almacen-local";
 import {
+  CLAVE_BUSQUEDAS,
   agregarBusqueda,
-  guardarBusquedas,
   interpretarBusquedas,
-  leerBusquedasCrudas,
   quitarBusqueda,
-  suscribirBusquedas,
 } from "@/lib/busquedas-recientes";
 
 /** Tope de fichas: cada una es un destino que el mando mide en cada flecha. */
@@ -88,11 +88,11 @@ export function BuscarView({
   const [tecladoPedido, setTecladoPedido] = useState(false);
   const conTeclado = esTele || tecladoPedido;
 
-  const crudas = useSyncExternalStore(suscribirBusquedas, leerBusquedasCrudas, () => null);
+  const crudas = useAlmacenLocal(CLAVE_BUSQUEDAS);
   const recientes = useMemo(() => interpretarBusquedas(crudas), [crudas]);
   const recordar = useCallback(() => {
     const siguiente = agregarBusqueda(recientes, search);
-    if (siguiente !== recientes) guardarBusquedas(siguiente);
+    if (siguiente !== recientes) guardarLocal(CLAVE_BUSQUEDAS, siguiente);
   }, [recientes, search]);
 
   const titulos = useMemo(
@@ -286,7 +286,7 @@ export function BuscarView({
             <div className="buscar-atajos-cabecera">
               <h2>Búsquedas recientes</h2>
               {recientes.length > 0 && (
-                <button type="button" data-nav="button" className="buscar-borrar" onClick={() => guardarBusquedas([])}>
+                <button type="button" data-nav="button" className="buscar-borrar" onClick={() => guardarLocal(CLAVE_BUSQUEDAS, [])}>
                   Borrar todo
                 </button>
               )}
@@ -303,7 +303,7 @@ export function BuscarView({
                       data-nav="button"
                       className="buscar-ficha-quitar"
                       aria-label={`Quitar «${item}»`}
-                      onClick={() => guardarBusquedas(quitarBusqueda(recientes, item))}
+                      onClick={() => guardarLocal(CLAVE_BUSQUEDAS, quitarBusqueda(recientes, item))}
                     >
                       <X size={13} aria-hidden="true" />
                     </button>

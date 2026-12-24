@@ -50,7 +50,7 @@ export function PantallaMensaje({
       if (lista.length === 0) return;
       const actual = lista.indexOf(document.activeElement as HTMLElement);
       if (actual === -1) {
-        if (evento.key.startsWith("Arrow")) {
+        if (evento.key?.startsWith("Arrow")) {
           evento.preventDefault();
           lista[0].focus();
         }

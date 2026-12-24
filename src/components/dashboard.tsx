@@ -41,6 +41,7 @@ import { useMarcado } from "@/hooks/use-marcado";
 import { salirDeLaApp } from "@/lib/salir-de-la-app";
 import { hayRed } from "@/lib/hay-red";
 import { vistaDeLaUrl } from "@/lib/vista-de-la-url";
+import { leerLocal } from "@/lib/almacen-local";
 import { usePersistedJson } from "@/hooks/use-persisted-set";
 import { useFavoritosDeCanal, useRecientesDeCanal } from "@/hooks/use-canales-guardados";
 import { claveDeCanalEstable } from "@/lib/claves-canal";
@@ -178,6 +179,8 @@ export function Dashboard({
    * completa: antes, con wifi flojo, la tele abría siempre en Canal 7.
    */
   useEffect(() => {
+    // Nada guardado al abrir: ya está decidido, y lo que elija luego otra pestaña no mueve esta.
+    if (leerLocal("canalcasa:ultimo") === null) arranqueAplicado.current = true;
     if (arranqueAplicado.current || !ultimo.nombre || channels.length === 0) return;
     const guardado = buscarUltimo(channels, ultimo);
     if (guardado !== null) {

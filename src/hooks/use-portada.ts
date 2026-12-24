@@ -20,6 +20,9 @@ function leerRecordado(): Recordado {
   }
 }
 
+/** Tras un fallo (sin red, cupo agotado, sin TMDB) se puede volver a intentar pasado esto. */
+const PAUSA_TRAS_FALLO_MS = 60_000;
+
 /**
  * Una petición por título y visita: cada cambio de la lista lo volvía a pedir todo y
  * agotaba el cupo por IP que comparte `/api/pusher/auth` (no se podía entrar en la sala).
@@ -44,7 +47,11 @@ function pedirArte(titulo: string): Promise<Arte | null | undefined> {
       return encontrado;
     })
     // Sin arte: la portada se ve con el fondo liso.
-    .catch(() => undefined);
+    .catch(() => undefined)
+    .then((encontrado) => {
+      if (encontrado === undefined) setTimeout(() => enCurso.delete(titulo), PAUSA_TRAS_FALLO_MS);
+      return encontrado;
+    });
   enCurso.set(titulo, peticion);
   return peticion;
 }

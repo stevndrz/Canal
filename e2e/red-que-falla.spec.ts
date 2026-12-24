@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { nuevoAparato } from "./aparatos";
+import { nuevoAparato, pulsarCuandoResponda } from "./aparatos";
 
 /**
  * Un corte de internet no puede dejar la app rota después de que vuelva. En una
@@ -20,7 +20,8 @@ async function cortarCodigo(contexto: BrowserContext, cual: (codigo: string) => 
   return corte;
 }
 
-const abrirAjustes = (page: Page) => page.getByRole("button", { name: "Ajustes", exact: true }).first().click();
+const abrirAjustes = (page: Page) =>
+  pulsarCuandoResponda(page.getByRole("button", { name: "Ajustes", exact: true }).first());
 
 test("Si el reproductor no se descarga se dice ya, y «Reintentar» lo arregla", async ({ browser }) => {
   const contexto = await nuevoAparato(browser, "pc");

@@ -145,7 +145,10 @@ interface VideoWithAirplay extends HTMLVideoElement {
 
 let castSdkPromise: Promise<boolean> | null = null;
 
-/** Carga el SDK de Google Cast una sola vez. Resuelve false si no está disponible. */
+/**
+ * Carga el SDK de Google Cast una sola vez. Resuelve false si no está disponible; si fue por la
+ * red no se recuerda, y el siguiente reproductor lo vuelve a intentar.
+ */
 function loadCastSdk(): Promise<boolean> {
   if (castSdkPromise) return castSdkPromise;
 
@@ -170,18 +173,26 @@ function loadCastSdk(): Promise<boolean> {
       return;
     }
 
-    const timeout = setTimeout(() => resolve(false), 8000);
+    const sinSdk = () => {
+      castSdkPromise = null;
+      resolve(false);
+    };
+    const timeout = setTimeout(sinSdk, 8000);
     globals.__onGCastApiAvailable = (isAvailable: boolean) => {
       clearTimeout(timeout);
       resolve(Boolean(isAvailable));
     };
+
+    // La vez anterior pudo agotar el plazo y seguir bajando: se espera a esa, no se pide otra.
+    if (document.querySelector(`script[src="${CAST_SDK_URL}"]`)) return;
 
     const script = document.createElement("script");
     script.src = CAST_SDK_URL;
     script.async = true;
     script.onerror = () => {
       clearTimeout(timeout);
-      resolve(false);
+      script.remove();
+      sinSdk();
     };
     document.head.appendChild(script);
   });
@@ -258,6 +269,8 @@ export function useCast(
   // Google Cast.
   useEffect(() => {
     let cancelled = false;
+    /** El `CastContext` es de toda la página: sin esto, cada reproductor abierto dejaba un oyente para siempre. */
+    let dejarDeOir = () => {};
 
     loadCastSdk().then((available) => {
       if (cancelled || !available) return;
@@ -289,7 +302,9 @@ export function useCast(
           setIsCasting((emitiendo) => emisionTrasEstado(emitiendo, estado));
         };
         syncState();
-        context.addEventListener(framework.CastContextEventType.CAST_STATE_CHANGED, syncState);
+        const cambioDeEstado = framework.CastContextEventType.CAST_STATE_CHANGED;
+        context.addEventListener(cambioDeEstado, syncState);
+        dejarDeOir = () => context.removeEventListener(cambioDeEstado, syncState);
       } catch (error) {
         console.warn("No se pudo inicializar Google Cast:", error);
       }
@@ -297,6 +312,7 @@ export function useCast(
 
     return () => {
       cancelled = true;
+      dejarDeOir();
     };
   }, []);
 

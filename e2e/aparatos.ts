@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, BrowserContextOptions } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator } from "@playwright/test";
 
 /** Los tres aparatos de la casa, como los ve la app. */
 const TELE_UA =
@@ -37,4 +37,15 @@ export async function nuevoAparato(browser: Browser, cual: NombreAparato): Promi
     ruta.continue({ headers: { ...ruta.request().headers(), "x-real-ip": ip } }),
   );
   return contexto;
+}
+
+/**
+ * Pulsa en cuanto React atiende el botón. El HTML del servidor se ve antes, y un clic en ese
+ * rato se pierde: la prueba fallaba una de cada varias. React deja `__reactProps$…` en lo que atiende.
+ */
+export async function pulsarCuandoResponda(boton: Locator): Promise<void> {
+  await expect
+    .poll(() => boton.evaluate((el) => Object.keys(el).some((clave) => clave.startsWith("__reactProps$"))))
+    .toBe(true);
+  await boton.click();
 }

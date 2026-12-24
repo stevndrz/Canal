@@ -368,7 +368,8 @@ export function useRemoteInput() {
     };
 
     const onKey = (event: KeyboardEvent) => {
-      if (event.key.startsWith("Arrow") || event.key === "Enter") set("dpad");
+      // `?.`: el autorrelleno de Chrome lanza un `keydown` sin `key`.
+      if (event.key?.startsWith("Arrow") || event.key === "Enter") set("dpad");
     };
     const onPointer = () => set("pointer");
 

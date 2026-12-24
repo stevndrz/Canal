@@ -1,3 +1,5 @@
+import { interpretarLista } from "@/lib/almacen-local";
+
 /** Últimas búsquedas de este aparato, en `localStorage`: son de quien lo usa, no de la familia. */
 export const CLAVE_BUSQUEDAS = "canalcasa:busquedas";
 
@@ -19,44 +21,7 @@ export function quitarBusqueda(lista: string[], busqueda: string): string[] {
 
 /** Lo guardado, tolerando basura: cualquier cosa que no sea texto se ignora. */
 export function interpretarBusquedas(crudo: string | null): string[] {
-  if (!crudo) return [];
-  try {
-    const valor: unknown = JSON.parse(crudo);
-    return Array.isArray(valor)
-      ? valor.filter((item): item is string => typeof item === "string").slice(0, MAX_BUSQUEDAS)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-const EVENTO = "canalcasa:busquedas";
-
-/** La cadena tal cual: la instantánea de `useSyncExternalStore` tiene que ser estable. */
-export function leerBusquedasCrudas(): string | null {
-  try {
-    return localStorage.getItem(CLAVE_BUSQUEDAS);
-  } catch {
-    return null;
-  }
-}
-
-export function guardarBusquedas(lista: string[]) {
-  try {
-    if (lista.length === 0) localStorage.removeItem(CLAVE_BUSQUEDAS);
-    else localStorage.setItem(CLAVE_BUSQUEDAS, JSON.stringify(lista));
-  } catch {
-    // Modo privado o almacenamiento bloqueado: se pierde al cerrar, nada más.
-  }
-  window.dispatchEvent(new Event(EVENTO));
-}
-
-/** Avisa al cambiar aquí o en otra pestaña. */
-export function suscribirBusquedas(avisar: () => void) {
-  window.addEventListener(EVENTO, avisar);
-  window.addEventListener("storage", avisar);
-  return () => {
-    window.removeEventListener(EVENTO, avisar);
-    window.removeEventListener("storage", avisar);
-  };
+  return (interpretarLista<unknown>(crudo) ?? [])
+    .filter((item): item is string => typeof item === "string")
+    .slice(0, MAX_BUSQUEDAS);
 }
