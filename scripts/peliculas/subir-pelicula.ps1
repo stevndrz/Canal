@@ -427,9 +427,17 @@ foreach ($t in $tipos) {
 # ── Catálogo ────────────────────────────────────────────────────────────────
 Paso "Apuntándola en «Nuestras películas»"
 $rutaCatalogo = "$($config.Remoto):$($config.Cubo)/peliculas/catalogo.json"
-$actual = & rclone cat $rutaCatalogo --s3-no-check-bucket 2>$null | Out-String
+# Vacía SOLO si el catálogo no existe. Si no se pudo leer, se para: escribir
+# encima de una lista vacía quitaría de la app todas las demás películas.
+$sinLeer = "La película se subió, pero no pude leer la lista de «Nuestras películas» (¿internet?) y no la toco. Vuelve a lanzarlo y elige [S] sobrescribir."
+$archivos = @(& rclone lsf "$($config.Remoto):$($config.Cubo)/peliculas" --files-only --s3-no-check-bucket 2>$null)
+if ($LASTEXITCODE -ne 0) { Fallo $sinLeer }
 $lista = @()
-if ($LASTEXITCODE -eq 0 -and $actual.Trim()) { $lista = @((ConvertFrom-Json $actual).peliculas) }
+if ($archivos -contains "catalogo.json") {
+    $actual = & rclone cat $rutaCatalogo --s3-no-check-bucket 2>$null | Out-String
+    if ($LASTEXITCODE -ne 0) { Fallo $sinLeer }
+    try { $lista = @((ConvertFrom-Json $actual -ErrorAction Stop).peliculas) } catch { Fallo $sinLeer }
+}
 $base = "$($config.UrlPublica)/peliculas/$id"
 $entrada = [pscustomobject]@{
     id         = $id

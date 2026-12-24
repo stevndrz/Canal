@@ -124,7 +124,7 @@ foreach ($h in @("ffmpeg", "ffprobe", "rclone")) {
 if (Get-Command rclone -ErrorAction SilentlyContinue) {
     & rclone lsd r2:canalcasa-peliculas --s3-no-check-bucket 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { Bien "Conexión con R2 (r2:canalcasa-peliculas)" }
-    else { Aviso "rclone no llega a r2:canalcasa-peliculas. Revisa el remoto con: rclone config show r2" }
+    else { Aviso "rclone no llega a r2:canalcasa-peliculas. Revisa el remoto con: rclone config redacted r2" }
 }
 
 Write-Host "`n✔ Todo listo. Ahora:" -ForegroundColor Green
