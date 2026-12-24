@@ -2,6 +2,7 @@ import { gunzipSync } from "node:zlib";
 import { channelNameVariants, normalizeChannelName } from "./text";
 import { paraRegistro } from "./url-segura";
 import { paisDeCanal } from "./origenes";
+import { crearCopias } from "./copia-en-memoria";
 
 export interface EpgProgramme {
   title: string;
@@ -33,35 +34,45 @@ const MAX_EPG_TEXT_BYTES = 150 * 1024 * 1024;
 const MAX_PROGRAMMES = 200_000;
 const MAX_CHANNELS = 50_000;
 
-/** Cuánto se reutiliza la guía ya interpretada antes de volver a descargarla. */
-const EPG_CACHE_MS = 10 * 60 * 1000;
-
-/** Corto: la guía es un adorno y la lista tiene que salir aunque no conteste. Un fallo se cachea igual. */
+/** Corto: la guía es un adorno y la lista tiene que salir aunque no conteste. */
 const EPG_TIMEOUT_MS = 5000;
+/** Las que no son nuestras, menos aún: en frío, toda la portada las espera. */
+const EPG_TIMEOUT_AJENA_MS = 2500;
 
-/** Interpretar un XMLTV de miles de canales cuesta, y cambia cada pocos minutos. */
-const cachedEpg = new Map<string, { guide: EpgGuide | null; expiresAt: number }>();
+/** Ya interpretadas. Cambian una vez al día y traen más de un día de programas: la de hace horas sirve. */
+const copias = crearCopias<EpgGuide>({ frescaMs: 10 * 60_000, utilMs: 12 * 60 * 60_000, reintentoMs: 2 * 60_000 });
 
-/** `deLaLista`: la eligió quien controla la lista, no quien despliega; solo esa se comprueba. */
-export async function fetchEpg(url: string, deLaLista = false): Promise<EpgGuide | null> {
-  const guardada = cachedEpg.get(url);
-  if (guardada && guardada.expiresAt > Date.now()) return guardada.guide;
-
-  const guide = await downloadAndParseEpg(url, deLaLista);
-  cachedEpg.set(url, { guide, expiresAt: Date.now() + EPG_CACHE_MS });
-  return guide;
-}
-
-/** Una guía a descargar y cuánto fiarse de quien la eligió (ver `fetchEpg`). */
 export interface FuenteDeGuia {
   url: string;
+  /** La eligió quien controla la lista, no quien despliega: su dirección se comprueba. */
   deLaLista: boolean;
+  /** Solo se pide si no hay ninguna de las nuestras. */
+  respaldo?: true;
 }
 
 /** Varias guías a la vez; la que falle no tumba a las demás. */
 export async function fetchGuias(fuentes: readonly FuenteDeGuia[]): Promise<EpgGuide | null> {
-  const guias = await Promise.all(fuentes.map((f) => fetchEpg(f.url, f.deLaLista)));
-  return combinarGuias(guias.filter((g): g is EpgGuide => g !== null));
+  const pedir = (unas: readonly FuenteDeGuia[]) =>
+    Promise.all(unas.map((fuente) => copias(fuente.url, () => downloadAndParseEpg(fuente))));
+
+  const principales = fuentes.filter((fuente) => !fuente.respaldo);
+  const guias = await pedir(principales);
+  const hayNuestra = principales.some((fuente, i) => !fuente.deLaLista && guias[i]);
+  if (!hayNuestra) guias.push(...(await pedir(fuentes.filter((fuente) => fuente.respaldo))));
+  return mezclaDe(guias.filter((guia): guia is EpgGuide => guia !== null));
+}
+
+/** Las mismas guías dan el mismo objeto: por él se sabe si algo cambió, y no se mezclan en cada petición. */
+let ultimaMezcla: { de: readonly EpgGuide[]; junta: EpgGuide | null } | null = null;
+
+function mezclaDe(guias: readonly EpgGuide[]): EpgGuide | null {
+  // Una sola es ella misma, y no debe echar a la mezcla: se piden las dos cosas en cada visita.
+  if (guias.length < 2) return guias[0] ?? null;
+  const de = ultimaMezcla?.de ?? [];
+  if (!ultimaMezcla || de.length !== guias.length || !de.every((guia, i) => guia === guias[i])) {
+    ultimaMezcla = { de: guias, junta: combinarGuias(guias) };
+  }
+  return ultimaMezcla.junta;
 }
 
 /** Sin mezclar canales: con el mismo id manda la primera, o los programas se solaparían. */
@@ -109,7 +120,7 @@ function hostInterno(hostname: string): boolean {
   );
 }
 
-async function downloadAndParseEpg(url: string, deLaLista: boolean): Promise<EpgGuide | null> {
+async function downloadAndParseEpg({ url, deLaLista, respaldo }: FuenteDeGuia): Promise<EpgGuide | null> {
   /** Solo `https:`: aquí el `url-tvg` de una lista ajena decide a dónde sale el servidor. */
   let destino: URL;
   try {
@@ -132,10 +143,11 @@ async function downloadAndParseEpg(url: string, deLaLista: boolean): Promise<Epg
     return null;
   }
 
+  const espera = deLaLista || respaldo ? EPG_TIMEOUT_AJENA_MS : EPG_TIMEOUT_MS;
   try {
     const res = await fetch(url, {
       cache: "no-store",
-      signal: AbortSignal.timeout(EPG_TIMEOUT_MS),
+      signal: AbortSignal.timeout(espera),
     });
     if (!res.ok) {
       console.error(`❌ La guía EPG respondió HTTP ${res.status} — ${paraRegistro(url)}`);
@@ -165,7 +177,7 @@ async function downloadAndParseEpg(url: string, deLaLista: boolean): Promise<Epg
   } catch (error) {
     const reason =
       error instanceof Error && error.name === "TimeoutError"
-        ? `no respondió en ${EPG_TIMEOUT_MS / 1000}s (¿servidor dormido?)`
+        ? `no respondió en ${espera / 1000}s (¿servidor dormido?)`
         : String(error);
     console.error(`❌ Guía EPG descartada: ${reason} — ${paraRegistro(url)}`);
     return null;
@@ -183,18 +195,27 @@ function decodeXmlEntities(value: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&apos;|&#39;/g, "'")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_m, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex) => caracter(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_m, dec) => caracter(parseInt(dec, 10)))
     .replace(/&amp;/g, "&")
     .trim();
 }
 
+/** Un código imposible (`&#x110000;`) no es nada: `fromCodePoint` lanza y se perdía la guía entera. */
+function caracter(codigo: number): string {
+  return codigo > 0 && codigo <= 0x10ffff ? String.fromCodePoint(codigo) : "";
+}
+
+/** Hasta el último cierre: sin esto, cada apertura sin cerrar recorría el resto del archivo. */
+function hastaElUltimo(texto: string, cierre: string): string {
+  return texto.slice(0, texto.lastIndexOf(cierre) + cierre.length);
+}
+
 function extractTitle(inner: string): string {
-  const match = inner.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+  const match = hastaElUltimo(inner, "</title>").match(/<title[^>]*>([\s\S]*?)<\/title>/);
   return match ? decodeXmlEntities(match[1]) : "";
 }
 
-// Formato XMLTV: YYYYMMDDHHmmss seguido de un offset opcional (+HHMM/-HHMM).
 /** `20260821183000 -0600` a milisegundos; sin desfase, UTC, como el resto de lectores XMLTV. */
 function parseXmltvTime(value: string): number | null {
   const match = value.trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{4})?$/);
@@ -213,13 +234,13 @@ function desfaseEnMs(tz: string | undefined): number {
   return signo * minutos * 60_000;
 }
 
-/** Con regex y no con un parser XML: son decenas de MB y un DOM no cabe en la memoria de una tele. */
+/** Con regex y no con un parser XML: un árbol de decenas de MB ahogaría la función. */
 export function parseXmltv(xml: string): EpgGuide {
-  const { idPorNombre, idPorPais } = indexarCanales(xml);
+  const { idPorNombre, idPorPais } = indexarCanales(hastaElUltimo(xml, "</channel>"));
   return {
     idByName: idPorNombre,
     idPorPais,
-    programmesByChannel: indexarProgramas(xml),
+    programmesByChannel: indexarProgramas(hastaElUltimo(xml, "</programme>")),
   };
 }
 
@@ -254,7 +275,8 @@ function indexarCanales(xml: string): { idPorNombre: Map<string, string>; idPorP
     const nombreRe = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g;
     let nombre: RegExpExecArray | null;
     const nombres = [id];
-    while ((nombre = nombreRe.exec(interior))) {
+    const conNombres = hastaElUltimo(interior, "</display-name>");
+    while ((nombre = nombreRe.exec(conNombres))) {
       const texto = decodeXmlEntities(nombre[1]);
       nombres.push(texto);
       const clave = normalizeChannelName(texto);

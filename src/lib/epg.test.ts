@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { combinarGuias, getEpgEntry, nombresLimpios, parseXmltv } from "./epg";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { combinarGuias, fetchGuias, getEpgEntry, nombresLimpios, parseXmltv } from "./epg";
 
 /** Una guía mínima pero realista, con las rarezas que traen las de verdad. */
 const GUIA = `<?xml version="1.0" encoding="UTF-8"?>
@@ -66,6 +66,22 @@ describe("parseXmltv", () => {
     expect(conDesfase.start).toBe(Date.UTC(2026, 7, 22, 0, 0, 0));
     // Sin desfase, 18:00 son las 18:00 UTC del mismo día.
     expect(sinDesfase.start).toBe(Date.UTC(2026, 7, 21, 18, 0, 0));
+  });
+});
+
+describe("parseXmltv con guías rotas", () => {
+  it("una entidad imposible no tumba la guía entera", () => {
+    const rota = parseXmltv(`<tv><channel id="a"><display-name>A &#x110000;&#0;</display-name></channel>
+      <programme channel="a" start="20260821180000" stop="20260821190000"><title>Cine &#99999999; de &#x41;yer</title></programme></tv>`);
+    expect(rota.programmesByChannel.get("a")?.[0].title).toBe("Cine  de Ayer");
+  });
+
+  it("miles de aperturas sin cerrar no la dejan pensando", () => {
+    const suelto = '<programme channel="a" start="20260821180000" stop="20260821190000"><title>'.repeat(20_000);
+    const antes = performance.now();
+    const guia = parseXmltv(`${suelto}Uno</title></programme>${suelto}${"<channel>".repeat(100_000)}`);
+    expect(performance.now() - antes).toBeLessThan(1000);
+    expect(guia.programmesByChannel.get("a")).toHaveLength(1);
   });
 });
 
@@ -145,5 +161,44 @@ describe("guías por país", () => {
     const otra = parseXmltv(`<tv><channel id="Canal3.gt"><display-name>Canal 3</display-name></channel>
       <programme channel="Canal3.gt" start="20260821180000 -0600" stop="20260821190000 -0600"><title>Otro</title></programme></tv>`);
     expect(getEpgEntry(combinarGuias([guia, otra])!, "Canal3.gt", "", DURANTE_NOTICIERO)?.current?.title).toBe("Noticiero");
+  });
+});
+
+describe("fetchGuias", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const xml = (canal: string) => `<tv><channel id="${canal}"><display-name>${canal}</display-name></channel>
+    <programme channel="${canal}" start="20260821180000" stop="20260821190000"><title>De ${canal}</title></programme></tv>`;
+  /** Lo que contesta cada dirección; las demás, un 404. */
+  function red(respuestas: Record<string, string>) {
+    const salida = vi.fn(async (url: string) =>
+      respuestas[url] ? new Response(respuestas[url]) : new Response("", { status: 404 }),
+    );
+    vi.stubGlobal("fetch", salida);
+    return () => salida.mock.calls.map(([url]) => url);
+  }
+  const nuestra = (url: string) => ({ url, deLaLista: false });
+  const respaldo = (url: string) => ({ url, deLaLista: false, respaldo: true as const });
+
+  it("el respaldo solo se pide si la nuestra no contesta", async () => {
+    const pedidas = red({ "https://a.example/1": xml("uno"), "https://a.example/r1": xml("dos") });
+    const guia = await fetchGuias([nuestra("https://a.example/1"), respaldo("https://a.example/r1")]);
+    expect(guia?.programmesByChannel.has("uno")).toBe(true);
+    expect(pedidas()).toEqual(["https://a.example/1"]);
+
+    const sinNuestra = await fetchGuias([
+      nuestra("https://a.example/caida"),
+      { url: "https://a.example/1", deLaLista: true },
+      respaldo("https://a.example/r1"),
+    ]);
+    expect([...sinNuestra!.programmesByChannel.keys()]).toEqual(["uno", "dos"]);
+  });
+
+  it("da el mismo objeto mientras nada cambie, también si entremedias se pide solo la nuestra", async () => {
+    red({ "https://b.example/1": xml("uno"), "https://b.example/2": xml("dos") });
+    const fuentes = [nuestra("https://b.example/1"), { url: "https://b.example/2", deLaLista: true }];
+    const primera = await fetchGuias(fuentes);
+    await fetchGuias(fuentes.slice(0, 1));
+    expect(await fetchGuias(fuentes)).toBe(primera);
   });
 });

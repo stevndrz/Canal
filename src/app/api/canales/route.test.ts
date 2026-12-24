@@ -17,6 +17,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -24,13 +25,13 @@ afterEach(() => {
 
 it("conserva la lista y su ETag si la actualización viene sin canales", async () => {
   vi.stubEnv("M3U_URL", "https://tv.test/uno");
-  const reloj = vi.spyOn(performance, "now").mockReturnValue(0);
+  vi.useFakeTimers({ toFake: ["Date"], now: 0 });
   descargar.mockResolvedValueOnce(new Response(lista)).mockResolvedValueOnce(new Response(vacia));
   const inicial = await pedir();
   expect(inicial.status).toBe(200);
   const etag = inicial.headers.get("etag");
   expect(etag).toBeTruthy();
-  reloj.mockReturnValue(6 * 60_000);
+  vi.setSystemTime(6 * 60_000);
   expect((await pedir(etag!)).status).toBe(304);
   expect(descargar).toHaveBeenCalledTimes(2);
 });

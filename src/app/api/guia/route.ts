@@ -1,7 +1,6 @@
-import { fetchGuias, programasEnFranja } from "@/lib/epg";
-import { fuentesDeGuia } from "@/lib/fuentes-guia";
-import { serverConfig } from "@/lib/config.server";
-import { loadM3uPlaylist } from "@/lib/m3u";
+import { programasEnFranja } from "@/lib/epg";
+import { listaConGuia } from "@/lib/lista-canales";
+import type { ParsedChannel } from "@/lib/m3u";
 import { normalizeChannelName } from "@/lib/text";
 import { excedeLimite, identificarCliente, respuestaLimite } from "@/lib/limite-peticiones";
 
@@ -24,6 +23,26 @@ const MAX_LARGO_NOMBRE = 120;
 
 /** Un programa, en tuplas: inicio, fin, título. */
 type ProgramaTupla = [number, number, string];
+
+/**
+ * El cliente solo manda nombres: se resuelve el `tvg-id` para emparejar exacto en vez de caer
+ * siempre al respaldo por nombre. Una vez por lista: son miles de nombres que normalizar.
+ */
+const tvgIdsPorLista = new WeakMap<ParsedChannel[], Map<string, string>>();
+
+function tvgIdsDe(channels: ParsedChannel[]): Map<string, string> {
+  let porNombre = tvgIdsPorLista.get(channels);
+  if (!porNombre) {
+    porNombre = new Map();
+    for (const canal of channels) {
+      if (!canal.tvgId) continue;
+      const clave = normalizeChannelName(canal.name);
+      if (!porNombre.has(clave)) porNombre.set(clave, canal.tvgId);
+    }
+    tvgIdsPorLista.set(channels, porNombre);
+  }
+  return porNombre;
+}
 
 export async function GET(request: Request) {
   // Mismo freno que el resto de las rutas: aquí se recorre la guía y se cruza
@@ -60,27 +79,18 @@ export async function GET(request: Request) {
   const hasta = desde + horas * 60 * 60 * 1000;
 
   try {
-    // Las mismas fuentes que `lista-canales.ts`. Ver `fuentes-guia.ts`.
-    const { channels, epgUrl: epgDeLaLista } = await loadM3uPlaylist();
-    const guia = await fetchGuias(fuentesDeGuia(serverConfig().epgUrl, epgDeLaLista));
+    const { channels, guia } = await listaConGuia();
 
     if (!guia) {
       // Sin guía no es un error: forma correcta y vacía para que la parrilla salga de huecos.
+      // Un minuto y sin alargarlo: puede ser que justo ahora no contestara.
       return Response.json(
         { programas: nombres.map(() => [] as ProgramaTupla[]), hayGuia: false },
-        { headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600" } },
+        { headers: { "Cache-Control": "public, s-maxage=60" } },
       );
     }
 
-    // El cliente solo manda nombres: se resuelve el `tvg-id` para que `findProgrammes`
-    // empareje exacto en vez de caer siempre al respaldo por nombre.
-    const tvgIdPorNombre = new Map<string, string>();
-    for (const canal of channels) {
-      if (!canal.tvgId) continue;
-      const clave = normalizeChannelName(canal.name);
-      if (!tvgIdPorNombre.has(clave)) tvgIdPorNombre.set(clave, canal.tvgId);
-    }
-
+    const tvgIdPorNombre = tvgIdsDe(channels);
     const programas: ProgramaTupla[][] = nombres.map((nombre) => {
       const tvgId = tvgIdPorNombre.get(normalizeChannelName(nombre)) ?? "";
       return programasEnFranja(guia, tvgId, nombre, desde, hasta).map(

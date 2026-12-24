@@ -8,6 +8,7 @@ import type { Channel } from "./types";
 import { serverConfig } from "@/lib/config.server";
 import { paraRegistro } from "./url-segura";
 import { fuenteOficial } from "./fuentes-oficiales";
+import { crearCopias } from "./copia-en-memoria";
 
 /** Lo que produce el parseo, sin `id` ni EPG (la guía es otra fuente y puede fallar sola). */
 /**
@@ -54,8 +55,11 @@ const ESQUEMA_REPRODUCIBLE = /^https?:\/\//i;
 /** Sin tope, un origen que no responde cuelga la función y la página no se pinta. */
 const M3U_TIMEOUT_MS = 8000;
 
-/** Cuánto se reutiliza la lista ya interpretada antes de volver a descargarla. */
-const PLAYLIST_CACHE_MS = 5 * 60 * 1000;
+/**
+ * Cinco minutos sin volver a pedirla, y hasta una hora sirviéndola mientras se renueva, como el
+ * borde. Tras un fallo se insiste en la visita siguiente: sin lista no hay tele.
+ */
+const copias = crearCopias<M3uPlaylist>({ frescaMs: 5 * 60_000, utilMs: 60 * 60_000, reintentoMs: 0 });
 
 /** El tiempo solo no protege: un cuerpo enorme agota la memoria antes. La de por defecto son 1,6 MB. */
 const MAX_M3U_BYTES = 20 * 1024 * 1024;
@@ -64,23 +68,10 @@ export function getM3uSourceUrl(): string {
   return serverConfig().m3uUrl;
 }
 
-/**
- * Next corta los `fetch` pendientes al terminar el prerender: no es un fallo y no se registra.
- * Se compara el `digest` como texto para no depender de una ruta interna de Next.
- */
-function esRechazoDePrerenderCompletado(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "digest" in error &&
-    (error as { digest?: unknown }).digest === "HANGING_PROMISE_REJECTION"
-  );
-}
-
 async function fetchM3uText(): Promise<string | null> {
   const source = getM3uSourceUrl();
   try {
-    // `no-store`: la caché de Next descarta respuestas de más de 2 MB; la guarda `loadM3uPlaylist()`.
+    // `no-store`: la caché de Next descarta respuestas de más de 2 MB; la guarda `copias`.
     const response = await fetch(source, {
       cache: "no-store",
       signal: AbortSignal.timeout(M3U_TIMEOUT_MS),
@@ -106,7 +97,6 @@ async function fetchM3uText(): Promise<string | null> {
     }
     console.error(`❌ La lista M3U respondió HTTP ${response.status} — ${paraRegistro(source)}`);
   } catch (error) {
-    if (esRechazoDePrerenderCompletado(error)) return null;
     const reason =
       error instanceof Error && error.name === "TimeoutError"
         ? `no respondió en ${M3U_TIMEOUT_MS / 1000}s`
@@ -275,35 +265,19 @@ export function parseM3uChannels(m3uText: string): ParsedChannel[] {
   return sortChannels(enOrden);
 }
 
-/**
- * Caché en memoria por tiempo, no por contenido (comparar exigía descargarla). Reloj monótono:
- * Next marca `Date.now()` como inestable al prerenderizar.
- */
-let cachedPlaylist: { source: string; playlist: M3uPlaylist; expiresAt: number } | null = null;
-
+/** La misma lista (el mismo array) mientras dure la copia: de esa identidad cuelgan otras cuentas. */
 export async function loadM3uPlaylist(): Promise<M3uPlaylist> {
-  const source = getM3uSourceUrl();
-  const fresh = cachedPlaylist?.source === source && cachedPlaylist.expiresAt > performance.now();
-  if (fresh && cachedPlaylist) return cachedPlaylist.playlist;
+  return (await copias(getM3uSourceUrl(), descargarLista)) ?? { channels: [], epgUrl: null };
+}
 
+async function descargarLista(): Promise<M3uPlaylist | null> {
   const m3uText = await fetchM3uText();
-
+  if (!m3uText) return null;
+  const channels = parseM3uChannels(m3uText);
   // Un HTTP 200 puede traer solo la cabecera o señales que el navegador no reproduce.
-  const channels = m3uText ? parseM3uChannels(m3uText) : [];
-  if (!m3uText || channels.length === 0) {
-    // Antes que dejar la guía vacía, se sirve la última lista buena aunque
-    // haya caducado: que GitHub tenga un mal momento no debe apagar la TV.
-    if (cachedPlaylist?.source === source) {
-      console.warn("⚠️ Fallo al refrescar la lista M3U; se sirve la última copia buena.");
-      return cachedPlaylist.playlist;
-    }
-    return { channels: [], epgUrl: null };
+  if (channels.length === 0) {
+    console.error(`❌ La lista M3U llegó sin canales — ${paraRegistro(getM3uSourceUrl())}`);
+    return null;
   }
-
-  const playlist: M3uPlaylist = {
-    channels,
-    epgUrl: extractEpgUrl(m3uText),
-  };
-  cachedPlaylist = { source, playlist, expiresAt: performance.now() + PLAYLIST_CACHE_MS };
-  return playlist;
+  return { channels, epgUrl: extractEpgUrl(m3uText) };
 }
