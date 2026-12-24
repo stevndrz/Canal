@@ -161,7 +161,8 @@ export const NativePlayer = memo(function NativePlayer({
   /** Vista previa del tiempo al pasar por la barra, y si se está arrastrando. */
   const [scrubPreview, setScrubPreview] = useState<number | null>(null);
   const [seeking, setSeeking] = useState(false);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Cuándo fue el último gesto. En una ref: mover el ratón no puede repintar el reproductor. */
+  const ultimoGesto = useRef(0);
   /** Con el dedo, tocar el vídeo enseña o esconde la barra y no pausa (en la sala pausaba a todos). */
   const toqueRef = useRef<{ tactil: boolean; barraVisible: boolean }>({ tactil: false, barraVisible: true });
   const progressRef = useRef<HTMLDivElement | null>(null);
@@ -477,22 +478,29 @@ export const NativePlayer = memo(function NativePlayer({
 
   /* ── Lógica del chrome tipo Apple TV ─────────────────────────────────── */
 
-  /** Enseña la barra y programa su escondite; en pausa o con menú no se esconde. */
+  /** Enseña la barra, que se esconde sola a los `OCULTAR_CONTROLES_MS` del último gesto. */
   const wake = useCallback(() => {
+    ultimoGesto.current = Date.now();
     setShowControls(true);
-    if (hideTimer.current) clearTimeout(hideTimer.current);
-    hideTimer.current = null;
   }, []);
 
+  /** En pausa, con un menú, arrastrando o con un error, la barra se queda (y sale si estaba escondida). */
+  const barraFija = !isPlaying || openMenu !== null || seeking || hasError;
+  const barraVisible = showControls || barraFija;
+
+  /** Cuenta desde el último gesto y no desde el segundo por el que va: así no se escondía nunca. */
   useEffect(() => {
-    if (!showControls) return;
-    if (!isPlaying || openMenu !== null || hasError) return;
-    hideTimer.current = setTimeout(() => setShowControls(false), OCULTAR_CONTROLES_MS);
-    return () => {
-      if (hideTimer.current) clearTimeout(hideTimer.current);
-      hideTimer.current = null;
+    if (!showControls || barraFija) return;
+    ultimoGesto.current = Date.now();
+    let reloj = 0;
+    const revisar = () => {
+      const falta = ultimoGesto.current + OCULTAR_CONTROLES_MS - Date.now();
+      if (falta > 0) reloj = window.setTimeout(revisar, falta);
+      else setShowControls(false);
     };
-  }, [showControls, isPlaying, openMenu, hasError, currentTime]);
+    revisar();
+    return () => window.clearTimeout(reloj);
+  }, [showControls, barraFija]);
 
   // Al cambiar de enlace se vuelve a enseñar todo y se cierra cualquier menú.
   useEffect(() => {
@@ -732,7 +740,7 @@ export const NativePlayer = memo(function NativePlayer({
       className={`atv group relative w-full overflow-hidden bg-black select-none ${
         inmersivo ? "atv-inmersivo h-full" : "aspect-video rounded-2xl"
       } ${
-        showControls ? "atv-activo" : "atv-oculto"
+        barraVisible ? "atv-activo" : "atv-oculto"
       }`}
     >
       <video
@@ -742,7 +750,7 @@ export const NativePlayer = memo(function NativePlayer({
         poster={poster}
         muted={isMuted}
         onPointerDown={(evento) => {
-          toqueRef.current = { tactil: evento.pointerType === "touch", barraVisible: showControls };
+          toqueRef.current = { tactil: evento.pointerType === "touch", barraVisible };
         }}
         onClick={() => {
           if (toqueRef.current.tactil) {
@@ -775,9 +783,14 @@ export const NativePlayer = memo(function NativePlayer({
       </video>
 
       {/* Subtítulos propios: capa DOM dentro de este contenedor, así
-          sobreviven al fullscreen del contenedor en cualquier televisor. */}
+          sobreviven al fullscreen del contenedor en cualquier televisor.
+          Con la barra a la vista suben, para no quedar debajo. */}
       {subtitleText && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-[22%] z-10 flex justify-center px-[5%]">
+        <div
+          className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center px-[5%] ${
+            barraVisible ? "bottom-[22%]" : "bottom-[8%]"
+          }`}
+        >
           <span className="atv-subtitulo">{subtitleText}</span>
         </div>
       )}
@@ -804,7 +817,7 @@ export const NativePlayer = memo(function NativePlayer({
 
       {/* Fallo al transmitir. Antes solo se escribía en la consola, así que
           desde fuera parecía que el botón simplemente no hacía nada. */}
-      {castError && showControls && (
+      {castError && barraVisible && (
         <div className="atv-alerta" role="status">
           <Cast aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
           <p className="flex-1">{castError}</p>
@@ -882,6 +895,7 @@ export const NativePlayer = memo(function NativePlayer({
               onPointerDown={alScrubDown}
               onPointerMove={alScrubMove}
               onPointerUp={alScrubUp}
+              onPointerCancel={alScrubUp}
               onPointerLeave={() => {
                 if (!seeking) setScrubPreview(null);
               }}
@@ -893,9 +907,12 @@ export const NativePlayer = memo(function NativePlayer({
                   evento.stopPropagation();
                   seekBy(SALTO_S);
                 } else if (evento.key === "Home") {
+                  // Sin esto, además de saltar movía la página entera.
+                  evento.preventDefault();
                   evento.stopPropagation();
                   seekTo(0);
                 } else if (evento.key === "End" && Number.isFinite(duration)) {
+                  evento.preventDefault();
                   evento.stopPropagation();
                   seekTo(duration);
                 }
