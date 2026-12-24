@@ -3,7 +3,7 @@
 import type { SubtitleTrack } from "@/lib/catalog/types";
 import { leerSubtitulos } from "./catalogo";
 
-/** Cuatro cifras: no es secreto (como mucho pausarían) y se escribe en un segundo con el mando. */
+/** Cuatro cifras: no es secreto (como mucho pausarían o cambiarían la película) y se escribe en un segundo con el mando. */
 export const LARGO_CODIGO = 4;
 
 export function crearCodigoSala(aleatorio: (n: number) => Uint8Array = bytesAleatorios): string {
@@ -88,6 +88,17 @@ export function quienDirige(pelicula: PeliculaDeSala | null, orden: readonly str
 }
 
 /**
+ * Quién contesta a un «hola»: quien dirige. Si es él quien pregunta —recargó, o se le cortó—,
+ * los que la tengan empezada: si no, volvía en 0:00 y con su pulso arrastraba a todos allí.
+ */
+export function contestaAlHola(
+  { yo, dirige, pregunta }: { yo: string; dirige: string | null; pregunta: string | undefined },
+  empezada: boolean,
+): boolean {
+  return pregunta === dirige ? empezada : dirige === yo;
+}
+
+/**
  * Mensajes de la sala (`estado`, `hola`, `video`, `empezar`, `aqui`). `estado` lleva el estado entero
  * por si se perdió el anterior. Sin hora de envío: el reloj de una tele se desvía.
  */
@@ -117,7 +128,7 @@ export function leerMensaje(dato: unknown): MensajeSala | null {
     const p = m.pelicula as Record<string, unknown> | undefined;
     if (!p || typeof p !== "object") return null;
     const version = p.version;
-    if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return null;
+    if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 1) return null;
     if (typeof p.por !== "string" || !p.por || p.por.length > 64) return null;
     const v = p.video as Record<string, unknown> | undefined;
     // Solo http(s): esta URL acaba en el `src` de un `<video>` de otro aparato.

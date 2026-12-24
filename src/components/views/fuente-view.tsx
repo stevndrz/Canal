@@ -609,9 +609,10 @@ export function FuenteView({ sinHueco }: { sinHueco?: boolean }) {
                 title={enPantalla.titulo}
                 poster={fondo ?? undefined}
                 inmersivo={escenarioVisible}
-                // En la sala solo retoma quien dirige: en los demás, su
-                // posición guardada provocaría un salto de ida y vuelta.
+                // En la sala lo apunta quien dirige, y nadie salta a lo suyo: por dónde
+                // van lo dice la sala, y si no hay nadie, el botón «Retomar».
                 claveProgreso={enSala && !juntos.dirijo ? undefined : claveDeFuente(claveVideo)}
+                retoma={!enSala}
                 alVideo={alVideo}
                 cabecera={
                   enSala && escenarioVisible ? (

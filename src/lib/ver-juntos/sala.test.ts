@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CANAL_DE_SALA,
   canalDeSala,
+  contestaAlHola,
   crearCodigoSala,
   leerMensaje,
   limpiarNombre,
@@ -74,6 +75,22 @@ describe("quién dirige", () => {
   });
 });
 
+describe("quién contesta a un «hola»", () => {
+  const dirige = "pc";
+  it("a quien llega le contesta solo quien dirige", () => {
+    expect(contestaAlHola({ yo: "pc", dirige, pregunta: "movil" }, false)).toBe(true);
+    expect(contestaAlHola({ yo: "tele", dirige, pregunta: "movil" }, true)).toBe(false);
+  });
+  it("a quien dirige y vuelve, los que la tengan empezada", () => {
+    expect(contestaAlHola({ yo: "movil", dirige, pregunta: "pc" }, true)).toBe(true);
+    expect(contestaAlHola({ yo: "movil", dirige, pregunta: "pc" }, false)).toBe(false);
+  });
+  it("sin saber quién pregunta, quien dirige", () => {
+    expect(contestaAlHola({ yo: "pc", dirige, pregunta: undefined }, true)).toBe(true);
+    expect(contestaAlHola({ yo: "movil", dirige, pregunta: undefined }, true)).toBe(false);
+  });
+});
+
 describe("mensajes de la sala", () => {
   it("acepta los tipos bien formados", () => {
     expect(leerMensaje({ tipo: "hola" })).toEqual({ tipo: "hola" });
@@ -88,6 +105,8 @@ describe("mensajes de la sala", () => {
     expect(leerMensaje({ tipo: "video", pelicula })).toEqual({ tipo: "video", pelicula });
     expect(leerMensaje({ tipo: "video", pelicula: { ...pelicula, version: 0 } })).toBeNull();
     expect(leerMensaje({ tipo: "video", pelicula: { ...pelicula, por: "" } })).toBeNull();
+    // Sumarle uno a esto da lo mismo: nadie más podría cambiar la película.
+    expect(leerMensaje({ tipo: "video", pelicula: { ...pelicula, version: 1e308 } })).toBeNull();
   });
 
   it("ignora lo mal formado", () => {

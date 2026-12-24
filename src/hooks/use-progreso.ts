@@ -38,31 +38,38 @@ function escribirProgreso(memoria: MemoriaProgreso): void {
   }
 }
 
-/** Sin estado de React: sería un render cada cinco segundos encima del `<video>`. Sin clave, no hace nada. */
-export function useSeguirViendo(clave: string | undefined) {
+/**
+ * Sin estado de React: sería un render cada cinco segundos encima del `<video>`. Sin clave, no hace nada.
+ * `retoma` a `false` guarda por dónde va pero no salta ahí al cargar.
+ */
+export function useSeguirViendo(clave: string | undefined, retoma = true) {
   const ultimaEscrituraRef = useRef(0);
+  /** Por referencia: en una sala la clave cambia con quien dirige, y como dependencia recargaba el vídeo desde cero. */
+  const actualRef = useRef({ clave, retoma });
+  useEffect(() => {
+    actualRef.current = { clave, retoma };
+  });
 
   /** Función y no valor: se lee en `loadedmetadata`, cuando el `<video>` ya acepta `currentTime`. */
   const posicionParaRetomar = useCallback((): number | undefined => {
-    if (!clave || typeof window === "undefined") return undefined;
-    return posicionGuardada(leerProgreso(), clave);
-  }, [clave]);
+    const { clave, retoma } = actualRef.current;
+    return clave && retoma ? posicionGuardada(leerProgreso(), clave) : undefined;
+  }, []);
 
   /** `forzar` al pausar, terminar y salir: esperar al reloj perdería justo esa posición. */
-  const apuntar = useCallback(
-    (posicion: number, duracion: number, forzar = false) => {
-      if (!clave || !Number.isFinite(posicion) || !Number.isFinite(duracion)) return;
+  const apuntar = useCallback((posicion: number, duracion: number, forzar = false) => {
+    const { clave } = actualRef.current;
+    // Un vídeo sin empezar no dice nada: apuntar su segundo 0 borraría el «iba por 47:10» de ayer.
+    if (!clave || !(posicion >= 1) || !Number.isFinite(duracion)) return;
 
-      const ahora = Date.now();
-      if (!forzar && ahora - ultimaEscrituraRef.current < CADA_MS) return;
-      ultimaEscrituraRef.current = ahora;
+    const ahora = Date.now();
+    if (!forzar && ahora - ultimaEscrituraRef.current < CADA_MS) return;
+    ultimaEscrituraRef.current = ahora;
 
-      const marca: Marca = { posicion, duracion, visto: ahora };
-      const siguiente = marcar(leerProgreso(), clave, marca);
-      escribirProgreso(siguiente);
-    },
-    [clave],
-  );
+    const marca: Marca = { posicion, duracion, visto: ahora };
+    const siguiente = marcar(leerProgreso(), clave, marca);
+    escribirProgreso(siguiente);
+  }, []);
 
   return { posicionParaRetomar, apuntar };
 }

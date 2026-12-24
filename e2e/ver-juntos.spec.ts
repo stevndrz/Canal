@@ -175,6 +175,70 @@ test.describe("Ver juntos", () => {
     await iphone.contexto.close();
   });
 
+  test("A quien dirige se le corta: la otra sigue por donde iba, y él vuelve a donde va ella", async ({ browser }) => {
+    const pc = await abrir(browser, pusher, "pc");
+    const movil = await abrir(browser, pusher, "iphone");
+    const codigo = await crearSala(pc.page, "Steven");
+    await entrarEnSala(movil.page, "Majo", codigo);
+    await pc.page.getByRole("button", { name: "Empezar", exact: true }).click();
+    await esperarReproduciendo(movil.page);
+    await pc.page.evaluate(() => {
+      document.querySelector("video")!.currentTime = 60;
+    });
+    await expect.poll(async () => Math.abs(((await video(movil.page))?.tiempo ?? 0) - 60)).toBeLessThan(1.5);
+
+    // El PC eligió la película: dirige él. Se le va la luz, sin despedirse.
+    await pusher.cortar(pc.contexto);
+    await pc.page.close();
+    await expect(movil.page.getByLabel("Quién está en la sala")).toContainText("Fuera un momento");
+    await movil.page.waitForTimeout(1000);
+    const sola = (await video(movil.page))!;
+    expect(sola.pausado).toBe(false);
+    expect(sola.tiempo).toBeGreaterThan(60);
+
+    // Vuelve con la página recién abierta: se pone donde va ella, y no la devuelve a 0:00.
+    const pc2 = await pc.contexto.newPage();
+    await pc2.goto("/?vista=fuente");
+    await expect.poll(async () => (await video(pc2))?.tiempo ?? 0, { timeout: 15_000 }).toBeGreaterThan(60);
+    await pc2.waitForTimeout(6000); // un pulso de quien dirige
+    const [a, b] = await Promise.all([video(pc2), video(movil.page)]);
+    expect([a!.pausado, b!.pausado]).toEqual([false, false]);
+    expect(Math.abs(a!.tiempo - b!.tiempo)).toBeLessThan(1.5);
+
+    // Y si se va del todo, a ella se le pausa, pero en su minuto.
+    await pc2.getByRole("button", { name: "Salir de la sala" }).click();
+    await expect.poll(async () => (await video(movil.page))?.pausado).toBe(true);
+    await movil.page.waitForTimeout(500);
+    expect((await video(movil.page))!.tiempo).toBeGreaterThan(60);
+
+    await pc.contexto.close();
+    await movil.contexto.close();
+  });
+
+  test("Asomarse a la sala sin empezar no borra por dónde iba este aparato", async ({ browser }) => {
+    const { page, contexto } = await abrir(browser, pusher, "pc");
+    await crearSala(page, "Steven");
+    await expect.poll(async () => (await video(page))?.listo ?? 0).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      document.querySelector("video")!.currentTime = 70;
+    });
+    const iba = () =>
+      page.evaluate(() => {
+        const guardado = JSON.parse(localStorage.getItem("canalcasa:progreso") ?? "{}") as Record<string, { posicion: number }>;
+        return Object.values(guardado).map((marca) => Math.round(marca.posicion));
+      });
+    await expect.poll(iba).toEqual([70]);
+
+    // En la sala no salta solo a ese minuto: lo ofrece.
+    await page.reload();
+    await expect(page.getByRole("button", { name: /^Retomar en 1:(09|10)$/ })).toBeVisible();
+    expect((await video(page))!.tiempo).toBe(0);
+    await page.getByRole("button", { name: "Inicio", exact: true }).click();
+    await expect(page.locator(".cine-codigo")).toHaveCount(0);
+    expect(await iba()).toEqual([70]);
+    await contexto.close();
+  });
+
   test("La invitada manda igual: pausa, salta y reanuda con los botones del reproductor, desde el teléfono", async ({ browser }) => {
     const pc = await abrir(browser, pusher, "pc");
     const invitada = await abrir(browser, pusher, "iphone");

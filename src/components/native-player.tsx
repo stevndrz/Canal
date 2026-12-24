@@ -86,6 +86,7 @@ export const NativePlayer = memo(function NativePlayer({
   streams,
   title,
   claveProgreso,
+  retoma = true,
   alVideo,
   superpuesto,
   inmersivo = false,
@@ -96,6 +97,8 @@ export const NativePlayer = memo(function NativePlayer({
   title: string;
   /** Clave para recordar por dónde iba; sin ella no se sigue. Ver `lib/progreso.ts`. */
   claveProgreso?: string;
+  /** `false`: guarda por dónde va, pero al cargar no salta ahí. */
+  retoma?: boolean;
   /** Entrega el `<video>` a quien lo necesite (la sala de «Ver juntos»), y `null` al desmontar. */
   alVideo?: (video: HTMLVideoElement | null) => void;
   /** Aviso dentro del reproductor, para que se vea también a pantalla completa. */
@@ -193,7 +196,7 @@ export const NativePlayer = memo(function NativePlayer({
   /**
    * Por dónde iba, si se sabe. Escribe directo, sin estado: ver el hook.
    */
-  const { posicionParaRetomar, apuntar } = useSeguirViendo(claveProgreso);
+  const { posicionParaRetomar, apuntar } = useSeguirViendo(claveProgreso, retoma);
 
   const retry = useCallback(() => setRetryCount((count) => count + 1), []);
 

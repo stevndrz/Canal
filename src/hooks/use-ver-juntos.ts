@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { publicConfig } from "@/lib/config";
 import {
   canalDeSala,
+  contestaAlHola,
   leerMensaje,
   esMasNueva,
   estadoDe,
@@ -29,6 +30,8 @@ const TOLERANCIA_S = 1.5;
 const REHACER_TRAS_MS = 5000;
 /** Cada cuánto cuenta quien dirige por dónde va. */
 const PULSO_MS = 5000;
+/** Lo que calla el pulso de quien vuelve a una sala con gente: primero oye por dónde van. */
+const OIR_PRIMERO_MS = 3000;
 /** Segundos de la cuenta atrás de «Empezar». */
 export const CUENTA_S = 3;
 /** Lo que dura en pantalla «Steven pausó». */
@@ -60,6 +63,11 @@ export interface OpcionesSala {
   codigo: string;
 }
 
+/** En marcha, o parada pasado el principio. */
+function empezada(v: HTMLVideoElement | null): boolean {
+  return Boolean(v && (!v.paused || v.currentTime >= 1));
+}
+
 export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
   const configurada = Boolean(publicConfig.pusherKey);
   const yo = perfil?.id ?? "";
@@ -88,8 +96,9 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
   const elementoRef = useRef<HTMLVideoElement | null>(null);
   /** Lo último que la sala le pidió al vídeo local: sus eventos son eco. */
   const esperadoRef = useRef<Esperado | null>(null);
-  /** Un estado que llegó antes de que el vídeo supiera su duración. */
-  const pendienteRef = useRef<{ tiempo: number; pausado: boolean } | null>(null);
+  /** Un estado que llegó antes de que el vídeo supiera su duración, y cuándo. */
+  const pendienteRef = useRef<Esperado | null>(null);
+  const callarHastaRef = useRef(0);
   const sincronizadoRef = useRef(false);
   const necesitaToqueRef = useRef(false);
   /** Cuándo mandó este aparato algo suyo por última vez (play, pausa o salto de la persona). Ver `pulsoVigente`. */
@@ -204,7 +213,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
        * Hasta entonces no cuenta como sincronizado (su play mandaría a todos al segundo 0).
        */
       if (v.readyState < 1) {
-        pendienteRef.current = { tiempo, pausado };
+        pendienteRef.current = { tiempo, pausado, desde: Date.now() };
         if (!pausado && v.paused) arrancar(v, tiempo);
         return;
       }
@@ -338,10 +347,9 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
       if (mensaje.tipo === "hola") {
         contarAqui();
         if (peliculaRef.current) enviar({ tipo: "video", pelicula: peliculaRef.current });
-        if (dirijoRef.current) {
-          const actual = estadoActual();
-          if (actual) enviar(actual);
-        }
+        const dirige = quienDirige(peliculaRef.current, ordenRef.current);
+        const actual = estadoActual();
+        if (actual && contestaAlHola({ yo: perfil.id, dirige, pregunta: de }, empezada(elementoRef.current))) enviar(actual);
         return;
       }
       if (mensaje.tipo === "video") {
@@ -418,6 +426,7 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
         setFueron((fuera) => fuera.filter((m) => ordenRef.current.indexOf(m.id) < 0));
         if (peliculaRef.current) enviar({ tipo: "video", pelicula: peliculaRef.current });
         if (ordenRef.current[0] === perfil.id) sincronizadoRef.current = true;
+        else callarHastaRef.current = Date.now() + OIR_PRIMERO_MS;
       },
       mensaje: recibir,
       error: (motivo) => {
@@ -507,7 +516,10 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
     // Lo aparcado por llegar antes que los metadatos (ver `aplicar`).
     const alMetadatos = () => {
       const pendiente = pendienteRef.current;
-      if (pendiente) aplicar(pendiente.tiempo, pendiente.pausado);
+      if (!pendiente) return;
+      // Con lo que la película avanzó en los demás mientras aquí cargaba.
+      const cargando = pendiente.pausado ? 0 : (Date.now() - pendiente.desde) / 1000;
+      aplicar(pendiente.tiempo + cargando, pendiente.pausado);
     };
     if (arrancarAlLlegarRef.current) {
       arrancarAlLlegarRef.current = false;
@@ -540,6 +552,8 @@ export function useVerJuntos({ perfil, codigo }: OpcionesSala) {
   useEffect(() => {
     if (estado !== "conectada" || !dirijo) return;
     const id = window.setInterval(() => {
+      // Sin empezar no hay nada que corregir, y a quien ya la esté viendo lo devolvería a 0:00.
+      if (Date.now() < callarHastaRef.current || !empezada(elementoRef.current)) return;
       const actual = estadoActual(true);
       if (actual) enviar(actual);
     }, PULSO_MS);
