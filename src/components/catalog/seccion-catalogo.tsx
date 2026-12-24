@@ -16,21 +16,12 @@ import { plataformaValida } from "@/lib/catalog/plataformas";
 import { FilaPlataformas } from "@/components/catalog/fila-plataformas";
 import { HeroCarrusel } from "@/components/catalog/hero-carrusel";
 import type { EstadoCatalogo } from "@/lib/catalog/estado";
+import { leerFiltro, leerPagina, type FiltroDeUrl } from "@/lib/catalog/filtro-de-url";
 import { GENERO_TERROR } from "@/lib/catalog/generos";
 import type { CatalogSection } from "@/lib/catalog/types";
 import { ANIMACION, SECCIONES, type SeccionCatalogo as IdSeccion } from "@/lib/catalog/secciones";
 
 /** Igual para todos: filtros y página van en la URL. La caché vive en `tmdb.ts` (`cacheLife`). */
-
-/** Lo que la URL trae, ya saneado antes de tocar TMDB. */
-export interface Filtro {
-  q?: string;
-  tipo?: string;
-  genero?: string;
-  pagina?: string;
-  orden?: string;
-  plataforma?: string;
-}
 
 /**
  * Todo bajo la barra. `searchParams` se espera aquí y no en la raíz, para que el armazón
@@ -41,7 +32,7 @@ export async function SeccionCatalogo({
   filtro,
 }: {
   seccion: IdSeccion;
-  filtro: Promise<Filtro>;
+  filtro: Promise<FiltroDeUrl>;
 }) {
   const seccion = SECCIONES[idSeccion];
   const base = seccion.ruta;
@@ -52,7 +43,7 @@ export async function SeccionCatalogo({
     pagina: paginaParam,
     orden: ordenParam,
     plataforma: plataformaParam,
-  } = await filtro;
+  } = leerFiltro(await filtro);
   const query = q?.trim() ?? "";
 
   /** Enlaces viejos a series por la URL de películas: se mandan a su sección con los filtros. */
@@ -79,8 +70,7 @@ export async function SeccionCatalogo({
   const filtrando = (!seccion.tipoFijo && tipo !== "todo") || genero !== null || plataforma !== null;
   const enCuadricula = filtrando || orden !== "populares";
 
-  /** Acotada: viene de la URL y un valor raro dejaría la pantalla vacía. 500 es el tope de TMDB. */
-  const pagina = Math.min(Math.max(Number(paginaParam) || 1, 1), 500);
+  const pagina = leerPagina(paginaParam);
 
   /** URL de otra página, conservando filtros y orden. */
   const enlacePagina = (n: number) => {

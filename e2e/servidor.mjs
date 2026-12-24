@@ -4,10 +4,10 @@
  *
  * Hace tres cosas, y por eso no basta con `next start`:
  *
- *  1. Sirve los datos de mentira: una lista M3U de tres canales (para que el
- *     servidor de Next no salga a internet) y un «bucket de R2» con un
- *     catálogo y una película de 170 KB (para el navegador, con CORS y `Range`
- *     como el de verdad).
+ *  1. Sirve los datos de mentira: una lista M3U de tres canales y un TMDB
+ *     (para que el servidor de Next no salga a internet) y un «bucket de R2»
+ *     con un catálogo y una película de 170 KB (para el navegador, con CORS y
+ *     `Range` como el de verdad).
  *  2. Compila la app con las variables de prueba. Las `NEXT_PUBLIC_*` se
  *     graban al compilar, así que la clave de Pusher falsa y la URL del bucket
  *     tienen que estar puestas ANTES del build.
@@ -23,6 +23,7 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { CLAVE_PUSHER, PUERTO_APP, PUERTO_DATOS, SECRETO_PUSHER, URL_DATOS } from "./constantes.mjs";
+import { tmdbFalso } from "./tmdb-falso.mjs";
 
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -84,16 +85,9 @@ const datos = createServer((peticion, respuesta) => {
   } else if (ruta.endsWith("/pelicula.webm")) {
     servirVideo(peticion, respuesta);
   } else if (ruta.startsWith("/tmdb/")) {
-    // Un TMDB de mentira: lo justo para que exista la ficha de una película.
-    const ficha = /^\/tmdb\/movie\/(\d+)$/.exec(ruta);
-    respuesta.writeHead(200, { "Content-Type": "application/json" });
-    respuesta.end(
-      JSON.stringify(
-        ficha
-          ? { id: Number(ficha[1]), title: "Película de prueba", overview: "Una sinopsis.", release_date: "2020-01-01", runtime: 100, genres: [], vote_average: 7 }
-          : { page: 1, total_pages: 1, results: [] },
-      ),
-    );
+    const { estado, datos: cuerpo } = tmdbFalso(new URL(peticion.url, URL_DATOS));
+    respuesta.writeHead(estado, { "Content-Type": "application/json" });
+    respuesta.end(JSON.stringify(cuerpo));
   } else {
     respuesta.writeHead(404).end();
   }

@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import { NavegacionCatalogo } from "@/components/catalog/navegacion-catalogo";
-import { SeccionCatalogo, type Filtro } from "@/components/catalog/seccion-catalogo";
+import { SeccionCatalogo } from "@/components/catalog/seccion-catalogo";
 import { TopNav } from "@/components/shell/top-nav";
 import { EsqueletoCatalogo } from "@/components/esqueleto-catalogo";
+import type { FiltroDeUrl } from "@/lib/catalog/filtro-de-url";
 import type { SeccionCatalogo as IdSeccion } from "@/lib/catalog/secciones";
 
 /**
  * El armazón de Películas, Series y Anime: barra, mando y el catálogo debajo
  * del `<Suspense>`. Las tres rutas son esto con otra sección.
  */
-export function PaginaCatalogo({ seccion, searchParams }: { seccion: IdSeccion; searchParams: Promise<Filtro> }) {
+export function PaginaCatalogo({ seccion, searchParams }: { seccion: IdSeccion; searchParams: Promise<FiltroDeUrl> }) {
   // `searchParams` no se espera aquí: haría dinámico todo el armazón. Lo espera `SeccionCatalogo`.
   return (
     /* El mando: esta ruta vive fuera del shell, así que monta su propia

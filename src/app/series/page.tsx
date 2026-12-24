@@ -1,6 +1,6 @@
 import { PaginaCatalogo } from "@/components/catalog/pagina-catalogo";
-import type { Filtro } from "@/components/catalog/seccion-catalogo";
+import type { FiltroDeUrl } from "@/lib/catalog/filtro-de-url";
 
-export default function SeriesPage({ searchParams }: { searchParams: Promise<Filtro> }) {
+export default function SeriesPage({ searchParams }: { searchParams: Promise<FiltroDeUrl> }) {
   return <PaginaCatalogo seccion="series" searchParams={searchParams} />;
 }

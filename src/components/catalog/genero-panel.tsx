@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useGridNavigation } from "@/hooks/use-grid-navigation";
+import { esTeclaAtras } from "@/hooks/use-spatial-nav";
 import type { TmdbGenre } from "@/lib/catalog/tmdb";
 
 /**
@@ -93,18 +94,18 @@ function PanelAbierto({
       objetivo?.focus();
     }, 30);
 
-    /** Atrás cierra solo el panel: escucha aquí y no en `window`, o también saldría del catálogo. */
+    /** Atrás cierra solo el panel, esté donde esté el foco: en captura, antes que `NavegacionCatalogo`. */
     const alPulsar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape" || evento.key === "Backspace" || evento.keyCode === 10009) {
-        evento.preventDefault();
-        onCerrar();
-      }
+      if (!esTeclaAtras(evento) && evento.key !== "Backspace") return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      onCerrar();
     };
-    nodo?.addEventListener("keydown", alPulsar);
+    window.addEventListener("keydown", alPulsar, true);
 
     return () => {
       window.clearTimeout(id);
-      nodo?.removeEventListener("keydown", alPulsar);
+      window.removeEventListener("keydown", alPulsar, true);
     };
   }, [onCerrar]);
 

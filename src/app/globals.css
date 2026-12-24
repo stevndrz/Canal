@@ -2734,6 +2734,8 @@ html[data-pantalla="tv"] .player-fallo .player-btn svg {
 .ficha-sin-fuente {
   display: grid;
   place-items: center;
+  /* Juntos en el centro: sin esto se repartían por todo el 16:9, a un palmo unos de otros. */
+  align-content: center;
   gap: 12px;
   aspect-ratio: 16 / 9;
   padding: 24px;

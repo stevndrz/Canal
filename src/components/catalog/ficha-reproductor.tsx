@@ -240,6 +240,20 @@ function ReproductorCatalogo({
     );
   }, []);
 
+  /** A mano es darle otra oportunidad: si seguía descartado, su botón no hacía nada. */
+  const elegirServidor = useCallback((servidorId: string) => {
+    cargas.current = null;
+    setDescartados((previos) => new Set([...previos].filter((id) => id !== servidorId)));
+    setElegidoId(servidorId);
+  }, []);
+
+  /** Todos otra vez, desde el primero: en una tele no hay forma de recargar la página. */
+  const empezarDeNuevo = useCallback(() => {
+    cargas.current = null;
+    setDescartados(new Set());
+    setElegidoId(null);
+  }, []);
+
   /** El reloj de «esto no arranca»: no mide el vídeo (no se puede), solo cuánto lleva mirando. */
   const servidorActivoId = activo?.id;
 
@@ -392,6 +406,15 @@ function ReproductorCatalogo({
             comprobaciones antirrobot no pasan. Prueba desde el teléfono, o usa «Mi enlace»
             con un enlace propio.
           </span>
+          <button
+            type="button"
+            data-nav="button"
+            className="secondary"
+            autoFocus={enTelevisor}
+            onClick={empezarDeNuevo}
+          >
+            Volver a intentarlo
+          </button>
         </div>
       </section>
     );
@@ -548,7 +571,7 @@ function ReproductorCatalogo({
               latino: servidor.latino,
             }))}
             activeId={activo.id}
-            onSelect={setElegidoId}
+            onSelect={elegirServidor}
             nota={
               /* Lo seguro (se rodó en español) aparte de lo que solo se puede pedir (subtítulos). */
               spokenInSpanish ? (
