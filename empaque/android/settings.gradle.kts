@@ -13,6 +13,9 @@
 pluginManagement {
     repositories {
         google()
+        // Copia de Maven Central que mantiene Google, delante de la original: a los servidores
+        // de GitHub Actions esta les contesta a veces «demasiadas peticiones» y no compila.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
         gradlePluginPortal()
     }
@@ -21,6 +24,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositories {
         google()
+        maven("https://maven-central.storage-download.googleapis.com/maven2/")
         mavenCentral()
     }
 }
