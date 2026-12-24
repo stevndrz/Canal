@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Clapperboard, SearchX, WifiOff } from "lucide-react";
-import { CatalogGrid } from "@/components/catalog/catalog-row";
+import { CatalogGrid, CatalogRows } from "@/components/catalog/catalog-row";
 import { CatalogRowsPersonalizadas } from "@/components/catalog/catalog-rows-personalizadas";
 import { Paginador } from "@/components/catalog/paginador";
 import { EstadoVacio } from "@/components/catalog/estado-vacio";
@@ -185,6 +185,18 @@ export async function SeccionCatalogo({
       />
     ) : null;
 
+  /** Las filas curadas, ya en tarjetas (en el servidor: ver `CatalogRows`). */
+  const filasTarjetas = rows.map((fila) => ({
+    title: fila.title,
+    href: fila.href,
+    tarjetas: fila.items.map(catalogToCard),
+  }));
+  /** La primera sube pegada al héroe, apaisada. Solo en modo filas y con héroe. */
+  const filaDestacada =
+    !cuadricula && !conConsulta && destacados.length > 0 && filasTarjetas.length > 0 ? (
+      <CatalogRows filas={filasTarjetas.slice(0, 1)} apaisada />
+    ) : null;
+
   /** El contenido bajo la cabecera: filas curadas o cuadrilla + paginación. */
   const resultados = cuadricula ? (
     cuadricula.items.length > 0 ? (
@@ -204,13 +216,7 @@ export async function SeccionCatalogo({
       />
     )
   ) : conConsulta ? null : (
-    <CatalogRowsPersonalizadas
-      filas={rows.map((fila) => ({
-        title: fila.title,
-        href: fila.href,
-        tarjetas: fila.items.map(catalogToCard),
-      }))}
-    />
+    <CatalogRowsPersonalizadas filas={filasTarjetas} sinPrimera={filaDestacada !== null} />
   );
   const contenido = conConsulta ? null : (
     <>
@@ -224,6 +230,7 @@ export async function SeccionCatalogo({
       initialQuery={query}
       orden={orden}
       cabecera={destacados.length > 0 ? <HeroCarrusel destacados={destacados} /> : null}
+      destacada={filaDestacada}
       /* El `<h1>` es la sección: con tres catálogos parecidos, dice en cuál se está. */
       titulo={<h1 className="catalogo-titulo">{seccion.titulo}</h1>}
       filtros={

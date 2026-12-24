@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Bebas_Neue, Inter, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { SoporteHuecos } from "@/components/soporte-huecos";
@@ -15,6 +15,19 @@ const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
+});
+
+/**
+ * Letra de cartel: SOLO el título del héroe de Cine y series cuando TMDB no
+ * trae logo. Estrecha y alta, como un cartel de cine; un solo peso (~12 KB).
+ * `preload: false`: no se pide en Inicio ni en Canales, donde no se usa.
+ */
+const bebasNeue = Bebas_Neue({
+  weight: "400",
+  subsets: ["latin", "latin-ext"],
+  display: "swap",
+  preload: false,
+  variable: "--font-cartel",
 });
 
 /** Tipografía de instrumento: solo números y etiquetas de estado del reproductor. */
@@ -60,7 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="es"
       data-input="pointer"
-      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable} ${bebasNeue.variable}`}
       suppressHydrationWarning
     >
       <head>

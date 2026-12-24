@@ -50,7 +50,7 @@ export interface FilaDeTarjetas {
  * Recibe tarjetas, no fichas de TMDB: este archivo es de cliente y todo lo que
  * recibe se serializa. Progreso y «Mi lista» se añaden aquí porque viven en el aparato.
  */
-export function CatalogRows({ filas }: { filas: FilaDeTarjetas[] }) {
+export function CatalogRows({ filas, apaisada = false }: { filas: FilaDeTarjetas[]; apaisada?: boolean }) {
   const onAbrir = useAbrirTitulo();
   const { memoria } = useProgreso();
   const { ids } = useWatchlist();
@@ -64,9 +64,13 @@ export function CatalogRows({ filas }: { filas: FilaDeTarjetas[] }) {
   );
   return (
     <>
-      {filasMarcadas.map((fila) => (
+      {/* `apaisada`: la primera fila en 16:9, la protagonista bajo el héroe
+        (ver `CatalogSearch.destacada`). Las demás siguen en cartel, que cabe
+        más y se reconoce antes desde el sofá. */}
+      {filasMarcadas.map((fila, i) => (
         <MediaRail
           key={fila.title}
+          apaisado={apaisada && i === 0}
           title={fila.title}
           href={fila.href}
           items={fila.tarjetas}

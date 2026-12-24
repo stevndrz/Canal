@@ -14,6 +14,7 @@ export function MediaRail({
   onOpen,
   onFocus,
   posterMode,
+  apaisado,
   compacto,
   activeKey,
   count,
@@ -25,6 +26,8 @@ export function MediaRail({
   onOpen: (item: CardItem) => void;
   onFocus?: (item: CardItem) => void;
   posterMode?: boolean;
+  /** Con `posterMode`: tarjetas 16:9 y menos por pantalla. La primera fila del catálogo. */
+  apaisado?: boolean;
   compacto?: boolean;
   activeKey?: string | null;
   count?: string;
@@ -41,7 +44,7 @@ export function MediaRail({
   const Envoltorio = posterMode ? "div" : Fragment;
 
   return (
-    <section className={`rail ${posterMode ? "is-poster" : ""} ${compacto ? "is-compacto" : ""}`}>
+    <section className={`rail ${posterMode ? "is-poster" : ""} ${apaisado ? "is-apaisado" : ""} ${compacto ? "is-compacto" : ""}`}>
       {/* El título a la izquierda y «Ver todo» a la derecha, como en
           cualquier tienda de cine: el enlace se ve como enlace —antes era el
           propio título con una flecha pequeña, y casi nadie lo descubría—. */}
@@ -64,6 +67,7 @@ export function MediaRail({
               onOpen={onOpen}
               onFocus={onFocus}
               posterMode={posterMode}
+              apaisada={apaisado}
               active={activeKey === item.key}
             />
           </Envoltorio>
