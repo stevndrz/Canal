@@ -27,11 +27,13 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          # La misma que producción: Vercel coge la más nueva que admita
+          # `engines` en package.json. Si se cambia una, se cambia la otra.
+          node-version: 26
           cache: npm
 
       # `npm ci` y no `npm install`: instala exactamente lo que dice
@@ -44,9 +46,9 @@ jobs:
       # servidor propio, y un CI que se ignora no sirve de nada.
       #
       # Bloquea solo lo que se publica (`--omit=dev`). Las herramientas de
-      # desarrollo se auditan aparte sin bloquear: `braces`, que llega con
-      # eslint-config-next, tiene un aviso alto en TODAS sus versiones y no hay
-      # a qué actualizar; dejarlo bloqueando dejaba el CI rojo sin arreglo.
+      # desarrollo se auditan aparte sin bloquear: no llegan a producción, y a
+      # veces el aviso sale antes que el arreglo y dejaba el CI rojo sin nada
+      # que hacer. Lo normal es que salga a cero: si no, `npm audit fix`.
       - name: Vulnerabilidades
         run: npm audit --omit=dev --audit-level=high
 
@@ -88,11 +90,11 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
           cache: npm
 
       - run: npm ci

@@ -36,7 +36,7 @@ El detalle de cada carpeta y las reglas que lo sostienen están en
 
 ## Desarrollo
 
-Requiere Node.js 20.9 o superior.
+Requiere Node.js de la 22.13 a la 26. El CI y producción usan la 26.
 
 ```bash
 npm install
@@ -82,8 +82,9 @@ Las `NEXT_PUBLIC_*` se graban al compilar: cambiarlas exige redesplegar.
 
 Vercel, conectado a este repositorio de GitHub:
 
-1. Proyecto `canal`, framework Next.js, Node 24.x. No hay `vercel.json` ni
-   base de datos que preparar.
+1. Proyecto `canal`, framework Next.js. No hay `vercel.json` ni base de datos
+   que preparar. La versión de Node la decide `engines` en `package.json`, no el
+   ajuste del proyecto: Vercel coge la más nueva que quepa en el rango (la 26).
 2. Producción sale de `main`. Las demás ramas generan vistas previas, que
    piden sesión de Vercel (los dominios propios no).
 3. Las variables van en *Settings → Environment Variables*. Las secretas
