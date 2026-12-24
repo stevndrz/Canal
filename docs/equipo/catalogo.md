@@ -160,6 +160,8 @@ scripts/peliculas/sincronizar/
   1.0.0 hace antes `webView.goBack()` y desde una ficha se va entera.
 - **Anidar `.ficha-cuerpo` alrededor de un `MediaRail` dobla el
   `padding-left`**: el riel va directo en `.app-shell`.
+- **Calentar TMDB al arrancar el servidor no funciona**: `cacheLife()` solo vale
+  dentro de una petición (se probó con `instrumentation.ts`).
 - **En el contenedor, el `fetch` de Node no usa el proxy**:
   `NODE_USE_ENV_PROXY=1 npm run dev`.
 - **El Chromium de pruebas no trae H.264** y JWPlayer da el error 102630: «no

@@ -23,7 +23,7 @@ function esLetraONumero(caracter: string): boolean {
   return LETRA_O_NUMERO.test(caracter);
 }
 
-/** Clave para emparejar canales entre lista, guía y logos. Alineada con `scripts/build-logo-index.mjs`. */
+/** Clave para emparejar canales entre lista, guía y logos. `logo-index.json` se hizo con ella: si cambia, dejan de casar. */
 export function normalizeChannelName(value: string): string {
   const cleaned = normalizeText(value).replace(SUFIJOS_DE_CALIDAD, " ");
   let resultado = "";

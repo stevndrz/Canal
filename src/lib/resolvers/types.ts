@@ -6,8 +6,6 @@ export interface ServidorStream {
   /** Lo que se lee en el botón ("Servidor 1", "Servidor 2"). */
   label: string;
   url: string;
-  /** Lo que va al `src` del iframe; hoy igual a `url`. La comprobación 404/500 va contra `url`. */
-  urlEmbed?: string;
   tipo?: "embed" | "video";
   /** En una tele puede no pasar nunca y no se detecta desde fuera: la ficha ofrece antes la salida. */
   puertaAntirrobot?: boolean;

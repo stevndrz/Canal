@@ -371,8 +371,7 @@ function ReproductorCatalogo({
     if (veredicto.enBucle) descartar(servidorId);
   }, [activo?.id, descartar]);
 
-  /** Hoy siempre es `url`: el proxy de Vimeus está desconectado (ver `buildIframeUrl`). */
-  const urlIframe = activo?.urlEmbed ?? activo?.url ?? "";
+  const urlIframe = activo?.url ?? "";
 
   /**
    * Vacía el `src` al ocultarse: `<Activity>` conserva el DOM y un iframe ajeno no se

@@ -170,15 +170,6 @@ export function buildEmbedUrl(
   return /^https?:\/\//i.test(url) ? url : null;
 }
 
-/** Siempre la URL real (el proxy de Vimeus está retirado); `null` si no se puede armar. */
-export function buildIframeUrl(
-  provider: EmbedProvider,
-  mediaType: MediaType,
-  target: EmbedTarget
-): string | null {
-  return buildEmbedUrl(provider, mediaType, target);
-}
-
 /**
  * Embeds de un título en un solo sitio, para que la ficha y `/api/stream` coincidan.
  * Sin numerar: se numera tras descartar, o quedarían huecos.
@@ -191,13 +182,11 @@ export function servidoresEmbed(
   const lista = enTelevisor ? ordenarParaTelevisor(getProviders()) : getProviders();
   return lista.flatMap((provider) => {
     const url = buildEmbedUrl(provider, mediaType, target);
-    const urlEmbed = buildIframeUrl(provider, mediaType, target);
     return url
       ? [{
           id: provider.id,
           label: provider.label,
           url,
-          urlEmbed: urlEmbed ?? url,
           puertaAntirrobot: provider.puertaAntirrobot,
           subtitulos: provider.spanishSubtitles,
           latino: provider.latino,
@@ -212,8 +201,6 @@ export interface ServidorEmbed {
   id: string;
   label: string;
   url: string;
-  /** Lo que va al `src` del iframe; hoy igual a `url`. `disponibilidad.ts` usa `url`, la real. */
-  urlEmbed?: string;
   puertaAntirrobot?: boolean;
   subtitulos?: boolean;
   latino?: boolean;
