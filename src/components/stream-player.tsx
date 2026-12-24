@@ -19,6 +19,7 @@ import {
   resolverCalidad,
   type MotorMontado,
 } from "@/lib/reproduccion/motor";
+import { vigilarCorte } from "@/lib/reproduccion/vigia-corte";
 import { marcarInicio, registrarArranque, registrarAtasco, registrarFallo } from "@/lib/reproduccion/metricas";
 import { ensancheDeImagen } from "@/lib/fuentes-oficiales";
 import { accionDeTecla } from "@/lib/teclas-mando";
@@ -214,11 +215,24 @@ const StreamPlayer = memo(
       calidadArranque.current = resolverCalidad(settings.calidad, settings.calidadMaxima);
     }, [settings.calidad, settings.calidadMaxima]);
 
+    const reconectado = useRef(false);
+    useEffect(() => {
+      reconectado.current = false;
+    }, [channel.id, streamUrl]);
+
     const handleRetry = useCallback(() => {
+      reconectado.current = false;
       setUsandoRespaldo(false);
       usandoRespaldoRef.current = false;
       setRetryCount((n) => n + 1);
     }, []);
+
+    // Al volver la red solo se reabre una señal fallida, nunca una pausa voluntaria.
+    useEffect(() => {
+      if (!streamError) return;
+      window.addEventListener("online", handleRetry);
+      return () => window.removeEventListener("online", handleRetry);
+    }, [streamError, handleRetry]);
 
     /**
      * El callback en una `ref`: como dependencia, un padre con función en línea abría un
@@ -297,8 +311,11 @@ const StreamPlayer = memo(
           });
       };
 
+      // El motor y el elemento de vídeo pueden avisar del mismo fallo.
+      let resuelto = false;
       const handleFatalError = () => {
-        if (cancelled) return;
+        if (cancelled || resuelto) return;
+        resuelto = true;
         // Con respaldo sin probar, se cambia de fuente en silencio en vez de
         // declarar la señal caída: el efecto se vuelve a montar con la otra URL.
         if (respaldoUrl && !usandoRespaldoRef.current) {
@@ -412,6 +429,17 @@ const StreamPlayer = memo(
        * Cortes a mitad de emisión, solo `waiting` reproduciendo: `stalled` lo lanza WebKit con
        * el búfer lleno, y antes del primer fotograma es «Conectando».
        */
+      const corte = vigilarCorte(() => {
+        if (cancelled || resuelto || video.paused || gestoPendiente.current) return;
+        // Preferir el respaldo. Sin otra fuente se permite una reconexión por sintonía.
+        if ((respaldoUrl && !usandoRespaldo) || reconectado.current) {
+          handleFatalError();
+          return;
+        }
+        resuelto = true;
+        reconectado.current = true;
+        setRetryCount((n) => n + 1);
+      });
       const alEsperar = () => {
         if (cancelled || video.paused || !yaArrancoEmision.current) return;
         setEmision((actual) => ({
@@ -419,9 +447,11 @@ const StreamPlayer = memo(
           buffering: true,
           stalls: (actual.stalls ?? 0) + 1,
         }));
+        corte.esperar();
         if (atascoDesde.current === null) atascoDesde.current = marcarInicio();
       };
       const alSeguir = () => {
+        corte.cancelar();
         if (cancelled) return;
         setEmision((actual) =>
           actual.buffering ? { ...actual, buffering: false, dropped: leerCaidos() ?? actual.dropped } : actual,
@@ -455,6 +485,7 @@ const StreamPlayer = memo(
         if (!cancelled && yaArrancoEmision.current) setIsPlaying(true);
       };
       const alPausar = () => {
+        corte.cancelar();
         if (cancelled || !yaArrancoEmision.current) return;
         setIsPlaying(false);
         setEmision((actual) => (actual.buffering ? { ...actual, buffering: false } : actual));
@@ -473,6 +504,7 @@ const StreamPlayer = memo(
 
       return () => {
         cancelled = true;
+        corte.cancelar();
         window.clearTimeout(vigia);
         window.clearTimeout(avisoTarda);
         video.removeEventListener("error", handleNativeError);
