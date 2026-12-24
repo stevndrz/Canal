@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useRemoteInput, useSpatialNav } from "@/hooks/use-spatial-nav";
+import { enLaAppDeAndroid } from "@/lib/salir-de-la-app";
 
 /**
  * El mando fuera del shell: `/peliculas` y las fichas no viven en `Dashboard` y las
@@ -31,10 +32,16 @@ export function NavegacionCatalogo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const volver = () => {
+    // La app de Android siempre abre por Inicio: detrás hay una pantalla nuestra a la que volver.
+    if (enLaAppDeAndroid() && window.history.length > 1) router.back();
+    else router.push("/");
+  };
+
   useRemoteInput();
   useSpatialNav({
     rootRef: raiz,
-    onBack: onBack ?? (() => router.push("/")),
+    onBack: onBack ?? volver,
   });
 
   return (

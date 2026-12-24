@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect } from "react";
 import { esPunteroTosco, esTelevisorUA } from "@/lib/dispositivo";
+import { relanzarDesdeElFoco } from "@/lib/teclas-de-android";
+
+// Al cargar el módulo y no en un efecto: tiene que registrarse antes que cualquier otro oyente.
+if (typeof window !== "undefined") window.addEventListener("keydown", relanzarDesdeElFoco);
 
 /** Códigos de tecla de los mandos reales, además de las flechas del teclado. */
 const BACK_KEYCODES = new Set([

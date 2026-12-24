@@ -153,9 +153,11 @@ scripts/peliculas/sincronizar/
   con `buscar-node.cmd` y `refrescarPath()` lee el del registro.
 - **`vimeus.com` murió con un 200** (redirige a una página de aparcamiento):
   comprobar por estado no basta. Hoy es `vimeus.net`.
-- **Atrás en la app de Android**: `alPulsarAtras` hace `webView.goBack()` si
-  hay historial, así que desde una ficha vuelve a la pantalla anterior en vez
-  de cerrar los controles.
+- **Atrás en la app de Android** llega lanzado en `window`, y ahí la captura no
+  sirve: saltan todos los oyentes por orden de registro. Por eso cerraba el
+  panel y además salía de la pantalla. `lib/teclas-de-android.ts` lo relanza
+  desde el elemento con foco. La app 1.0.1 pregunta primero a la página; la
+  1.0.0 hace antes `webView.goBack()` y desde una ficha se va entera.
 - **Anidar `.ficha-cuerpo` alrededor de un `MediaRail` dobla el
   `padding-left`**: el riel va directo en `.app-shell`.
 - **En el contenedor, el `fetch` de Node no usa el proxy**:

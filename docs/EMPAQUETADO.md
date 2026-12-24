@@ -220,6 +220,12 @@ despliegue actual:
 <string name="url_app" translatable="false">https://www.maicoldr.lol/</string>
 ```
 
+> **Ese dominio hay que renovarlo, y no redirigirlo a otro.** Si caduca, quien
+> lo registre decide qué se ve en la tele (también en la Samsung, que abre el
+> mismo). Una redirección a otro dominio deja esta app en negro, porque no sale
+> del suyo; y en las dos teles se quedan atrás los favoritos, que se guardan por
+> dominio.
+
 #### 2. Conseguir el APK — dos caminos
 
 **Camino corto (sin instalar nada):** en GitHub, pestaña **Actions** →
@@ -283,7 +289,12 @@ este ordenador**. Hay que aceptarlo con el mando, y conviene marcar «Permitir
 siempre desde este ordenador». Si `adb devices` dice `unauthorized`, es que ese
 aviso está esperando en la pantalla.
 
-`-r` reinstala encima si ya estaba, conservando los datos.
+`-r` reinstala encima si ya estaba, conservando los datos, **pero solo si
+lleva la misma firma**. Los APK de Actions salen cada uno con una clave nueva y
+la tele los rechaza (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`): hay que
+desinstalar antes, y eso **borra lo guardado en esa tele** (favoritos, último
+canal, «Seguir viendo»). Para poder actualizar sin perderlo, compila siempre en
+el mismo PC (el camino local), que reutiliza su clave.
 
 **Sin PC**, que es lo más cómodo si ya tienes el APK del flujo de Actions:
 instala **Downloader** (de AFTVnews) desde Google Play en el propio televisor,
@@ -298,7 +309,7 @@ global.
 | `unauthorized` en `adb devices` | El aviso de autorización sigue en la tele | Acéptalo con el mando |
 | `failed to connect ... 10061` | La depuración por red no está activa, o hay otra red | Reactiva Depuración por USB; comprueba que PC y tele están en el mismo wifi (no una en la de 5 GHz y otra en la de invitados) |
 | `INSTALL_FAILED_VERSION_DOWNGRADE` | Ya hay instalada una versión igual o mayor | Sube `versionCode` en `app/build.gradle.kts`, o `adb uninstall casa.canalcasa.tv` |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Está instalada firmada con otra clave | `adb uninstall casa.canalcasa.tv` y vuelve a instalar |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Está instalada firmada con otra clave | `adb uninstall casa.canalcasa.tv` y vuelve a instalar. **Borra los favoritos de esa tele** (ver «Instalar») |
 | `INSTALL_PARSE_FAILED_NO_CERTIFICATES` | El APK no está firmado | Estás usando `assembleRelease`; usa `assembleDebug` |
 | Se instala pero **no aparece** en el menú | Falta `LEANBACK_LAUNCHER` | Ya está puesto; comprueba que no estás mirando la fila de «Apps de Google» sino la de todas las aplicaciones |
 | Abre en negro y nada más | La dirección de `url_app` no responde | Ábrela en el navegador de otro aparato de la misma red |

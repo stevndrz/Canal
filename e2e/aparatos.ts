@@ -1,13 +1,18 @@
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator } from "@playwright/test";
 
-/** Los tres aparatos de la casa, como los ve la app. */
+/** Los aparatos de la casa, como los ve la app. */
 const TELE_UA =
   "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 76.0.3809.146/6.0 TV Safari/537.36";
+
+/** La TCL con nuestra app: la WebView añade lo del final (`MainActivity.configurar`). */
+const TELE_ANDROID_UA =
+  "Mozilla/5.0 (Linux; Android 12; Smart TV; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.0.0 Safari/537.36 Android TV CanalCasa/1.0";
 
 export const APARATOS = {
   pc: { viewport: { width: 1600, height: 1000 } },
   iphone: { viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true },
   tele: { viewport: { width: 1920, height: 1080 }, userAgent: TELE_UA },
+  teleAndroid: { viewport: { width: 1920, height: 1080 }, userAgent: TELE_ANDROID_UA },
 } satisfies Record<string, BrowserContextOptions>;
 
 export type NombreAparato = keyof typeof APARATOS;

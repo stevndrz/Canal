@@ -35,17 +35,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
 
     /**
-     * Si la página cargó de verdad.
-     *
-     * Decide qué hace la tecla Atrás: con la página viva, Atrás se le entrega a
-     * la aplicación web, que sabe si está en una ficha, en el reproductor o en
-     * Inicio. Con la página caída no hay nadie a quien entregársela, y Atrás
-     * tiene que cerrar la app — si no, un fallo de red deja al mando sin
-     * ninguna salida.
-     */
-    private var paginaViva = false
-
-    /**
      * La vista que el propio contenido pide poner a pantalla completa.
      *
      * En un navegador, `requestFullscreen()` lo resuelve el navegador. En una
@@ -232,10 +221,6 @@ class MainActivity : ComponentActivity() {
             ): Boolean = false
         }
         vista.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) {
-                paginaViva = true
-            }
-
             /**
              * La ventana principal solo navega dentro de la app.
              *
@@ -256,10 +241,9 @@ class MainActivity : ComponentActivity() {
             /**
              * Solo importa el fallo del documento PRINCIPAL.
              *
-             * Una lista de 7.800 canales trae logos de cientos de dominios y
-             * unos cuantos siempre fallan; tratar eso como «la página se cayó»
-             * dejaría a la aplicación marcada como muerta estando perfectamente
-             * viva, y con ella la tecla Atrás.
+             * Una lista de miles de canales trae logos de cientos de dominios y
+             * unos cuantos siempre fallan: avisar de cada uno sería decir que no
+             * hay internet con la aplicación perfectamente viva.
              */
             override fun onReceivedError(
                 view: WebView,
@@ -270,7 +254,6 @@ class MainActivity : ComponentActivity() {
                 // en Android 6, así que por debajo esto no se llama nunca. La
                 // comprobación está para que el analizador no marque la línea.
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !request.isForMainFrame) return
-                paginaViva = false
                 Toast.makeText(this@MainActivity, R.string.sin_conexion, Toast.LENGTH_LONG).show()
             }
         }
@@ -325,30 +308,32 @@ class MainActivity : ComponentActivity() {
      * Quién decide qué significa Atrás es la aplicación web, que es la única
      * que sabe si hay una ficha abierta, un panel de géneros desplegado o si
      * ya está en Inicio. Cuando ya no hay adónde volver, es ella quien llama al
-     * puente y cierra esto.
+     * puente y cierra esto. Por eso se le pregunta SIEMPRE a ella primero:
+     * volver en el historial antes de preguntar cerraba la página entera en vez
+     * del panel que tenía encima.
+     *
+     * Si nadie la atiende (la página de «sin conexión», una que no cargó), se
+     * vuelve en el historial o se cierra: un fallo de red no puede dejar al
+     * mando sin ninguna salida.
      */
     private fun alPulsarAtras() {
         // Con algo a pantalla completa, Atrás sale de ahí y no de la pantalla:
         // es lo que hace el mismo botón en cualquier reproductor.
         if (cerrarPantallaCompleta()) return
-        if (!paginaViva) {
-            finish()
-            return
-        }
-        if (webView.canGoBack()) {
-            webView.goBack()
-            return
-        }
         webView.evaluateJavascript(
             """
             (function () {
-              var opciones = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true };
-              window.dispatchEvent(new KeyboardEvent('keydown', opciones));
+              var opciones = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+              var sinAtender = window.dispatchEvent(new KeyboardEvent('keydown', opciones));
               window.dispatchEvent(new KeyboardEvent('keyup', opciones));
+              return !sinAtender;
             })();
             """.trimIndent(),
-            null,
-        )
+        ) { atendida ->
+            if (atendida != "true") {
+                if (webView.canGoBack()) webView.goBack() else finish()
+            }
+        }
     }
 
     /**
@@ -369,7 +354,7 @@ class MainActivity : ComponentActivity() {
      * subiendo igual, esto solo añade quitar el silencio encima.
      */
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP && paginaViva) {
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
             webView.evaluateJavascript(
                 """
                 (function () {

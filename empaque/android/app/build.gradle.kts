@@ -25,8 +25,8 @@ android {
          * enseña el televisor ("no se pudo instalar la aplicación") no dice
          * cuál es el motivo.
          */
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
 
     buildTypes {
