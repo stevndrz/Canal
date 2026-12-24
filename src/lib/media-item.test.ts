@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { catalogToCard, claveCatalogo, conEnLista, conProgreso, enCursoACard, enMiLista } from "./media-item";
+import { catalogToCard, claveCatalogo, conEnLista, conProgreso, enCursoACard, enMiLista, type CardItem } from "./media-item";
+import type { MiLista } from "./mi-lista";
 import type { EnCurso } from "./continuar";
 import { claveDeTitulo, type MemoriaProgreso } from "./progreso";
 import type { ResolvedCatalogItem } from "./catalog/types";
@@ -121,14 +122,26 @@ describe("enMiLista", () => {
   const serie = { ...PELICULA, mediaType: "tv", id: "tmdb-42", title: "Una serie" } as unknown as ResolvedCatalogItem;
   const filas = [{ tarjetas: [catalogToCard(PELICULA), catalogToCard(serie)] }];
 
-  it("solo devuelve lo marcado, en el orden de las filas", () => {
-    const ids = new Set(["tv-tmdb-42"]);
-    const resultado = enMiLista(filas, ids);
+  it("solo devuelve lo marcado", () => {
+    const resultado = enMiLista(filas, new Map([["tv-tmdb-42", null]]));
     expect(resultado.map((t) => t.key)).toEqual(["tv-tmdb-42"]);
     expect(resultado[0].enLista).toBe(true);
   });
 
+  it("lo guardado sale aunque hoy no venga en ninguna fila, lo último primero", () => {
+    const vieja: CardItem = { key: "movie-tmdb-9", title: "Vieja", backdrop: null, poster: "/v.jpg", meta: "Película" };
+    const lista: MiLista = new Map([["movie-tmdb-9", vieja], ["tv-tmdb-42", null]]);
+    expect(enMiLista(filas, lista).map((t) => t.title)).toEqual(["Una serie", "Vieja"]);
+    // Con TMDB caído no hay filas: queda lo que se recuerda.
+    expect(enMiLista([], lista).map((t) => t.title)).toEqual(["Vieja"]);
+  });
+
+  it("si viene en una fila manda esa tarjeta, que está al día", () => {
+    const guardada = { ...catalogToCard(serie), poster: "/cartel-viejo.jpg" };
+    expect(enMiLista(filas, new Map([["tv-tmdb-42", guardada]]))[0].poster).toBe(catalogToCard(serie).poster);
+  });
+
   it("sin nada marcado, la lista está vacía", () => {
-    expect(enMiLista(filas, new Set())).toEqual([]);
+    expect(enMiLista(filas, new Map())).toEqual([]);
   });
 });

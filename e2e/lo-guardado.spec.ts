@@ -83,3 +83,33 @@ test("Con el almacenamiento bloqueado, los favoritos funcionan mientras dure la 
   await expect(estrella(page, "Canal 3")).toHaveAttribute("aria-pressed", "true");
   await contexto.close();
 });
+
+test("Lo guardado en «Mi lista» no desaparece cuando TMDB cambia sus filas", async ({ browser }) => {
+  const contexto = await nuevoAparato(browser, "pc");
+  // De la versión anterior queda la clave sola, sin su tarjeta: se apunta al verla en una fila.
+  await contexto.addInitScript(() => {
+    if (!localStorage.getItem("canalcasa:watchlist")) {
+      localStorage.setItem("canalcasa:watchlist", '["movie-tmdb-105"]');
+    }
+  });
+  const page = await contexto.newPage();
+  const miLista = page.locator(".rail", { has: page.getByRole("heading", { name: "Mi lista" }) }).locator(".media-card");
+  const tarjetas = async () => Object.keys((await guardado(page, "canalcasa:watchlist-tarjetas")) as object);
+  await page.goto("/peliculas");
+  await expect(miLista).toHaveText(/Película de prueba 105/);
+  await expect.poll(tarjetas).toEqual(["movie-tmdb-105"]);
+
+  // El 9999 no viene en ninguna fila: como uno de ayer que hoy TMDB ya no trae. El último, delante.
+  await page.goto("/peliculas/movie/tmdb-9999");
+  await pulsarCuandoResponda(page.getByRole("button", { name: "Mi lista" }));
+  await page.goto("/peliculas");
+  await expect(miLista).toHaveText([/Película de prueba 9999/, /Película de prueba 105/]);
+
+  // Quitarlo se lleva las dos cosas.
+  await page.goto("/peliculas/movie/tmdb-9999");
+  await pulsarCuandoResponda(page.getByRole("button", { name: "En mi lista" }));
+  await page.goto("/peliculas");
+  await expect(miLista).toHaveText(/Película de prueba 105/);
+  expect(await tarjetas()).toEqual(["movie-tmdb-105"]);
+  await contexto.close();
+});

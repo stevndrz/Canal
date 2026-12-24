@@ -3,6 +3,7 @@ import type { ResolvedCatalogItem } from "@/lib/catalog/types";
 import { channelMark } from "@/lib/channels";
 import { claveDeTitulo, porcentaje, valeLaPena, type MemoriaProgreso } from "@/lib/progreso";
 import { resumen, type EnCurso } from "@/lib/continuar";
+import type { MiLista } from "@/lib/mi-lista";
 
 /** Lo mínimo de una tarjeta: canales y fichas se traducen aquí y cada subsistema conserva su tipo. */
 export interface CardItem {
@@ -71,24 +72,19 @@ export function catalogToCard(item: ResolvedCatalogItem): CardItem {
 }
 
 /** El MISMO objeto si no cambia, para no invalidar el `memo` de todo el riel. */
-export function conEnLista(item: CardItem, ids: Set<string>): CardItem {
+export function conEnLista(item: CardItem, ids: Pick<MiLista, "has">): CardItem {
   const marcado = ids.has(item.key);
   if (Boolean(item.enLista) === marcado) return item;
   return { ...item, enLista: marcado };
 }
 
-/** Las marcadas, en el orden de las filas, sin pedir nada nuevo a TMDB. */
-export function enMiLista(filas: { tarjetas: CardItem[] }[], ids: Set<string>): CardItem[] {
-  const vistas = new Set<string>();
-  const resultado: CardItem[] = [];
-  for (const fila of filas) {
-    for (const tarjeta of fila.tarjetas) {
-      if (!ids.has(tarjeta.key) || vistas.has(tarjeta.key)) continue;
-      vistas.add(tarjeta.key);
-      resultado.push(conEnLista(tarjeta, ids));
-    }
-  }
-  return resultado;
+/** Todo lo guardado, lo último primero y sin pedir nada a TMDB. Si hoy viene en una fila, manda esa tarjeta. */
+export function enMiLista(filas: { tarjetas: CardItem[] }[], lista: MiLista): CardItem[] {
+  const deHoy = new Map(filas.flatMap((fila) => fila.tarjetas).map((tarjeta) => [tarjeta.key, tarjeta]));
+  return [...lista]
+    .reverse()
+    .flatMap(([clave, guardada]) => deHoy.get(clave) ?? guardada ?? [])
+    .map((tarjeta) => conEnLista(tarjeta, lista));
 }
 
 /** Para «Seguir viendo», con la carátula guardada en la entrada y «T1 E4» en vez del año. */

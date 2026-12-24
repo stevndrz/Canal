@@ -7,7 +7,7 @@ import { ArrowLeft, Bookmark, BookmarkCheck, Film, ListVideo, Play, Star } from 
 import type { ResolvedCatalogItem } from "@/lib/catalog/types";
 import { formatearNota } from "@/lib/catalog/formato";
 import { enTamano } from "@/lib/catalog/imagen-tmdb";
-import { claveCatalogo } from "@/lib/media-item";
+import { catalogToCard, claveCatalogo } from "@/lib/media-item";
 import { rutaDeTipo } from "@/lib/catalog/secciones";
 import { largoDeTitulo } from "@/lib/catalog/largo-titulo";
 import { useWatchlist } from "@/hooks/use-watchlist";
@@ -143,7 +143,7 @@ export function FichaPortada({
             type="button"
             data-nav="button"
             className={`ficha-accion ${enLista ? "is-activa" : ""}`}
-            onClick={() => toggle(clave)}
+            onClick={() => toggle(clave, catalogToCard(item))}
             aria-pressed={enLista}
           >
             <span className="ficha-accion-icono">

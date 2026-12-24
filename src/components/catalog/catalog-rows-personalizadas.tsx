@@ -6,7 +6,7 @@ import { CatalogRows, useAbrirTitulo, type FilaDeTarjetas } from "./catalog-row"
 import { enCursoACard, enMiLista } from "@/lib/media-item";
 import { useProgreso } from "@/hooks/use-progreso";
 import { useContinuar } from "@/hooks/use-continuar";
-import { useWatchlist } from "@/hooks/use-watchlist";
+import { useRecordarTarjetas, useWatchlist } from "@/hooks/use-watchlist";
 
 /**
  * Filas de `/peliculas` con «Seguir viendo» y «Mi lista», que viven en el aparato.
@@ -17,6 +17,7 @@ export function CatalogRowsPersonalizadas({ filas }: { filas: FilaDeTarjetas[] }
   const { enCurso } = useContinuar();
   const { ids } = useWatchlist();
   const onAbrir = useAbrirTitulo();
+  useRecordarTarjetas(filas);
 
   const continuar = useMemo(
     () => enCurso.map((entrada) => enCursoACard(entrada, memoria)),
